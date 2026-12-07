@@ -1,0 +1,6 @@
+*.exe
+*.log
+*.zip
+data/
+shots/
+dist/
