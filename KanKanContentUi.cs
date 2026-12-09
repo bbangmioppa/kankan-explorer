@@ -23,7 +23,9 @@ namespace KanKan
         private ComboBox whereBox;
         private Label queryLabel, folderLabel;
         private FlowLayoutPanel contentBar;
-        private Button folderButton, findButton, stopButton;
+        private Button hereButton, folderButton, allButton, findButton, stopButton;
+        private string nameFolder;   // 이름 검색을 이 폴더 안으로만(null = PC 전체) · 창을 닫으면 잊음
+        private FolderScan scan;
         private ToolTip contentTip;
         private ContentSearch content;
         private List<SearchEntry> contentHits = new List<SearchEntry>();
@@ -36,21 +38,32 @@ namespace KanKan
         private void BuildContentControls(FlowLayoutPanel opts)
         {
             contentTip = new ToolTip { AutoPopDelay = 20000 };
-            whereBox = OptBox(opts, "찾는 곳", new[] { "이름 · PC 전체", "글자 · 문서 안 (폴더 하나)" }, 0);
-            whereBox.Width = 200;
+            whereBox = OptBox(opts, "찾기", new[] { "파일 이름", "문서 안 글자" }, 0);
             whereBox.SelectedIndexChanged += delegate { ApplyMode(); };
-            contentTip.SetToolTip(whereBox, "파일 이름이 기억 안 나고 안에 적힌 글자만 생각날 때\n'글자 · 문서 안'을 골라요 (한글·워드·엑셀·PDF·글 파일).");
+            contentTip.SetToolTip(whereBox, "파일 이름이 기억 안 나고 안에 적힌 글자만 생각날 때\n'문서 안 글자'를 골라요 (한글·워드·엑셀·PDF·글 파일).");
 
-            contentBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, 8), Visible = false };
-            folderLabel = new Label { UseMnemonic = false, AutoSize = false, AutoEllipsis = true, Width = 430, Height = Font.Height + 8, TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(0, 1, 8, 0) };
-            folderButton = SmallButton("폴더 바꾸기…", "찾을 폴더를 고를 때.\n그 아래 폴더까지 훑어요.");
+            contentBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, 8) };
+            folderLabel = new PathLabel { UseMnemonic = false, AutoSize = false, Width = 380, Height = Math.Max(36, Font.Height + 12), TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(0, 0, 8, 0), Text = "찾는 폴더: PC 전체" };
+            hereButton = SmallButton("지금 폴더만", "칸에서 보고 있는 폴더 안에서만 찾을 때.\n그 아래 폴더까지 훑어요.");
+            folderButton = SmallButton("폴더 고르기…", "원하는 폴더를 골라 그 안에서만 찾을 때.\n그 아래 폴더까지 훑어요.");
+            allButton = SmallButton("PC 전체", "폴더 지정을 풀고 다시 PC 전체에서 찾을 때.");
+            allButton.Visible = false;
+
             findButton = SmallButton("찾기 (Enter)", "글자를 다 적은 뒤에 눌러요.\n파일은 읽기만 하고 안 바꿔요.");
             ((RoundedButton)findButton).Kind = Kind.Primary;
             stopButton = SmallButton("멈추기 (Esc)", "오래 걸리거나 이미 찾았을 때.\n지금까지 찾은 것은 남아요.");
+            findButton.Visible = stopButton.Visible = false;
+            hereButton.Click += delegate
+            {
+                string folder = currentFolder == null ? null : currentFolder();
+                if (IsFileFolder(folder)) PickFolder(folder);
+                else ShowNotice("지금 칸은 일반 폴더가 아니에요. '폴더 고르기…'를 눌러 주세요");
+            };
+            allButton.Click += delegate { SetNameFolder(null); };
             folderButton.Click += delegate { ChooseContentFolder(); };
             findButton.Click += delegate { StartContent(); };
             stopButton.Click += delegate { StopContent(); };
-            contentBar.Controls.AddRange(new Control[] { folderLabel, folderButton, findButton, stopButton });
+            contentBar.Controls.AddRange(new Control[] { folderLabel, hereButton, folderButton, allButton, findButton, stopButton });
         }
 
         private Button SmallButton(string text, string tip)
@@ -80,12 +93,14 @@ namespace KanKan
             }
             if (!inside) StopContent();
             request++;   // 뒤에서 돌던 이름 검색 결과는 버림
-            Text = inside ? "문서 안 글자 찾기" : "PC 전체 파일 검색";
+            if (inside && nameFolder != null) contentFolder = nameFolder;   // 고른 폴더는 두 방식이 같이 씀
+            if (inside) SetScan(null);
+            else if (nameFolder != null && scan == null) SetScan(nameFolder);
+            Text = inside ? "문서 안 글자 찾기" : nameFolder != null ? "폴더 안 파일 검색" : "PC 전체 파일 검색";
             queryLabel.Text = inside ? "문서 안에서 찾을 글자 (적고 Enter)" : "파일 또는 폴더 이름";
             query.AccessibleName = queryLabel.Text;
-            contentBar.Visible = inside;
-            folderLabel.Text = "폴더: " + (contentFolder ?? "(먼저 골라 주세요)");
-            contentTip.SetToolTip(folderLabel, contentFolder);
+            findButton.Visible = stopButton.Visible = inside;
+            ShowFolderLabel();
             grid.Columns[4].Visible = inside;
             grid.Columns[2].Visible = !inside;
             grid.Columns[1].AutoSizeMode = inside ? DataGridViewAutoSizeColumnMode.None : DataGridViewAutoSizeColumnMode.Fill;
@@ -105,13 +120,63 @@ namespace KanKan
             UpdateButtons();
         }
 
+        private void ShowFolderLabel()
+        {
+            bool inside = ContentMode;
+            string folder = inside ? contentFolder : nameFolder;
+            folderLabel.Text = "찾는 폴더: " + (folder ?? (inside ? "(먼저 골라 주세요)" : "PC 전체"));
+            contentTip.SetToolTip(folderLabel, folder);
+            allButton.Visible = !inside && nameFolder != null;
+        }
+
+        // '지금 폴더만'·'폴더 고르기'로 정한 폴더를 지금 방식에 맞게 씀
+        private void PickFolder(string folder)
+        {
+            if (ContentMode) { nameFolder = nameFolder == null ? null : folder; SetContentFolder(folder); }
+            else SetNameFolder(folder);
+        }
+
+        internal void SetNameFolder(string folder)
+        {
+            nameFolder = folder;
+            SetScan(folder);
+            Text = folder != null ? "폴더 안 파일 검색" : "PC 전체 파일 검색";
+            ShowFolderLabel();
+            ResetSearch();
+            query.Focus();
+        }
+
+        private void SetScan(string folder)
+        {
+            if (scan != null) scan.Cancel();
+            scan = folder == null ? null : new FolderScan(folder);
+        }
+
+        // 다른 창에서 파일을 바꾸고 돌아오면 다시 훑음
+        private void RescanIfOld()
+        {
+            if (ContentMode || scan == null || !scan.Done || (DateTime.UtcNow - scan.Finished).TotalSeconds < 30) return;
+            SetScan(nameFolder);
+            ResetSearch();
+        }
+
+        private string ScanStatus(string message)
+        {
+            if (!scan.Done) return string.Format("폴더 훑는 중 · {0:N0}개 확인 · {1}", scan.Seen, message);
+            if (scan.Seen == 0 && scan.Failed > 0) return "폴더를 열 수 없어요. 연결이 끊겼거나 권한이 없는지 확인해 주세요.";
+            if (scan.Seen >= FolderScan.Limit) message += " · 파일이 너무 많아 " + FolderScan.Limit.ToString("N0") + "개까지만 봤어요";
+            else if (scan.Failed > 0) message += string.Format(" · 못 연 곳 {0:N0}", scan.Failed);
+            return "이 폴더 안 · " + message;
+        }
+
         private void ChooseContentFolder()
         {
-            using (var dialog = new FolderBrowserDialog { Description = "문서 안 글자를 찾을 폴더", ShowNewFolderButton = false })
+            using (var dialog = new FolderBrowserDialog { Description = "이 안에서만 찾을 폴더", ShowNewFolderButton = false })
             {
-                if (contentFolder != null) dialog.SelectedPath = contentFolder;
+                string start = ContentMode ? contentFolder : nameFolder ?? (currentFolder == null ? null : currentFolder());
+                if (IsFileFolder(start)) dialog.SelectedPath = start;
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                SetContentFolder(dialog.SelectedPath);
+                PickFolder(dialog.SelectedPath);
             }
         }
 
@@ -119,8 +184,7 @@ namespace KanKan
         {
             StopContent();
             contentFolder = folder;
-            folderLabel.Text = "폴더: " + contentFolder;
-            contentTip.SetToolTip(folderLabel, contentFolder);
+            ShowFolderLabel();
             UpdateButtons();
             UpdateStatus();
         }
@@ -218,6 +282,9 @@ namespace KanKan
         internal List<SearchEntry> TestResults { get { return results; } }
         internal ComboBox TestKindBox { get { return kindBox; } }
         internal ComboBox TestWhereBox { get { return whereBox; } }
+        internal FolderScan TestScan { get { return scan; } }
+        internal Button[] TestFolderButtons { get { return new[] { hereButton, folderButton, allButton }; } }
+        internal string TestFolderText { get { return folderLabel.Text; } }
         internal string TestFolder { get { return contentFolder; } }
         internal Control[] TestContentControls { get { return new Control[] { whereBox, folderButton, findButton, stopButton }; } }
         internal string TestTip(Control c) { return contentTip.GetToolTip(c); }

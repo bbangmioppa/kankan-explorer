@@ -263,6 +263,45 @@ namespace KanKan
                 window.TestWhereBox.SelectedIndex = 1;
                 Search(window, "아무거나", 10000);
                 Check("없는(끊긴) 폴더는 열 수 없다고 말함", window.TestStatusText.Contains("폴더를 열 수 없어요"), window.TestStatusText);
+                // 12/8: 원하는 폴더 안에서만 이름 검색
+                window.TestWhereBox.SelectedIndex = 0;
+                window.SetContentFolder(folder);
+                string inner = Path.Combine(folder, "안쪽");
+                Directory.CreateDirectory(inner);
+                File.WriteAllText(Path.Combine(inner, "깊은 한글 파일.txt"), "x");
+                File.WriteAllText(Path.Combine(work, "바깥 한글 파일.txt"), "x");
+                string hiddenName = Path.Combine(folder, "숨긴 한글.txt");
+                File.WriteAllText(hiddenName, "x");
+                File.SetAttributes(hiddenName, FileAttributes.Hidden);
+                form.SetActive(form.TestPane(0), false);
+                window.TestQuery.Text = "한글";
+                window.TestFolderButtons[0].PerformClick();   // 지금 폴더만
+                WaitFor(() => window.TestScan != null && window.TestScan.Done && window.TestResults.Count > 0, 10000); Pump(600);
+                got = Names(window);
+                Check("[지금 폴더만]: 그 폴더(아래 폴더 포함)만 · 바깥·숨김은 안 나옴", got.Contains("깊은 한글 파일.txt") && got.Contains("옛한글.hwp") && window.TestResults.All(r => r.Path.StartsWith(folder + "\\"))
+                    && !got.Contains("숨긴 한글.txt") && window.Text == "폴더 안 파일 검색", window.TestStatusText + " · " + String.Join(", ", got));
+                Check("찾는 폴더를 글로 보여 주고 [PC 전체] 단추가 생김", window.TestFolderText.Contains(folder) && window.TestFolderButtons[2].Visible, window.TestFolderText);
+                Shot(window, "folder_only");
+                var palette = ExplorerTheme.Palette;
+                ExplorerTheme.Palette = new SkinPalette(new SkinSettings { Preset = 5 });   // 야간 · 흑연
+                window.ApplySearchSkin(); Pump(600);
+                Shot(window, "folder_only_dark");
+                Check("창 제목 줄에 스킨 색 적용(Windows 11)", TitleBar.LastResult == 0, "결과 " + TitleBar.LastResult);
+                ExplorerTheme.Palette = palette;
+                window.ApplySearchSkin(); Pump(300);
+                window.SetNameFolder(inner);
+                WaitFor(() => window.TestScan.Done && window.TestResults.Count == 1, 10000); Pump(400);
+                Check("다른 폴더를 지정하면 그 안만", Names(window).SequenceEqual(new[] { "깊은 한글 파일.txt" }), String.Join(", ", Names(window)));
+                window.TestWhereBox.SelectedIndex = 1;
+                Check("문서 안 찾기로 바꿔도 고른 폴더가 그대로", window.TestFolder == inner, window.TestFolder);
+                window.TestWhereBox.SelectedIndex = 0;
+                window.SetNameFolder(Path.Combine(work, "없는 폴더"));
+                WaitFor(() => window.TestScan.Done, 10000); Pump(400);
+                Check("없는 폴더를 지정하면 열 수 없다고 말함", window.TestStatusText.Contains("폴더를 열 수 없어요"), window.TestStatusText);
+                window.TestFolderButtons[2].PerformClick();   // PC 전체
+                Pump(400);
+                Check("[PC 전체]로 풀면 원래 검색", window.TestScan == null && window.Text == "PC 전체 파일 검색" && !window.TestFolderButtons[2].Visible && window.TestFolderText.Contains("PC 전체"), window.Text);
+                Shot(window, "folder_cleared");
                 window.Close();
             }
         }

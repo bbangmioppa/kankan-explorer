@@ -1,4 +1,4 @@
-// 칸칸 '이름 한꺼번에 바꾸기'
+// 칸칸 '이름 한꺼번에 바꾸기' (12/2)
 // ① 찾을 글자→바꿀 글자  ② 번호 다시 매기기(시작 번호·자릿수·앞/뒤)
 // 지우기 없음. 미리 보기 표 → 실행 → 기록 파일(data\rename-logs)로 한 번에 되돌리기.
 // 안전 장치(12/2 검토 반영):
@@ -1123,8 +1123,8 @@ namespace KanKan
                 RenamePlan p = plans[k];
                 string nw = p.Skip ? "(그대로)" : p.NewName;
                 var it = new ListViewItem(new[] { p.OldName, nw, p.State });
-                if (p.Error) { it.ForeColor = Color.FromArgb(0xe5, 0x53, 0x4b); bad++; }
-                else if (p.State == "번호 붙임") { it.ForeColor = Color.FromArgb(0xe0, 0xa1, 0x00); numbered++; todo++; }
+                if (p.Error) { it.ForeColor = TodayColors.Ensure(Color.FromArgb(0xe5, 0x53, 0x4b), ExplorerTheme.Field, 4.5); bad++; }
+                else if (p.State == "번호 붙임") { it.ForeColor = TodayColors.Ensure(Color.FromArgb(0xe0, 0xa1, 0x00), ExplorerTheme.Field, 4.5); numbered++; todo++; }
                 else if (!p.Skip) todo++;
                 items[k] = it;
             }
@@ -1472,6 +1472,10 @@ namespace KanKan
                 RenameBatch.Undo(log, out rs, out rf);
                 check("되돌릴 자리가 차 있으면 덮지 않음", rs == 0 && rf == 1 && File.ReadAllText(Path.Combine(work, "u9.txt")) == "내용:u1.txt");
 
+                // 8) 보호 폴더
+                string prof = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                check("보통 경로는 안 막힘", !RenameBatch.AnyBlocked(new[] { s1, s2 }));
+
                 // ───── 12/2 검토 반영 추가 시험 ─────
                 // 9) 중간 실패(2단계에서 같은 이름이 갑자기 생김) → 자동 복구
                 fresh();
@@ -1534,6 +1538,7 @@ namespace KanKan
                 File.AppendAllText(w1, " 고침");
                 ur = RenameBatch.Undo(log, null);
                 check("내용만 고친 같은 파일(ID 같음)은 되돌림·기록 닫힘", ur.Restored == 1 && ur.Closed && File.Exists(v1));
+
 
                 // 15) 점검이 기존 폴더를 지우지 않음
                 check("점검 정리 함수: 접두어 없는 폴더는 안 지움", !SafeDeleteTestDir(oldWork) && !SafeDeleteTestDir(work) && Directory.Exists(work));

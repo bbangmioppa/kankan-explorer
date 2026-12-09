@@ -15,6 +15,9 @@ namespace KanKan
         private static Color C(int r, int g, int b) { return Color.FromArgb(r, g, b); }
         private static bool High { get { return SystemInformation.HighContrast; } }
 
+        // 어두운 스킨의 단추 바탕 = 그 스킨의 도구줄 색을 조금 밝게(스킨마다 색이 따라감)
+        private static Color Lift(double level) { return SkinPalette.Mix(ExplorerTheme.Palette.Toolbar, Color.White, level); }
+
         // 한 상태(쉼·올림·누름·못 누름)의 바탕·글·아이콘 색
         internal static void Tones(Kind kind, bool hover, bool down, bool enabled, out Color fill, out Color ink, out Color icon)
         {
@@ -28,7 +31,7 @@ namespace KanKan
             bool dark = ExplorerTheme.IsDark;
             if (!enabled)
             {
-                fill = dark ? C(38, 42, 49) : C(236, 238, 241);
+                fill = dark ? Lift(0.02) : C(236, 238, 241);
                 ink = dark ? C(140, 149, 162) : C(98, 108, 122);
                 icon = ink; return;
             }
@@ -37,9 +40,9 @@ namespace KanKan
             {
                 case Kind.Primary: fill = hover ? SkinPalette.Mix(accent, Color.White, 0.04) : accent; ink = Color.White; break;
                 case Kind.Danger: fill = hover ? C(200, 69, 63) : C(189, 59, 54); ink = Color.White; break;
-                case Kind.Quiet: fill = dark ? (hover ? C(53, 60, 71) : C(40, 45, 53)) : (hover ? C(222, 227, 233) : C(235, 238, 242)); ink = text; break;
-                case Kind.On: fill = dark ? (hover ? C(35, 95, 102) : C(29, 82, 88)) : (hover ? C(191, 225, 228) : C(207, 232, 234)); ink = text; break;
-                default: fill = dark ? (hover ? C(65, 73, 86) : C(53, 60, 71)) : (hover ? C(211, 217, 225) : C(224, 229, 235)); ink = text; break;
+                case Kind.Quiet: fill = dark ? Lift(hover ? 0.12 : 0.05) : (hover ? C(222, 227, 233) : C(235, 238, 242)); ink = text; break;
+                case Kind.On: fill = dark ? SkinPalette.Mix(ExplorerTheme.Palette.Toolbar, accent, hover ? 0.75 : 0.60) : (hover ? C(191, 225, 228) : C(207, 232, 234)); ink = text; break;
+                default: fill = dark ? Lift(hover ? 0.18 : 0.11) : (hover ? C(211, 217, 225) : C(224, 229, 235)); ink = text; break;
             }
             icon = kind == Kind.Primary || kind == Kind.Danger ? SkinPalette.Mix(fill, Color.White, 0.72) : ExplorerTheme.Mark;
             if (down) fill = SkinPalette.Mix(fill, Color.Black, 0.16);

@@ -1019,7 +1019,7 @@ namespace KanKan
             SetStyle(ControlStyles.Selectable, false);
             AccessibleName = "오늘 판";
             TabStop = false;
-            AllowDrop = true;   // 12/7 사용자 요청: 머리글 '휴지통'에 파일을 끌어 놓으면 휴지통으로
+            AllowDrop = true;   // 12/7 사용자: 머리글 '휴지통'에 파일을 끌어 놓으면 휴지통으로
         }
 
         // ── 12/7 휴지통 칸: 머리글 ✕ 왼쪽 · 누르면 휴지통 열기 · 파일을 끌어 놓으면 휴지통으로 보냄(묻고 나서) ──

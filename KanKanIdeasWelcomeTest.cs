@@ -22,6 +22,7 @@ namespace KanKan
             Directory.CreateDirectory(Store.Dir);
             foreach (string name in new[] { "session.txt", "favorites.txt", "recent.txt", "appearance.txt", "folder-views.txt" })
                 File.Delete(Path.Combine(Store.Dir, name));
+            File.WriteAllText(Path.Combine(Store.Dir, "새소식.json"), "[]", Encoding.UTF8);
         }
 
         private static bool Fits(Control c)

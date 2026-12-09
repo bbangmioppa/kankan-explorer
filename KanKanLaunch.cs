@@ -1,4 +1,4 @@
-// 칸칸 실행 인자 읽기 · 브라우저가 연 폴더에서 방금 받은 파일 고르기 · 파일 열기(화면 안 멈추게) (12/1 사용자 요청)
+// 칸칸 실행 인자 읽기 · 브라우저가 연 폴더에서 방금 받은 파일 고르기 · 파일 열기(화면 안 멈추게) (12/1 사용자)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -156,7 +156,7 @@ namespace KanKan
     }
 
     // 파일 열기: Windows 연결 프로그램 실행을 뒤에서 해서 칸칸 화면이 멈추지 않게.
-    // 실패하면(연결 깨짐·없음) '연결 프로그램 고르기' 창을 띄움 — 연결 설정은 사용자가 그 창에서 직접 고름
+    // 실패하면(연결 깨짐·없음) '연결 프로그램 고르기' 창을 띄움 — 연결 설정은 사용자이 그 창에서 직접 고름
     internal static class FileLauncher
     {
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

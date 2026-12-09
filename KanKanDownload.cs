@@ -411,7 +411,7 @@ namespace KanKan
             // ── 1. 판정 규칙(시각·표시만) ──
             DateTime now = DateTime.UtcNow, none = DateTime.MinValue;
             Func<double, DateTime> ago = m => now.AddMinutes(-m);
-            string file = @"C:\받는곳\a.zip";
+            string file = @"C:\받는곳\a.zip", kakao = @"C:\s\Documents\카카오톡 받은 파일\a.jpg";
             Func<string, double, double, double, string, DateTime> judge = (p, c, w, ch, z) => RecentDownload.Until(p, ago(c), ago(w), ago(ch), z, now);
             check("내려받은 것 → 칠함(만든 지 30분에 풀림)", judge(file, 1, .98, .98, WebZone) == ago(1).AddMinutes(30), "");
             check("20분 걸린 큰 다운로드 → 칠함", judge(file, 21, 1, 1, WebZone) != none, "");
@@ -428,12 +428,15 @@ namespace KanKan
             check("네트워크 zip에서 푼 것 → 안 칠함", judge(file, 1, 1, 1, "[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=\\\\srv\\a.zip\r\n") == none, "");
             check("브라우저(참고 주소 + 받은 주소) → 칠함", judge(file, 1, 1, 1, "[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=https://a.kr/\r\nHostUrl=https://a.kr/a.zip\r\n") != none, "");
             check("메일 첨부(ZoneId만) → 칠함", judge(file, 1, 1, 1, "[ZoneTransfer]\r\nZoneId=3\r\n") != none, "");
+            check("카톡 받은 파일 폴더(표시 없음) → 칠함", judge(kakao, 2, 1.99, 1.99, null) != none, "");
+            check("카톡 폴더에 복사해 넣음 → 안 칠함", judge(kakao, 2, 90, 2, null) == none, "");
+            check("카톡 폴더로 옮겨 옴 → 안 칠함", judge(kakao, 5, 5, 1, null) == none, "");
             check("시각이 미래 → 안 칠함", judge(file, -10, -10, -10, WebZone) == none && judge(file, 1, -10, -10, WebZone) == none, "");
             check("받는 중인 임시 파일(.crdownload·.part·.tmp) → 안 칠함", new[] { ".crdownload", ".part", ".tmp", ".partial" }.All(x => judge(file + x, 1, 1, 1, WebZone) == none), "");
 
             // ── 2. 진짜 파일 ──
-            string files = Path.Combine(work, "files"), other = Path.Combine(work, "other");
-            foreach (string d in new[] { files, other }) { if (Directory.Exists(d)) Directory.Delete(d, true); Directory.CreateDirectory(d); }
+            string files = Path.Combine(work, "files"), other = Path.Combine(work, "other"), kk = Path.Combine(work, "카카오톡 받은 파일");
+            foreach (string d in new[] { files, other, kk }) { if (Directory.Exists(d)) Directory.Delete(d, true); Directory.CreateDirectory(d); }
             Func<string, bool> real = p => { DateTime? u = RecentDownload.Check(new FileInfo(p)); return u.HasValue && u.Value > DateTime.UtcNow; };
             string source = Download(other, "source.zip", WebZone), moving = Download(other, "moved.zip", WebZone), renaming = Download(other, "before.zip", WebZone);
             Pump(6500);
@@ -444,6 +447,7 @@ namespace KanKan
             string plain = Path.Combine(files, "plain.txt"); File.WriteAllText(plain, "새로 만든 문서");
             string old = Download(files, "old.zip", WebZone); Times(old, DateTime.UtcNow.AddMinutes(-31));
             string nearly = Download(files, "nearly.zip", WebZone); Times(nearly, DateTime.UtcNow.AddMinutes(-29));
+            string talk = Download(kk, "talk.jpg", null);
             check("실제 파일: 내려받음 → 칠함", real(got), "");
             check("실제 파일: 복사해 옴 → 안 칠함", !real(copied), "");
             check("실제 파일: 옮겨 옴 → 안 칠함", !real(moved), "");
@@ -451,6 +455,7 @@ namespace KanKan
             check("실제 파일: 새로 만든 문서(표시 없음) → 안 칠함", !real(plain), "");
             check("실제 파일: 31분 전 → 안 칠함", !real(old), "");
             check("실제 파일: 29분 전 → 아직 칠함", real(nearly), "");
+            check("실제 파일: 카톡 받은 파일 폴더 → 칠함", real(talk), "");
             check("폴더는 안 칠함", RecentDownload.Check(new DirectoryInfo(files)) == DateTime.MinValue, "");
             RecentDownload.SetEnabled(false);
             check("설정 끔 → 안 칠함", !real(got), "");
@@ -508,6 +513,7 @@ namespace KanKan
             Download(view, "아_드라이브받은것.pdf", "[ZoneTransfer]\r\nZoneId=3\r\n" + drive + "\r\n");
             Directory.CreateDirectory(Path.Combine(view, "자_폴더"));
             Directory.CreateDirectory(Store.Dir);
+            File.WriteAllText(Path.Combine(Store.Dir, "새소식.json"), "[]", Encoding.UTF8);
             File.WriteAllLines(Path.Combine(Store.Dir, "session.txt"), new[] { "layout=1", "welcome=0", "preview=0", "dashboard=0",
                 "browserFolderCatch=0", "pane0=0\t" + view }, Encoding.UTF8);
             var clock = Stopwatch.StartNew();

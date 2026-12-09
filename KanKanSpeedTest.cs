@@ -196,6 +196,7 @@ namespace KanKan
                 for (int i = 0; i < 300; i++) File.WriteAllText(Path.Combine(f, "자료 " + i.ToString("000") + (i % 3 == 0 ? ".xlsx" : i % 3 == 1 ? ".pdf" : ".dwg")), "x");
             }
             Directory.CreateDirectory(Store.Dir);
+            File.WriteAllText(Path.Combine(Store.Dir, "새소식.json"), "[]", Encoding.UTF8);
             var session = new List<string> { "layout=4", "welcome=0", "preview=1", "dashboard=0", "browserFolderCatch=0", "todayFxOff=0" };
             for (int i = 0; i < 4; i++) { session.Add("pane" + i + "=0\t" + folders[i]); session.Add("paneLook" + i + "=Grid"); }
             File.WriteAllLines(Path.Combine(Store.Dir, "session.txt"), session.ToArray(), Encoding.UTF8);

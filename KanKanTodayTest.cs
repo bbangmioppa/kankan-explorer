@@ -159,6 +159,7 @@ namespace KanKan
         private static MainForm Open(string view, string favoritesA, string favoritesB, Rectangle bounds)
         {
             Directory.CreateDirectory(Store.Dir);
+            File.WriteAllText(Path.Combine(Store.Dir, "새소식.json"), "[]", Encoding.UTF8);
             File.WriteAllLines(Path.Combine(Store.Dir, "session.txt"), new[] { "layout=1", "welcome=0", "preview=0", "dashboard=0",
                 "browserFolderCatch=0", "pane0=0\t" + view }, Encoding.UTF8);
             File.WriteAllLines(Path.Combine(Store.Dir, "favorites.txt"), new[] { "공사 서류\t" + favoritesA, "도면\t" + favoritesB, "받은 파일\t" + view }, Encoding.UTF8);
@@ -509,6 +510,7 @@ namespace KanKan
             {
                 // 스킨을 저장해 두고 켜서 '처음부터 그 스킨'인 화면을 본다
                 Directory.CreateDirectory(Store.Dir);
+                File.WriteAllText(Path.Combine(Store.Dir, "새소식.json"), "[]", Encoding.UTF8);
                 File.WriteAllLines(Path.Combine(Store.Dir, "appearance.txt"), new[] { "preset=" + tone[0] }, Encoding.UTF8);
                 File.WriteAllLines(Path.Combine(Store.Dir, "session.txt"), new[] { "layout=1", "welcome=0", "preview=0", "dashboard=0", "browserFolderCatch=0", "pane0=0	" + top }, Encoding.UTF8);
                 favoritesFile();
@@ -809,7 +811,7 @@ namespace KanKan
             Check("닫는 중에 효과를 꺼도 칸이 원래 너비로", content.Width == wide && !form.TestToday.Visible);
             Motion.TestReduced = false; Pump(600);
 
-            foreach (string n in new[] { "2026 상반기 설계내역서.xlsx", "층별 배관 도면.pdf", "회의 메모.hwp" })
+            foreach (string n in new[] { "2026 상반기 견적서.xlsx", "분수 배관 도면.pdf", "회의 메모.hwp" })
                 RecentOpened.Add(MakeFile(Path.Combine(Path.GetDirectoryName(shots), "공사 서류"), n));
             // 열리는 모습 프레임(시간을 직접 지정)
             form.OpenToday();
@@ -875,7 +877,7 @@ namespace KanKan
             RecentArrivals.TestFolders = new[] { empty };
             var defaults = RecentArrivals.TestFolders; RecentArrivals.TestFolders = null;
             var real = RecentArrivals.Folders(new[] { @"\\server\share", "::{GUID}" });
-            Check("살피는 폴더: Windows 표준 폴더만(네트워크·가상 폴더 제외)", real.Count == 2 && real.All(f => f.Length > 2 && f[1] == ':'), real.Count + "곳");
+            Check("살피는 폴더: Windows 표준 폴더만(네트워크·가상 폴더 제외)", real.Count == 3 && real.All(f => f.Length > 2 && f[1] == ':'), real.Count + "곳");
             RecentArrivals.TestFolders = defaults;
         }
 
@@ -987,7 +989,7 @@ namespace KanKan
         {
             RecentOpened.Clear();
             int i = 0;
-            foreach (string n in new[] { "회의 메모.hwp", "층별 배관 도면.pdf", "2026 상반기 설계내역서.xlsx" }) RecentOpened.Add(MakeFile(docs, n), DateTime.UtcNow.AddMinutes(-40 + 12 * i++));
+            foreach (string n in new[] { "회의 메모.hwp", "분수 배관 도면.pdf", "2026 상반기 견적서.xlsx" }) RecentOpened.Add(MakeFile(docs, n), DateTime.UtcNow.AddMinutes(-40 + 12 * i++));
             Fresh(view);
             Download(view, "자재 단가표.xlsx", 12); Download(view, "시방서 개정본.pdf", 3);
             RecentArrivals.TestFolders = new[] { view };
@@ -1809,7 +1811,7 @@ private static void PaneUndoKey(Control pane)
             form.ShowFontPreview(null);
             FontPreviewForm w = form.TestFontWindow;
             long shownMs = t.ElapsedMilliseconds;
-            w.Sample.Text = "가나다라 시설설비 설계 ABC abc 123"; w.SizeBar.Value = 36;
+            w.Sample.Text = "가나다라 전기설비 설계 ABC abc 123"; w.SizeBar.Value = 36;
             Pump(800); w.Refresh();
             string m1 = Memory(out opened);
             Note("열기 " + shownMs + "ms · 설치된 글꼴 " + w.InstalledCount + "개");
@@ -1874,7 +1876,7 @@ private static void PaneUndoKey(Control pane)
             Check("닫으면 창을 내려놓음", form.TestFontWindow == null && w.IsDisposed);
             form.ShowFontPreview(null); w = form.TestFontWindow; Pump(500);
             Check("다시 열면 문구·크기·즐겨찾기 그대로(즐겨찾기가 위)", w.Sample.Text == "배전반 증설" && w.SizeBar.Value == 54 && w.List.Rows[0].Name == third.Name);
-            w.SizeBar.Value = 48; w.Sample.Text = "ABC abc 0O1l 시설";
+            w.SizeBar.Value = 48; w.Sample.Text = "ABC abc 0O1l 전기";
 
             // 파일 글꼴
             string file = MakeTestFont(work);
@@ -1974,7 +1976,7 @@ private static void PaneUndoKey(Control pane)
             string shots = Path.Combine(work, "tiles"), view = Path.Combine(work, "타일폴더");
             Fresh(shots); Fresh(view);
             Directory.CreateDirectory(Path.Combine(view, "자_폴더"));
-            foreach (string n in new[] { "가_설계내역서.xlsx", "나_배관 도면.pdf", "다_이름이 아주아주 길어서 칸을 넘어가는 시방서 개정본 최종.hwp", "라_메모.txt", "마_자재.zip" }) MakeFile(view, n);
+            foreach (string n in new[] { "가_견적서.xlsx", "나_배관 도면.pdf", "다_이름이 아주아주 길어서 칸을 넘어가는 시방서 개정본 최종.hwp", "라_메모.txt", "마_자재.zip" }) MakeFile(view, n);
             Download(view, "바_방금받은도면.dwg", 0);
             NewData();
             RecentArrivals.TestFolders = new[] { view };

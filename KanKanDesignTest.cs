@@ -18,6 +18,11 @@ namespace KanKan
         }
     }
 
+    public partial class Pane
+    {
+        internal double TestEdgeGrow { get { return edgeGrow; } }
+    }
+
     // 12/7 C안 디자인: 화면을 찍기만 하는 시험(전/후 비교용). KANKAN_TEST_IDEAS_PART=design, 글자 배율 흉내 KANKAN_TEST_SCALE=1.25
     internal static partial class IdeasTest
     {
@@ -132,6 +137,69 @@ namespace KanKan
             Check("화면 찍기 끝", true, "");
         }
 
+        // 12/8 스킨 10개 화면 + 지금 칸 테두리(두께·색·움직임·끄기)
+        private static void SkinShots()
+        {
+            string a = Path.Combine(work, "왼쪽 자료"), b = Path.Combine(work, "오른쪽 자료");
+            foreach (string p in new[] { a, b, Path.Combine(a, "도면"), Path.Combine(b, "사진") }) Directory.CreateDirectory(p);
+            File.WriteAllText(Path.Combine(a, "작업 메모.txt"), "점검", Encoding.UTF8);
+            File.WriteAllText(Path.Combine(b, "자재 목록.csv"), "품명,수량", Encoding.UTF8);
+            Session("layout=2", "welcome=0", "preview=0", "dashboard=0", "browserFolderCatch=0", "pane0=0	" + a, "pane1=0	" + b);
+            bool? keepAllow = Fx.TestAllow;
+            using (var form = Open())
+            {
+                Pane left = form.TestPane(0), right = form.TestPane(1);
+                var apply = typeof(MainForm).GetMethod("ApplySelectedSkin", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                Fx.TestAllow = false;
+                form.SetActive(left, false); Pump(600);
+                Func<Pane, int, Color> pixel = (pane, x) =>
+                {
+                    using (var bmp = new Bitmap(pane.Width, pane.Height))
+                    {
+                        pane.DrawToBitmap(bmp, new Rectangle(Point.Empty, bmp.Size));
+                        return bmp.GetPixel(x, pane.Height / 2);
+                    }
+                };
+                Func<Color, Color, bool> near = (x, y) => Math.Abs(x.R - y.R) + Math.Abs(x.G - y.G) + Math.Abs(x.B - y.B) < 40;
+                var thin = new List<string>();
+                for (int preset = 0; preset < SkinSettings.Presets.Length; preset++)
+                {
+                    apply.Invoke(form, new object[] { new SkinSettings { Preset = preset } });
+                    form.SetActive(left, false); Pump(700);
+                    Shot(form, "skin_" + preset);
+                    // 왼쪽 끝에서 0~2번째 픽셀 가운데 2개 이상이 표시선 색이면 3px 테두리
+                    int hit = Enumerable.Range(0, 3).Count(x => near(pixel(left, x), ExplorerTheme.Mark));
+                    bool idle = !near(pixel(right, 1), ExplorerTheme.Mark);
+                    if (hit < 2 || !idle) thin.Add(SkinSettings.Presets[preset] + " 맞은 픽셀 " + hit + " 안 쓰는 칸 " + (idle ? "O" : "X"));
+                }
+                Check("10개 스킨에서 지금 칸만 굵은 표시선 테두리", thin.Count == 0, String.Join(" / ", thin.ToArray()));
+
+                apply.Invoke(form, new object[] { new SkinSettings { Preset = 0 } });
+                Fx.TestAllow = true;
+                form.SetActive(left, false); Pump(100);
+                form.SetActive(right, false);
+                double start = right.TestEdgeGrow;
+                Pump(90); double middle = right.TestEdgeGrow; Shot(form, "edge_middle");
+                Pump(500);
+                Check("칸을 바꾸면 테두리가 스르르 나옴", start < 0.05 && middle > start && middle < 1.0001 && right.TestEdgeGrow == 1 && left.TestEdgeGrow == 1,
+                    "시작 " + start.ToString("0.00") + " 중간 " + middle.ToString("0.00") + " 끝 " + right.TestEdgeGrow.ToString("0.00"));
+                Check("움직임이 끝나면 시계가 멈춤", !FxRun.ClockOn, "");
+                apply.Invoke(form, new object[] { new SkinSettings { Preset = 3 } });
+                Check("스킨만 바꿀 때는 다시 안 움직임", right.TestEdgeGrow == 1 && right.IsActive, right.TestEdgeGrow.ToString("0.00"));
+                // 빠르게 오가도 마지막 칸만 남음
+                for (int i = 0; i < 6; i++) { form.SetActive(i % 2 == 0 ? left : right, false); Pump(40); }
+                Pump(500);
+                Check("빠르게 오가도 마지막 칸 테두리만", right.IsActive && !left.IsActive && right.TestEdgeGrow == 1, "");
+                Fx.TestAllow = false;
+                form.SetActive(left, false);
+                Check("움직임을 끄면 바로 굵은 테두리", left.TestEdgeGrow == 1 && !FxRun.ClockOn, left.TestEdgeGrow.ToString("0.00"));
+                // 작은 창
+                form.Size = new Size(900, 520); Pump(700); Shot(form, "small_dark");
+                apply.Invoke(form, new object[] { new SkinSettings { Preset = 9 } }); Pump(700); Shot(form, "small_light");
+            }
+            Fx.TestAllow = keepAllow;
+        }
+
         private static double Light(Color c)
         {
             Func<int, double> one = v => { double s = v / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); };
@@ -196,6 +264,34 @@ namespace KanKan
                 if (Math.Min(text, Math.Min(hover, muted)) < 4.5) weak.Add(SkinSettings.Presets[preset] + " 메뉴·목록");
                 if (off < 3.5) weak.Add(SkinSettings.Presets[preset] + " 회색 메뉴 " + off.ToString("0.0"));
             }
+            // 12/8 스킨 겹침·지금 칸 테두리: 스킨끼리 눈에 띄게 다르고, 바탕을 따로 골라도 테두리·글이 보임
+            var same = new List<string>();
+            var faintEdge = new List<string>();
+            Func<Color, Color, double> far = (a, b) => Math.Sqrt(Math.Pow(a.R - b.R, 2) + Math.Pow(a.G - b.G, 2) + Math.Pow(a.B - b.B, 2));
+            double nearest = 999, worstEdge = 99;
+            for (int a = 0; a < SkinSettings.Presets.Length; a++)
+                for (int b = a + 1; b < SkinSettings.Presets.Length; b++)
+                {
+                    var x = new SkinPalette(new SkinSettings { Preset = a });
+                    var y = new SkinPalette(new SkinSettings { Preset = b });
+                    double apart = far(x.Surface, y.Surface) + far(x.Mark, y.Mark);
+                    nearest = Math.Min(nearest, apart);
+                    if (apart < 30) same.Add(SkinSettings.Presets[a] + "=" + SkinSettings.Presets[b] + " " + apart.ToString("0"));
+                }
+            for (int preset = 0; preset < SkinSettings.Presets.Length; preset++)
+                for (int back = 0; back < SkinSettings.BackgroundLabels.Length; back++)
+                {
+                    var p = new SkinPalette(new SkinSettings { Preset = preset, Background = back });
+                    ExplorerTheme.Palette = p;
+                    double edge = Math.Min(Contrast(p.Mark, p.Surface), Contrast(p.Mark, p.Tab));
+                    double read = Math.Min(Math.Min(Contrast(p.Text, p.Tab), Contrast(ExplorerTheme.SubInk(p.Tab), p.Tab)),
+                        Math.Min(Contrast(p.Muted, p.Surface), Contrast(p.Muted, p.Field)));
+                    worstEdge = Math.Min(worstEdge, edge);
+                    if (edge < 3 || read < 4.5) faintEdge.Add(SkinSettings.Presets[preset] + "/바탕" + back + " 테두리 " + edge.ToString("0.0") + " 글 " + read.ToString("0.0"));
+                }
+            Note("가장 비슷한 두 스킨의 색 거리: " + nearest.ToString("0") + " · 테두리 대비 최저: " + worstEdge.ToString("0.0"));
+            Check("스킨 10개가 서로 다른 색", same.Count == 0, String.Join(" / ", same.ToArray()));
+            Check("스킨×바탕 110가지에서 지금 칸 테두리 3 이상, 글 4.5 이상", faintEdge.Count == 0, String.Join(" / ", faintEdge.ToArray()));
             ExplorerTheme.Palette = saved;
             ToolStripManager.Renderer = keep;
             Note("고른 줄 최저(스킨×탭색 100가지): 글 " + worstPick.ToString("0.0") + " · 흐린 글 " + worstFaint.ToString("0.0"));
@@ -827,7 +923,7 @@ namespace KanKan
         // 12/7 버그 찾기: 좁은 창·4칸·아주 긴 이름·'&' 이름 — 눈으로 겹침·잘림을 보는 사진
         private static void Narrow()
         {
-            string folder = Path.Combine(work, "아주 긴 이름의 2026년도 건물설비 정기점검 결과 & 보완 조치 보고서 모음");
+            string folder = Path.Combine(work, "아주 긴 이름의 2026년도 전기설비 정기점검 결과 & 보완 조치 보고서 모음");
             string other = Path.Combine(work, "A&B 도면");
             Directory.CreateDirectory(folder); Directory.CreateDirectory(other);
             File.WriteAllText(Path.Combine(folder, "아주 긴 파일 이름 분전반 R&D 점검표 최종 수정본 2차 검토 완료.txt"), "x");

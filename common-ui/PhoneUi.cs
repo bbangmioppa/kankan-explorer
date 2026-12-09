@@ -329,7 +329,7 @@ namespace PhoneUi
 
         static float Ease(float t) { t = 1 - t; return 1 - t * t * t; }   // 끝에서 부드럽게 멈춤
 
-        // 디자인(11/29 v3 · 사용자 의견): 기능마다 제 색 — 위쪽 색 띠 · 아이콘 칸 · 단축키 칩 · 올림 테두리.
+        // 디자인(11/29 v3 · 사용자 '다양한 색으로 시인성'): 기능마다 제 색 — 위쪽 색 띠 · 아이콘 칸 · 단축키 칩 · 올림 테두리.
         // 글자는 먹색/회색 그대로라 읽기 쉬움. 간격 4·8·12·16, 모서리 14.
         protected override void OnPaint(PaintEventArgs e)
         {

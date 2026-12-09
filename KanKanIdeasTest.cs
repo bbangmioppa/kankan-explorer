@@ -130,6 +130,7 @@ namespace KanKan
         private static void Session(params string[] lines)
         {
             Directory.CreateDirectory(Store.Dir);
+            File.WriteAllText(Path.Combine(Store.Dir, "새소식.json"), "[]", Encoding.UTF8);
             File.WriteAllLines(Path.Combine(Store.Dir, "session.txt"), lines, Encoding.UTF8);
         }
 
@@ -168,7 +169,14 @@ namespace KanKan
                 else if (part == "keep") { Kept(); BrokenSettings(); }
                 else if (part == "trashbar") TrashBar();
                 else if (part == "savecancel") SaveCancel();
+                else if (part == "ctxmenu") CtxMenu();
+                else if (part == "skintext") SkinText();
+                else if (part == "skins") SkinShots();
+                else if (part == "newmenu") NewMenu();
                 else if (part == "rightclick") { RightClick(); SideWidth(); MaximizeKept(); }
+                else if (part == "desktop6") Desktop6();
+                else if (part == "desktop6slow") Desktop6Slow();
+                else if (part == "version") VersionShots();
                 else Check("모르는 시험", false, part);
             }
             catch (Exception ex) { Check("시험이 끝까지 돎", false, ex.ToString()); }
