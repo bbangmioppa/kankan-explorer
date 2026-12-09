@@ -62,7 +62,7 @@ namespace KanKan
                 catch (Exception ex) { Program.Log("새로 만들기 " + extension + ": " + ex.Message); }
             }
             result = result.OrderBy(t => t.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
-            result.Insert(0, new NewType { Extension = ".txt", Label = "텍스트 문서" });
+            result.Insert(0, new NewType { Extension = ".txt", Label = L.T("텍스트 문서") });
             return result;
         }
 
@@ -87,22 +87,22 @@ namespace KanKan
                     {
                         if (news == null) continue;
                         var names = new HashSet<string>(news.GetValueNames(), StringComparer.OrdinalIgnoreCase);
-                        if (names.Contains("Command") || names.Contains("Handler")) { reason = "프로그램을 실행해서 만드는 방식"; continue; }
+                        if (names.Contains("Command") || names.Contains("Handler")) { reason = L.T("프로그램을 실행해서 만드는 방식"); continue; }
                         var type = new NewType { Extension = extension.ToLowerInvariant() };
                         if (names.Contains("FileName"))
                         {
                             type.Template = FindTemplate(news.GetValue("FileName") as string);
-                            if (type.Template == null || (NeedContent.Contains(extension) && new FileInfo(type.Template).Length == 0)) { reason = "틀 파일이 없음"; continue; }
+                            if (type.Template == null || (NeedContent.Contains(extension) && new FileInfo(type.Template).Length == 0)) { reason = L.T("틀 파일이 없음"); continue; }
                         }
                         else if (names.Contains("Data"))
                         {
                             object data = news.GetValue("Data");
                             type.Data = data as byte[] ?? (data is string ? Encoding.Default.GetBytes((string)data) : null);
-                            if (type.Data == null || (NeedContent.Contains(extension) && type.Data.Length == 0)) { reason = "내용이 비어 있음"; continue; }
+                            if (type.Data == null || (NeedContent.Contains(extension) && type.Data.Length == 0)) { reason = L.T("내용이 비어 있음"); continue; }
                         }
                         else if (names.Contains("NullFile"))
                         {
-                            if (NeedContent.Contains(extension)) { reason = "빈(0바이트) 파일로만 등록돼 있어 열면 깨짐"; continue; }
+                            if (NeedContent.Contains(extension)) { reason = L.T("빈(0바이트) 파일로만 등록돼 있어 열면 깨짐"); continue; }
                         }
                         else continue;
                         type.Label = LabelOf(root, place.Key, extension);
@@ -147,7 +147,7 @@ namespace KanKan
                         else label = friendly;
                         if (String.IsNullOrEmpty(label)) label = key.GetValue("") as string;
                     }
-            if (String.IsNullOrEmpty(label)) label = extension.Substring(1).ToUpperInvariant() + " 파일";
+            if (String.IsNullOrEmpty(label)) label = L.F("{0} 파일", extension.Substring(1).ToUpperInvariant());
             foreach (char bad in Path.GetInvalidFileNameChars()) label = label.Replace(bad.ToString(), "");
             return label.Trim();
         }
@@ -155,7 +155,7 @@ namespace KanKan
         // folder 안에 '새 형식이름.확장자' (있으면 (2)) — 있는 파일은 절대 덮어쓰지 않음
         internal static string Create(string folder, NewType type)
         {
-            return QuickFileActions.WriteNew(folder, "새 " + type.Label, type.Extension, stream =>
+            return QuickFileActions.WriteNew(folder, L.F("새 {0}", type.Label), type.Extension, stream =>
             {
                 if (type.Template != null) using (var from = new FileStream(type.Template, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) from.CopyTo(stream);
                 else if (type.Data != null) stream.Write(type.Data, 0, type.Data.Length);

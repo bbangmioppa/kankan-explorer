@@ -38,26 +38,26 @@ namespace KanKan
         private void BuildContentControls(FlowLayoutPanel opts)
         {
             contentTip = new ToolTip { AutoPopDelay = 20000 };
-            whereBox = OptBox(opts, "찾기", new[] { "파일 이름", "문서 안 글자" }, 0);
+            whereBox = OptBox(opts, L.T("찾기"), new[] { L.T("파일 이름"), L.T("문서 안 글자") }, 0);
             whereBox.SelectedIndexChanged += delegate { ApplyMode(); };
-            contentTip.SetToolTip(whereBox, "파일 이름이 기억 안 나고 안에 적힌 글자만 생각날 때\n'문서 안 글자'를 골라요 (한글·워드·엑셀·PDF·글 파일).");
+            contentTip.SetToolTip(whereBox, L.T("파일 이름이 기억 안 나고 안에 적힌 글자만 생각날 때\n'문서 안 글자'를 골라요 (한글·워드·엑셀·PDF·글 파일)."));
 
             contentBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, 8) };
-            folderLabel = new PathLabel { UseMnemonic = false, AutoSize = false, Width = 380, Height = Math.Max(36, Font.Height + 12), TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(0, 0, 8, 0), Text = "찾는 폴더: PC 전체" };
-            hereButton = SmallButton("지금 폴더만", "칸에서 보고 있는 폴더 안에서만 찾을 때.\n그 아래 폴더까지 훑어요.");
-            folderButton = SmallButton("폴더 고르기…", "원하는 폴더를 골라 그 안에서만 찾을 때.\n그 아래 폴더까지 훑어요.");
-            allButton = SmallButton("PC 전체", "폴더 지정을 풀고 다시 PC 전체에서 찾을 때.");
+            folderLabel = new PathLabel { UseMnemonic = false, AutoSize = false, Width = 380, Height = Math.Max(36, Font.Height + 12), TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(0, 0, 8, 0), Text = L.T("찾는 폴더: PC 전체") };
+            hereButton = SmallButton(L.T("지금 폴더만"), L.T("칸에서 보고 있는 폴더 안에서만 찾을 때.\n그 아래 폴더까지 훑어요."));
+            folderButton = SmallButton(L.T("폴더 고르기…"), L.T("원하는 폴더를 골라 그 안에서만 찾을 때.\n그 아래 폴더까지 훑어요."));
+            allButton = SmallButton(L.T("PC 전체"), L.T("폴더 지정을 풀고 다시 PC 전체에서 찾을 때."));
             allButton.Visible = false;
 
-            findButton = SmallButton("찾기 (Enter)", "글자를 다 적은 뒤에 눌러요.\n파일은 읽기만 하고 안 바꿔요.");
+            findButton = SmallButton(L.T("찾기 (Enter)"), L.T("글자를 다 적은 뒤에 눌러요.\n파일은 읽기만 하고 안 바꿔요."));
             ((RoundedButton)findButton).Kind = Kind.Primary;
-            stopButton = SmallButton("멈추기 (Esc)", "오래 걸리거나 이미 찾았을 때.\n지금까지 찾은 것은 남아요.");
+            stopButton = SmallButton(L.T("멈추기 (Esc)"), L.T("오래 걸리거나 이미 찾았을 때.\n지금까지 찾은 것은 남아요."));
             findButton.Visible = stopButton.Visible = false;
             hereButton.Click += delegate
             {
                 string folder = currentFolder == null ? null : currentFolder();
                 if (IsFileFolder(folder)) PickFolder(folder);
-                else ShowNotice("지금 칸은 일반 폴더가 아니에요. '폴더 고르기…'를 눌러 주세요");
+                else ShowNotice(L.T("지금 칸은 일반 폴더가 아니에요. '폴더 고르기…'를 눌러 주세요"));
             };
             allButton.Click += delegate { SetNameFolder(null); };
             folderButton.Click += delegate { ChooseContentFolder(); };
@@ -96,8 +96,8 @@ namespace KanKan
             if (inside && nameFolder != null) contentFolder = nameFolder;   // 고른 폴더는 두 방식이 같이 씀
             if (inside) SetScan(null);
             else if (nameFolder != null && scan == null) SetScan(nameFolder);
-            Text = inside ? "문서 안 글자 찾기" : nameFolder != null ? "폴더 안 파일 검색" : "PC 전체 파일 검색";
-            queryLabel.Text = inside ? "문서 안에서 찾을 글자 (적고 Enter)" : "파일 또는 폴더 이름";
+            Text = inside ? L.T("문서 안 글자 찾기") : nameFolder != null ? L.T("폴더 안 파일 검색") : L.T("PC 전체 파일 검색");
+            queryLabel.Text = inside ? L.T("문서 안에서 찾을 글자 (적고 Enter)") : L.T("파일 또는 폴더 이름");
             query.AccessibleName = queryLabel.Text;
             findButton.Visible = stopButton.Visible = inside;
             ShowFolderLabel();
@@ -124,7 +124,7 @@ namespace KanKan
         {
             bool inside = ContentMode;
             string folder = inside ? contentFolder : nameFolder;
-            folderLabel.Text = "찾는 폴더: " + (folder ?? (inside ? "(먼저 골라 주세요)" : "PC 전체"));
+            folderLabel.Text = L.F("찾는 폴더: {0}", (folder ?? (inside ? L.T("(먼저 골라 주세요)") : L.T("PC 전체"))));
             contentTip.SetToolTip(folderLabel, folder);
             allButton.Visible = !inside && nameFolder != null;
         }
@@ -140,7 +140,7 @@ namespace KanKan
         {
             nameFolder = folder;
             SetScan(folder);
-            Text = folder != null ? "폴더 안 파일 검색" : "PC 전체 파일 검색";
+            Text = folder != null ? L.T("폴더 안 파일 검색") : L.T("PC 전체 파일 검색");
             ShowFolderLabel();
             ResetSearch();
             query.Focus();
@@ -162,16 +162,16 @@ namespace KanKan
 
         private string ScanStatus(string message)
         {
-            if (!scan.Done) return string.Format("폴더 훑는 중 · {0:N0}개 확인 · {1}", scan.Seen, message);
-            if (scan.Seen == 0 && scan.Failed > 0) return "폴더를 열 수 없어요. 연결이 끊겼거나 권한이 없는지 확인해 주세요.";
-            if (scan.Seen >= FolderScan.Limit) message += " · 파일이 너무 많아 " + FolderScan.Limit.ToString("N0") + "개까지만 봤어요";
-            else if (scan.Failed > 0) message += string.Format(" · 못 연 곳 {0:N0}", scan.Failed);
-            return "이 폴더 안 · " + message;
+            if (!scan.Done) return string.Format(L.T("폴더 훑는 중 · {0:N0}개 확인 · {1}"), scan.Seen, message);
+            if (scan.Seen == 0 && scan.Failed > 0) return L.T("폴더를 열 수 없어요. 연결이 끊겼거나 권한이 없는지 확인해 주세요.");
+            if (scan.Seen >= FolderScan.Limit) message += L.F(" · 파일이 너무 많아 {0}개까지만 봤어요", FolderScan.Limit.ToString("N0"));
+            else if (scan.Failed > 0) message += string.Format(L.T(" · 못 연 곳 {0:N0}"), scan.Failed);
+            return L.F("이 폴더 안 · {0}", message);
         }
 
         private void ChooseContentFolder()
         {
-            using (var dialog = new FolderBrowserDialog { Description = "이 안에서만 찾을 폴더", ShowNewFolderButton = false })
+            using (var dialog = new FolderBrowserDialog { Description = L.T("이 안에서만 찾을 폴더"), ShowNewFolderButton = false })
             {
                 string start = ContentMode ? contentFolder : nameFolder ?? (currentFolder == null ? null : currentFolder());
                 if (IsFileFolder(start)) dialog.SelectedPath = start;
@@ -199,8 +199,8 @@ namespace KanKan
         internal void StartContent()
         {
             string text = query.Text.Trim();
-            if (text.Length == 0) { ShowNotice("찾을 글자를 먼저 적어 주세요"); query.Focus(); return; }
-            if (contentFolder == null) { ShowNotice("찾을 폴더를 먼저 골라 주세요"); return; }
+            if (text.Length == 0) { ShowNotice(L.T("찾을 글자를 먼저 적어 주세요")); query.Focus(); return; }
+            if (contentFolder == null) { ShowNotice(L.T("찾을 폴더를 먼저 골라 주세요")); return; }
             StopContent();
             contentHits = new List<SearchEntry>();
             foundOrder = results = contentHits;
@@ -257,18 +257,18 @@ namespace KanKan
             progress.Visible = running;
             if (running) progress.Invalidate();
             string message;
-            if (content == null) message = "고른 폴더와 그 아래 폴더의 문서를 읽어요 · 글자를 적고 Enter";
+            if (content == null) message = L.T("고른 폴더와 그 아래 폴더의 문서를 읽어요 · 글자를 적고 Enter");
             else if (running)
-                message = String.Format("{0} · 찾음 {1:N0}개 · 문서 {2:N0}개 읽음 · {3}", content.Cancelled ? "멈추는 중" : "찾는 중", content.Found, content.Seen,
+                message = String.Format(L.T("{0} · 찾음 {1:N0}개 · 문서 {2:N0}개 읽음 · {3}"), content.Cancelled ? "멈추는 중" : "찾는 중", content.Found, content.Seen,
                     Places.ShortName(content.Current));
             else if (content.FoldersFailed > 0 && content.Seen == 0 && content.Found == 0 && content.OtherFormat == 0 && content.Online == 0)
-                message = "폴더를 열 수 없어요. 연결이 끊겼거나 권한이 없는지 확인해 주세요.";
+                message = L.T("폴더를 열 수 없어요. 연결이 끊겼거나 권한이 없는지 확인해 주세요.");
             else
             {
-                message = String.Format("{0} · 찾음 {1:N0}개 · 문서 {2:N0}개 읽음", content.Cancelled ? "멈췄어요" : content.Found >= ContentSearch.HitLimit ? "1,000개에서 멈췄어요(글자를 더 적어 좁혀요)" : "다 찾았어요",
+                message = String.Format(L.T("{0} · 찾음 {1:N0}개 · 문서 {2:N0}개 읽음"), content.Cancelled ? "멈췄어요" : content.Found >= ContentSearch.HitLimit ? "1,000개에서 멈췄어요(글자를 더 적어 좁혀요)" : "다 찾았어요",
                     content.Found, content.Seen);
                 string skipped = content.Skipped();
-                if (skipped.Length > 0) message += " · 못 본 것: " + skipped;
+                if (skipped.Length > 0) message += L.F(" · 못 본 것: {0}", skipped);
             }
             if (notice != null && DateTime.UtcNow < noticeUntil) message = notice + " · " + message;
             status.Text = message;

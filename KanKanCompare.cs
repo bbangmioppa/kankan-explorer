@@ -43,7 +43,7 @@ namespace KanKan
             if (ExplorerTheme.IsDark) return SkinPalette.Mix(row, only ? DarkOnlyTint : DiffColor, only ? .12 : .09);
             return SkinPalette.Mix(row, ColorOf(mark), only ? .12 : .16);
         }
-        internal static string WordOf(int mark) { return mark == OnlyHere ? "한쪽만" : "다름"; }
+        internal static string WordOf(int mark) { return mark == OnlyHere ? L.T("한쪽만") : L.T("다름"); }
 
         // 스킨 대비(12/2): 바탕에 묻히는 배지에만 테두리를 두른다(밝은 스킨의 노랑 · 어두운 스킨의 파랑). 나머지는 바탕색 그대로.
         internal static Color EdgeOf(int mark)
@@ -103,8 +103,8 @@ namespace KanKan
             catch (Exception ex)
             {
                 result.FailedSide = left == null ? 1 : 2;
-                result.Why = ex is UnauthorizedAccessException || ex is System.Security.SecurityException ? "접근 권한이 없어요" :
-                    ex is PathTooLongException ? "읽을 수 없어요(경로가 너무 긴 항목이 있어요)" : "읽을 수 없어요";
+                result.Why = ex is UnauthorizedAccessException || ex is System.Security.SecurityException ? L.T("접근 권한이 없어요") :
+                    ex is PathTooLongException ? L.T("읽을 수 없어요(경로가 너무 긴 항목이 있어요)") : L.T("읽을 수 없어요");
                 return result;
             }
             foreach (var pair in left)
@@ -155,12 +155,12 @@ namespace KanKan
         private readonly Label head = new OneLineLabel { Dock = DockStyle.Left, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, UseMnemonic = false };
         private readonly Label tail = new OneLineLabel { Dock = DockStyle.Left, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, UseMnemonic = false };
         // 회색 글 바로 뒤의 '?' → 요약 줄 아래 설명 카드(초점 안 뺏음)
-        internal readonly NoFocusButton HelpButton = new NoFocusButton { Text = "?", AutoSize = false, Padding = new Padding(0), AccessibleName = "색 표시 뜻과 쓰는 예", Visible = false };
+        internal readonly NoFocusButton HelpButton = new NoFocusButton { Text = "?", AutoSize = false, Padding = new Padding(0), AccessibleName = L.T("색 표시 뜻과 쓰는 예"), Visible = false };
         internal CompareHelpCard Card { get; private set; }
         internal int TailRight { get { return tail.Right; } }
         internal Button CloseButton { get { return close; } }
         private readonly ToolTip helpTip = new ToolTip();
-        private readonly Button close = new RoundedButton { Text = "비교 해제", Dock = DockStyle.Right, AutoSize = true, TabStop = false, Kind = Kind.Quiet };
+        private readonly Button close = new RoundedButton { Text = L.T("비교 해제"), Dock = DockStyle.Right, AutoSize = true, TabStop = false, Kind = Kind.Quiet };
         private readonly Timer watch = new Timer { Interval = 300 };
         private readonly Timer again = new Timer { Interval = 700 };
         // 아직 안 돌아온 드라이브(시스템 드라이브 포함: C: 아래 USB·네트워크 연결 지점도 멈출 수 있다)에는 스레드를 또 쌓지 않는다.
@@ -191,7 +191,7 @@ namespace KanKan
             moved = delegate { Watch(); };      // 이동·탭 전환 알림이 오면 바로 확인
             close.Click += delegate { Clear(); };
             HelpButton.Click += delegate { ToggleCard(); };
-            helpTip.SetToolTip(HelpButton, "색 표시의 뜻을 알려 줘요\n헷갈릴 때 눌러 보세요");
+            helpTip.SetToolTip(HelpButton, L.T("색 표시의 뜻을 알려 줘요\n헷갈릴 때 눌러 보세요"));
             watch.Tick += delegate { Watch(); };
             again.Tick += delegate { again.Stop(); Scan(); };
         }
@@ -239,9 +239,9 @@ namespace KanKan
         // 비교할 수 없으면 이유를 돌려준다(null = 가능). 화면·설정은 건드리지 않는다.
         private static string Refuse(BrowserHost a, BrowserHost b)
         {
-            if (a == null || b == null) return "비교할 두 칸에 폴더를 먼저 열어 주세요.";
-            if (!SlowPath.IsDriveOrUnc(a.ParsingName) || !SlowPath.IsDriveOrUnc(b.ParsingName)) return "두 칸 모두 실제 폴더를 열어야 비교할 수 있어요.";
-            if (Same(a.ParsingName, b.ParsingName)) return "두 칸이 같은 폴더예요. 다른 폴더를 열고 비교하세요.";
+            if (a == null || b == null) return L.T("비교할 두 칸에 폴더를 먼저 열어 주세요.");
+            if (!SlowPath.IsDriveOrUnc(a.ParsingName) || !SlowPath.IsDriveOrUnc(b.ParsingName)) return L.T("두 칸 모두 실제 폴더를 열어야 비교할 수 있어요.");
+            if (Same(a.ParsingName, b.ParsingName)) return L.T("두 칸이 같은 폴더예요. 다른 폴더를 열고 비교하세요.");
             return null;
         }
 
@@ -268,7 +268,7 @@ namespace KanKan
             HelpButton.Font = ExplorerTheme.UiFont(8.5f, FontStyle.Bold);
             HelpButton.BackColor = ExplorerTheme.Field; HelpButton.ForeColor = ExplorerTheme.Text;
             close.BackColor = ExplorerTheme.Field; close.ForeColor = ExplorerTheme.Text;
-            Say("두 폴더를 비교하는 중…", "");
+            Say(L.T("두 폴더를 비교하는 중…"), "");
             Visible = true;
             FolderCompare.ListReloaded = Reloaded;
             watch.Start();
@@ -325,7 +325,7 @@ namespace KanKan
             if (runningVersion == version && !slowShown && unchecked(Environment.TickCount - startedAt) >= SlowPath.LimitMs)
             {
                 slowShown = true;
-                Say("드라이브 응답이 늦어요. 답이 오면 바로 표시해요. (그만두려면 '비교 해제')", "");
+                Say(L.T("드라이브 응답이 늦어요. 답이 오면 바로 표시해요. (그만두려면 '비교 해제')"), "");
             }
         }
 
@@ -343,7 +343,7 @@ namespace KanKan
             var keys = new List<string>();
             foreach (string p in new[] { firstPath, secondPath }) keys.Add(SlowGuard.Key(p));
             foreach (string k in keys)
-                if (busy.Contains(k)) { queued = true; Say("앞서 시작한 비교가 아직 안 끝났어요. 끝나면 바로 비교해요.", ""); return; }
+                if (busy.Contains(k)) { queued = true; Say(L.T("앞서 시작한 비교가 아직 안 끝났어요. 끝나면 바로 비교해요."), ""); return; }
             foreach (string k in keys) busy.Add(k);
             int mine = version;
             runningVersion = mine; startedAt = Environment.TickCount; slowShown = false; queued = false;
@@ -372,11 +372,10 @@ namespace KanKan
                 FolderCompare.Marks = result.Marks;
                 FolderCompare.MarkedA = first; FolderCompare.MarkedB = second;
                 if (result.FailedSide != 0)
-                    Say("비교 못 함: " + (result.FailedSide == 1 ? firstName : secondName) + " 폴더를 " + result.Why + ".", "");
+                    Say(L.F("비교 못 함: {0} 폴더를 {1}.", (result.FailedSide == 1 ? firstName : secondName), result.Why), "");
                 else
-                    Say("한쪽에만 " + (result.OnlyA + result.OnlyB) + " · 다름 " + result.Differ,
-                        firstName + "에만 " + result.OnlyA + " · " + secondName + "에만 " + result.OnlyB + " · 하위 폴더 안은 안 봐요" +
-                        (!first.RowsVisible || !second.RowsVisible ? " · Windows 기본 목록 칸에는 색 표시가 안 보여요" : ""));
+                    Say(L.F("한쪽에만 {0} · 다름 {1}", (result.OnlyA + result.OnlyB), result.Differ),
+                        L.F("{0}에만 {1} · {2}에만 {3} · 하위 폴더 안은 안 봐요{4}", firstName, result.OnlyA, secondName, result.OnlyB, (!first.RowsVisible || !second.RowsVisible ? L.T(" · Windows 기본 목록 칸에는 색 표시가 안 보여요") : "")));
                 Repaint();
             }
             if (queued && Active) Scan();

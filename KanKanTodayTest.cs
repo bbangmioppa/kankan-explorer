@@ -877,7 +877,7 @@ namespace KanKan
             RecentArrivals.TestFolders = new[] { empty };
             var defaults = RecentArrivals.TestFolders; RecentArrivals.TestFolders = null;
             var real = RecentArrivals.Folders(new[] { @"\\server\share", "::{GUID}" });
-            Check("살피는 폴더: Windows 표준 폴더만(네트워크·가상 폴더 제외)", real.Count == 3 && real.All(f => f.Length > 2 && f[1] == ':'), real.Count + "곳");
+            Check("살피는 폴더: Windows 표준 폴더만(네트워크·가상 폴더 제외)", real.Count == 2 && real.All(f => f.Length > 2 && f[1] == ':'), real.Count + "곳");
             RecentArrivals.TestFolders = defaults;
         }
 

@@ -72,7 +72,7 @@ namespace KanKan
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var reader = new StreamReader(stream, new UTF8Encoding(false, true), true))
             {
-                if (stream.Length > MaxBytes) throw new InvalidDataException("작업 세트 파일이 너무 커요.");
+                if (stream.Length > MaxBytes) throw new InvalidDataException(L.T("작업 세트 파일이 너무 커요."));
                 string line = reader.ReadLine();
                 bool header = line == Version;
                 if (portable && !header) throw Invalid();
@@ -124,7 +124,7 @@ namespace KanKan
 
         private static InvalidDataException Invalid()
         {
-            return new InvalidDataException("칸칸 작업 세트 파일을 읽을 수 없어요. 파일 형식이나 내용을 확인해 주세요.");
+            return new InvalidDataException(L.T("칸칸 작업 세트 파일을 읽을 수 없어요. 파일 형식이나 내용을 확인해 주세요."));
         }
 
         internal static List<string> Lines(Dictionary<string, string> values, bool portable)
@@ -195,7 +195,7 @@ namespace KanKan
                     catch (IOException error) { restored = false; Program.Log(error.Message); }
                     catch (UnauthorizedAccessException error) { restored = false; Program.Log(error.Message); }
                 }
-                if (!restored) throw new IOException("설정을 저장하는 중 문제가 생겼어요. 설정 폴더에 복구용 .bak 파일을 남겼어요.");
+                if (!restored) throw new IOException(L.T("설정을 저장하는 중 문제가 생겼어요. 설정 폴더에 복구용 .bak 파일을 남겼어요."));
                 throw;
             }
             finally

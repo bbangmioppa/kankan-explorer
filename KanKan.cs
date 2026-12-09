@@ -55,7 +55,7 @@ namespace KanKan
                 }
                 if (pidls.Count == 0) return false;
                 Guid iidDataObject = new Guid("0000010e-0000-0000-C000-000000000046");
-                LastPropertiesStep = "항목 묶음";
+                LastPropertiesStep = L.T("항목 묶음");
                 // 1순위: Windows 항목 묶음(IShellItemArray) → 데이터 개체(폴더가 서로 달라도 됨)
                 IShellItemArrayBind array;
                 if (SHCreateShellItemArrayFromIDLists((uint)pidls.Count, pidls.ToArray(), out array) == 0 && array != null)
@@ -64,7 +64,7 @@ namespace KanKan
                     {
                         Guid bhid = new Guid("B8C0BD9F-ED24-455c-83E6-D5390C4FE8C4");   // BHID_DataObject
                         int hr = array.BindToHandler(IntPtr.Zero, ref bhid, ref iidDataObject, out data);
-                        LastPropertiesStep = "데이터 개체 0x" + hr.ToString("X");
+                        LastPropertiesStep = L.F("데이터 개체 0x{0}", hr.ToString("X"));
                         if (hr != 0) data = IntPtr.Zero;
                     }
                     finally { Marshal.ReleaseComObject(array); }
@@ -73,11 +73,11 @@ namespace KanKan
                 if (data == IntPtr.Zero)
                 {
                     int hr = SHCreateDataObject(IntPtr.Zero, (uint)pidls.Count, pidls.ToArray(), IntPtr.Zero, ref iidDataObject, out data);
-                    LastPropertiesStep += " · 바로 만들기 0x" + hr.ToString("X");
+                    LastPropertiesStep += L.F(" · 바로 만들기 0x{0}", hr.ToString("X"));
                     if (hr != 0 || data == IntPtr.Zero) { data = IntPtr.Zero; return false; }
                 }
                 int shown = SHMultiFileProperties(data, 0);
-                LastPropertiesStep += " · 속성 창 0x" + shown.ToString("X");
+                LastPropertiesStep += L.F(" · 속성 창 0x{0}", shown.ToString("X"));
                 return shown == 0;
             }
             finally
@@ -473,7 +473,7 @@ namespace KanKan
             issue = null;
             if (count > MaxSelection)
             {
-                issue = count + "개를 골랐어요. 한 번에 " + MaxSelection + "개까지 지울 수 있어요. 아무것도 지우지 않았어요.";
+                issue = L.F("{0}개를 골랐어요. 한 번에 {1}개까지 지울 수 있어요. 아무것도 지우지 않았어요.", count, MaxSelection);
                 return null;
             }
             var paths = new string[count];
@@ -496,10 +496,8 @@ namespace KanKan
         internal static bool Confirm(IWin32Window owner, int count, string firstPath)
         {
             string first = Path.GetFileName(firstPath.TrimEnd('\\', '/'));
-            return MessageBox.Show(owner, "공유 폴더의 " + count + "개 항목을 지울까요?\n"
-                + "첫 항목: " + first + "\n\n" + Notice
-                + "\n폴더를 지우면 안에 든 파일과 폴더도 함께 지워져요.",
-                "공유 폴더에서 지우기", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning,
+            return MessageBox.Show(owner, L.F("공유 폴더의 {0}개 항목을 지울까요?\n첫 항목: {1}\n\n{2}\n폴더를 지우면 안에 든 파일과 폴더도 함께 지워져요.", count, first, Notice),
+                L.T("공유 폴더에서 지우기"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning,
                 DefaultButton) == DialogResult.OK;
         }
     }
@@ -865,8 +863,8 @@ namespace KanKan
             if (sources == null || sources.Length == 0) return false;
             if (kind == Delete && NetworkDelete.HasProtectedRoot(sources))
             {
-                MessageBox.Show(owner, "공유 폴더 자체는 지울 수 없어요.\n서버나 드라이브 맨 위도 지울 수 없어요. 아무것도 지우지 않았어요.",
-                    "지울 수 없어요", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(owner, L.T("공유 폴더 자체는 지울 수 없어요.\n서버나 드라이브 맨 위도 지울 수 없어요. 아무것도 지우지 않았어요."),
+                    L.T("지울 수 없어요"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return false;
             }
             bool networkDelete = kind == Delete && (networkFolder || sources.Any(NetworkDelete.IsNetworkPath));
@@ -874,7 +872,7 @@ namespace KanKan
             {
                 string issue;
                 NetworkDelete.ReadSelection((uint)sources.Length, i => sources[i], out issue);
-                MessageBox.Show(owner, issue, "공유 폴더에서 지우기");
+                MessageBox.Show(owner, issue, L.T("공유 폴더에서 지우기"));
                 return false;
             }
             if (!NetworkDelete.Allow(networkDelete, sources.Length, count => NetworkDelete.Confirm(owner, count, sources[0]))) return false;
@@ -934,7 +932,7 @@ namespace KanKan
                     if (sink.Stamps.TryGetValue(path, out stamp)) copies.Add(path, stamp);
                 }
                 copyExcluded = arrived.Count - copies.Count;
-                if (copies.Count > 0) step = new UndoStep { Label = copies.Count + "개 복사", Copied = copies };
+                if (copies.Count > 0) step = new UndoStep { Label = L.F("{0}개 복사", copies.Count), Copied = copies };
             }
             else if (kind == Move && sink != null)
             {
@@ -952,7 +950,7 @@ namespace KanKan
                     if (stamp != null) restorable.Add(() => RestoreFile(pair.Value, pair.Key, stamp));
                 }
                 if (restorable.Count > 0)
-                    step = new UndoStep { Label = restorable.Count + "개 이동", Undo = delegate(IWin32Window w)
+                    step = new UndoStep { Label = L.F("{0}개 이동", restorable.Count), Undo = delegate(IWin32Window w)
                     {
                         int restored = 0;
                         foreach (var move in restorable)
@@ -966,7 +964,7 @@ namespace KanKan
                 string old = sources[0];
                 FileStamp stamp = MovedStamp(originals, sink, old, target);
                 if (stamp != null)
-                    step = new UndoStep { Label = "이름 바꾸기", Undo = delegate(IWin32Window w) { return RestoreFile(target, old, stamp); } };
+                    step = new UndoStep { Label = L.T("이름 바꾸기"), Undo = delegate(IWin32Window w) { return RestoreFile(target, old, stamp); } };
                 else if (Directory.Exists(target))
                     thisMove = LastMove.Set(Path.GetDirectoryName(target), new[] { target });
             }
@@ -975,7 +973,7 @@ namespace KanKan
                 List<string> gone = new List<string>();
                 foreach (string s in sources) if (!File.Exists(s) && !Directory.Exists(s)) gone.Add(s);
                 if (gone.Count > 0)
-                    step = new UndoStep { Label = gone.Count + "개 휴지통으로", Undo = delegate(IWin32Window w) { return RecycleBin.Restore(gone); } };
+                    step = new UndoStep { Label = L.F("{0}개 휴지통으로", gone.Count), Undo = delegate(IWin32Window w) { return RecycleBin.Restore(gone); } };
             }
             OnUi(delegate
             {
@@ -990,16 +988,16 @@ namespace KanKan
             if (kind == Move) thisMove = LastMove.Set(target, movedNow);   // '→ 옮긴 곳 열기' = 실제로 옮긴 것만
             // 되돌리기를 못 남긴 작업은 위치 안내와 함께 알려 준다.
             string skipped = null;
-            if (intoFolder && after == null) skipped = "대상 폴더 목록을 다 읽지 못해";
-            else if (copyExcluded > 0 && step == null) skipped = "복사한 폴더나 확인할 수 없는 파일은 되돌릴 수 없어";
-            else if (kind == Move && movedNow.Count > 0 && step == null) skipped = "옮긴 폴더나 확인할 수 없는 항목은 되돌릴 수 없어";
-            else if ((intoFolder || kind == Rename) && step == null && ok) skipped = "합치거나 덮어썼거나 결과를 확인하지 못해";
+            if (intoFolder && after == null) skipped = L.T("대상 폴더 목록을 다 읽지 못해");
+            else if (copyExcluded > 0 && step == null) skipped = L.T("복사한 폴더나 확인할 수 없는 파일은 되돌릴 수 없어");
+            else if (kind == Move && movedNow.Count > 0 && step == null) skipped = L.T("옮긴 폴더나 확인할 수 없는 항목은 되돌릴 수 없어");
+            else if ((intoFolder || kind == Rename) && step == null && ok) skipped = L.T("합치거나 덮어썼거나 결과를 확인하지 못해");
             if (networkDelete && ok && UndoSkipped != null)
-                UndoSkipped("이번에 지운 것은 칸칸에서 되돌릴 수 없어요. 휴지통에 들어갔는지 Windows에서 확인하세요.", false);
+                UndoSkipped(L.T("이번에 지운 것은 칸칸에서 되돌릴 수 없어요. 휴지통에 들어갔는지 Windows에서 확인하세요."), false);
             else if (skipped != null && UndoSkipped != null)
-                UndoSkipped(skipped + " 이번 " + (kind == Move ? "옮기기" : kind == Rename ? "이름 바꾸기" : "복사") + "는 되돌리기를 남기지 않았어요.", thisMove != null);
+                UndoSkipped(L.F("{0} 이번 {1}는 되돌리기를 남기지 않았어요.", skipped, (kind == Move ? L.T("옮기기") : kind == Rename ? L.T("이름 바꾸기") : L.T("복사"))), thisMove != null);
             else if (copyExcluded > 0 && UndoSkipped != null)
-                UndoSkipped("복사한 폴더나 확인할 수 없는 파일 " + copyExcluded + "개는 되돌리기에서 뺐어요. 파일 " + step.Copied.Count + "개를 되돌리기에 추가했어요.", false);
+                UndoSkipped(L.F("복사한 폴더나 확인할 수 없는 파일 {0}개는 되돌리기에서 뺐어요. 파일 {1}개를 되돌리기에 추가했어요.", copyExcluded, step.Copied.Count), false);
             if (arrived.Count > 0 || movedNow.Count > 0)
             {
                 foreach (string path in arrived) MarkOwnWrite(path);
@@ -1008,13 +1006,13 @@ namespace KanKan
                 ArrivedPaths = kind == Move ? new HashSet<string>(movedNow, StringComparer.OrdinalIgnoreCase) : arrived;
                 ArrivedAt = DateTime.Now;
                 arrivedStep = step;
-                ArrivedKind = kind == Move ? "옮겨 왔어요" : kind == Copy ? "복사해 왔어요" : "이름을 바꿨어요";
+                ArrivedKind = kind == Move ? L.T("옮겨 왔어요") : kind == Copy ? L.T("복사해 왔어요") : L.T("이름을 바꿨어요");
             }
             // 12/7 끝 알림 토스트: 일이 다 끝나고 성공했을 때만(실패·취소·아무것도 안 한 경우는 안 띄움). 일 자체는 이미 끝났으므로 늦추지 않음.
             if (ok && (kind == Move || kind == Copy || kind == Rename))
             {
                 int done = kind == Move ? movedNow.Count : kind == Copy ? Math.Max(arrived.Count, sink != null ? sink.Done.Count : 0) : sources.Length;
-                if (done > 0) Fx.Notify("✓ " + done + "개 " + (kind == Move ? "옮김" : kind == Copy ? "복사함" : "이름 바꿈"));
+                if (done > 0) Fx.Notify(L.F("✓ {0}개 {1}", done, (kind == Move ? L.T("옮김") : kind == Copy ? L.T("복사함") : L.T("이름 바꿈"))));
             }
             });
             return ok;
@@ -1087,18 +1085,18 @@ namespace KanKan
 
         public static string UndoLast(IWin32Window owner, long? expectedId = null)
         {
-            if (expectedId.HasValue && !CanUndo(expectedId.Value)) return "이 알림의 작업은 지금 되돌릴 수 없어요.";
+            if (expectedId.HasValue && !CanUndo(expectedId.Value)) return L.T("이 알림의 작업은 지금 되돌릴 수 없어요.");
             UndoStep step = LatestUndo;
-            if (step == null) return "되돌릴 작업이 없어요.";
+            if (step == null) return L.T("되돌릴 작업이 없어요.");
             undo.RemoveAt(undo.Count - 1);
             if (UndoChanged != null) UndoChanged();
             try
             {
                 if (step.Copied != null) return UndoCopy(owner, step.Copied);
-                if (step.Undo(owner)) return "↶ 되돌렸어요: " + step.Label;
+                if (step.Undo(owner)) return L.F("↶ 되돌렸어요: {0}", step.Label);
             }
             catch (Exception ex) { Program.Log("되돌리기 실패: " + ex.Message); }
-            return "↶ 되돌리기를 끝내지 못했어요: " + step.Label;
+            return L.F("↶ 되돌리기를 끝내지 못했어요: {0}", step.Label);
         }
 
         private static string UndoCopy(IWin32Window owner, Dictionary<string, FileStamp> copies)
@@ -1112,10 +1110,10 @@ namespace KanKan
             int recycled = 0;
             try { if (unchanged.Count > 0) recycled = RecycleCopies(owner, unchanged); }
             catch (Exception ex) { Program.Log("복사 되돌리기 실패: " + ex.Message); }
-            string message = "↶ 복사본 " + recycled + "개를 휴지통으로 보냈어요.";
-            if (skipped > 0) message += " 바뀌었거나 확인할 수 없는 파일 " + skipped + "개는 건너뛰었어요.";
-            if (network.Length > 0) message += " 공유 폴더의 복사본 " + network.Length + "개는 휴지통으로 보낼 수 없어 그대로 뒀어요.";
-            if (recycled < unchanged.Count) message += " " + (unchanged.Count - recycled) + "개는 휴지통으로 보내지 못했어요.";
+            string message = L.F("↶ 복사본 {0}개를 휴지통으로 보냈어요.", recycled);
+            if (skipped > 0) message += L.F(" 바뀌었거나 확인할 수 없는 파일 {0}개는 건너뛰었어요.", skipped);
+            if (network.Length > 0) message += L.F(" 공유 폴더의 복사본 {0}개는 휴지통으로 보낼 수 없어 그대로 뒀어요.", network.Length);
+            if (recycled < unchanged.Count) message += L.F(" {0}개는 휴지통으로 보내지 못했어요.", (unchanged.Count - recycled));
             return message;
         }
 
@@ -1730,7 +1728,7 @@ namespace KanKan
             {
                 networkNotice = new Panel { Name = "networkDeleteNotice", Dock = DockStyle.Top, Height = 30,
                     Padding = new Padding(8, 2, 4, 2), BackColor = ExplorerTheme.Toolbar };
-                var close = new Button { Text = "닫기", AccessibleName = "공유 폴더 삭제 안내 닫기", Dock = DockStyle.Right, Width = 54 };
+                var close = new Button { Text = L.T("닫기"), AccessibleName = L.T("공유 폴더 삭제 안내 닫기"), Dock = DockStyle.Right, Width = 54 };
                 var label = new Label { Text = NetworkDelete.Notice, Dock = DockStyle.Fill,
                     TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
                 close.Click += delegate { networkNotice.Hide(); FocusView(); };
@@ -2084,8 +2082,8 @@ namespace KanKan
                     // 다른 칸에서 열기 → 2번 칸
                     var fake = new TreeNode("가짜폴더") { Tag = sub };
                     menuOf(fake);
-                    var other = main.lastTreeMenu.Items.OfType<ToolStripMenuItem>().FirstOrDefault(i => i.Text == "다른 칸에서 열기");
-                    ToolStripItem second = other == null ? null : other.DropDownItems.Cast<ToolStripItem>().FirstOrDefault(i => i.Text == "2번 칸");
+                    var other = main.lastTreeMenu.Items.OfType<ToolStripMenuItem>().FirstOrDefault(i => L.Ko(i.Text) == "다른 칸에서 열기");
+                    ToolStripItem second = other == null ? null : other.DropDownItems.Cast<ToolStripItem>().FirstOrDefault(i => i.Text == L.F("{0}번 칸", 2));
                     main.lastTreeMenu.Close();
                     if (second != null) second.PerformClick();
                     pump(800);
@@ -3437,7 +3435,7 @@ namespace KanKan
             waiting = w;
             if (w.Blocked) { ShowStuck(name, entry, true); return true; }
             busy = true;
-            if (OpenStatus != null) OpenStatus("  여는 중… " + name);
+            if (OpenStatus != null) OpenStatus(L.F("  여는 중… {0}", name));
             try { Cursor = Cursors.AppStarting; } catch { }
             return true;
         }
@@ -3502,17 +3500,17 @@ namespace KanKan
             Panel panel = new Panel { Dock = DockStyle.Fill, BackColor = ExplorerTheme.Surface, AutoScroll = true };
             Label label = new Label
             {
-                Text = (driveBusy ? "이 드라이브가 응답하지 않아요\n" : "응답 없는 다른 드라이브들 때문에 아직 못 열었어요\n") + name,
+                Text = (driveBusy ? L.T("이 드라이브가 응답하지 않아요\n") : L.T("응답 없는 다른 드라이브들 때문에 아직 못 열었어요\n")) + name,
                 Dock = DockStyle.Top, Height = 90, Padding = new Padding(8, 24, 8, 0),
                 TextAlign = ContentAlignment.TopCenter, ForeColor = ExplorerTheme.Text, UseMnemonic = false, AutoEllipsis = true
             };
             FlowLayoutPanel row = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 44 };
-            Button again = StuckButton("다시 시도");
+            Button again = StuckButton(L.T("다시 시도"));
             again.Click += delegate { BeginInvoke((MethodInvoker)delegate { if (!IsDisposed) RetryStuck(); }); };
             row.Controls.Add(again);
             if (!keepOnly)
             {
-                Button close = StuckButton("닫기");
+                Button close = StuckButton(L.T("닫기"));
                 close.Click += delegate { BeginInvoke((MethodInvoker)delegate { if (!IsDisposed) CloseStuck(); }); };
                 row.Controls.Add(close);
             }
@@ -3778,8 +3776,8 @@ namespace KanKan
         public static string ShortName(string path)
         {
             if (string.IsNullOrEmpty(path)) return "";
-            if (path == ThisPC) return "내 PC";
-            if (path == RecycleBin) return "휴지통";
+            if (path == ThisPC) return L.T("내 PC");
+            if (path == RecycleBin) return L.T("휴지통");
             string p = path.TrimEnd('\\');
             int i = p.LastIndexOf('\\');
             return i >= 0 && i < p.Length - 1 ? p.Substring(i + 1) : path;
@@ -4156,20 +4154,20 @@ namespace KanKan
                     if (!folder.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
                     // 고침1(🟡): ProgramData 아래는 사용자가 만든 작업 폴더일 수도 있음 → 임시·캐시 이름일 때만 숨김(애매하면 보이기)
                     if (IsProgramData(root) && !LooksTemporary(folder.Substring(root.Length))) continue;
-                    return "가상 드라이브 · 앱·시스템 임시 위치(" + target + ")를 가리킴";
+                    return L.F("가상 드라이브 · 앱·시스템 임시 위치({0})를 가리킴", target);
                 }
                 FileAttributes? a = attributes(target);
-                if (a.HasValue && (a.Value & FileAttributes.Hidden) != 0 && (a.Value & FileAttributes.System) != 0) return "가상 드라이브 · 숨김+시스템 폴더(" + target + ")를 가리킴";
+                if (a.HasValue && (a.Value & FileAttributes.Hidden) != 0 && (a.Value & FileAttributes.System) != 0) return L.F("가상 드라이브 · 숨김+시스템 폴더({0})를 가리킴", target);
                 return null;   // 바탕화면·문서 같은 사용자 폴더를 가리키는 subst는 보이기
             }
             if (type == 2 || type == 5)
             {
                 bool? isReady = ready();
-                if (isReady == false) return type == 5 ? "CD·DVD 드라이브 · 넣은 디스크 없음" : "이동식(카드리더 등) · 넣은 카드 없음";
+                if (isReady == false) return type == 5 ? L.T("CD·DVD 드라이브 · 넣은 디스크 없음") : L.T("이동식(카드리더 등) · 넣은 카드 없음");
                 long? total = isReady == true ? size() : null;
-                if (total == 0) return "이동식 · 크기 0";
+                if (total == 0) return L.T("이동식 · 크기 0");
                 // 12/7: 장치(USB 모뎀·저장 장치 등)에 딸려 나오는 아주 작은 가상 CD(이 PC의 E: = 432KB 'CDROM')도 쓸모없는 드라이브로 봄. 진짜 CD·DVD는 1MB보다 훨씬 큼.
-                if (type == 5 && total.HasValue && total.Value < 1024 * 1024) return "CD 드라이브 · 장치에 딸린 아주 작은 가상 CD(" + (total.Value / 1024) + "KB)";
+                if (type == 5 && total.HasValue && total.Value < 1024 * 1024) return L.F("CD 드라이브 · 장치에 딸린 아주 작은 가상 CD({0}KB)", (total.Value / 1024));
             }
             return null;   // 모르면(시간 초과 등) 보이기
         }
@@ -4281,25 +4279,25 @@ namespace KanKan
             FullRowSelect = true;
             MultiSelect = false;
             HideSelection = false;
-            AccessibleName = "내 PC 드라이브";
+            AccessibleName = L.T("내 PC 드라이브");
             DriveFilter.Changed += DrivesChanged;
             BackColor = ExplorerTheme.Surface;
             ForeColor = ExplorerTheme.Text;
-            Columns.Add("드라이브");
+            Columns.Add(L.T("드라이브"));
             OwnerDraw = true;           // 12/8: 큰 그림·종류·용량 막대를 직접 그림
             DoubleBuffered = true;
             ShowItemToolTips = true;
             SetRowHeight();
             ClientSizeChanged += delegate { FitColumn(); };
             menu = MainForm.CreateSkinMenu();
-            menu.Items.Add("열기", null, delegate { browser.OpenFolder(target, false); });
-            menu.Items.Add("새 탭에서 열기", null, delegate { browser.OpenFolder(target, true); });
-            menu.Items.Add("경로 복사", null, delegate
+            menu.Items.Add(L.T("열기"), null, delegate { browser.OpenFolder(target, false); });
+            menu.Items.Add(L.T("새 탭에서 열기"), null, delegate { browser.OpenFolder(target, true); });
+            menu.Items.Add(L.T("경로 복사"), null, delegate
             {
                 try { Clipboard.SetDataObject(target, true, 1, 0); }
-                catch (ExternalException) { MessageBox.Show(browser.FindForm(), "클립보드를 사용할 수 없어요.", "경로 복사"); }
+                catch (ExternalException) { MessageBox.Show(browser.FindForm(), L.T("클립보드를 사용할 수 없어요."), L.T("경로 복사")); }
             });
-            menu.Items.Add("속성", null, delegate { ShowDriveProperties(target); });
+            menu.Items.Add(L.T("속성"), null, delegate { ShowDriveProperties(target); });
             ItemActivate += delegate { if (SelectedItems.Count == 1) browser.OpenFolder((string)SelectedItems[0].Tag, false); };
             VisibleChanged += delegate
             {
@@ -4342,13 +4340,13 @@ namespace KanKan
 
         private static string TypeName(DriveType type)
         {
-            return type == DriveType.Network ? "네트워크 드라이브" : type == DriveType.Removable ? "USB 드라이브"
-                : type == DriveType.CDRom ? "CD 드라이브" : type == DriveType.Ram ? "RAM 디스크" : "로컬 디스크";
+            return type == DriveType.Network ? L.T("네트워크 드라이브") : type == DriveType.Removable ? L.T("USB 드라이브")
+                : type == DriveType.CDRom ? L.T("CD 드라이브") : type == DriveType.Ram ? L.T("RAM 디스크") : L.T("로컬 디스크");
         }
 
         private static string RowTip(ListViewItem row)
         {
-            return row.Text + " · " + row.SubItems[1].Text + "\n" + row.SubItems[2].Text + "\n더블클릭하면 열려요. 막대가 빨강이면 90% 넘게 찬 거예요.";
+            return L.F("{0} · {1}\n{2}\n더블클릭하면 열려요. 막대가 빨강이면 90% 넘게 찬 거예요.", row.Text, row.SubItems[1].Text, row.SubItems[2].Text);
         }
 
         // 뒤 스레드에서 읽고 2초까지만 기다린다. 답 없는 드라이브는 읽던 것을 다시 씀(스레드가 쌓이지 않게).
@@ -4377,12 +4375,12 @@ namespace KanKan
             await System.Threading.Tasks.Task.WhenAny(read, System.Threading.Tasks.Task.Delay(SpaceLimit));
             if (IsDisposed || row.ListView != this) return;
             Space space = read.IsCompleted ? read.Result : null;
-            if (space == null || space.Total <= 0) row.SubItems[2].Text = "용량을 읽지 못했어요";
+            if (space == null || space.Total <= 0) row.SubItems[2].Text = L.T("용량을 읽지 못했어요");
             else
             {
                 double used = Math.Max(0, Math.Min(1, 1.0 - (double)space.Free / space.Total));
                 if (!String.IsNullOrEmpty(space.Label)) row.Text = space.Label + " (" + path.TrimEnd('\\') + ")";
-                row.SubItems[2].Text = SizeText(space.Free) + " 남음 / 전체 " + SizeText(space.Total) + " (" + Math.Round(used * 100) + "% 사용)";
+                row.SubItems[2].Text = L.F("{0} 남음 / 전체 {1} ({2}% 사용)", SizeText(space.Free), SizeText(space.Total), Math.Round(used * 100));
                 row.SubItems[2].Tag = used;
             }
             row.ToolTipText = RowTip(row);
@@ -4421,7 +4419,7 @@ namespace KanKan
                 typeWidth = Math.Max(typeWidth, TextRenderer.MeasureText(item.SubItems[1].Text, Font).Width + 14);
             }
             nameWidth = Math.Min(nameWidth, 300);
-            int textWidth = TextRenderer.MeasureText("888 GB 남음 / 전체 888 GB (88% 사용)", Font).Width;
+            int textWidth = TextRenderer.MeasureText(L.F("{0} 남음 / 전체 {1} ({2}% 사용)", "888 GB", "888 GB", 88), Font).Width;
             int x = r.Left + side + 22, end = r.Right - 10, line = Font.Height + 2;
             bool wide = end - x - nameWidth - typeWidth >= textWidth;   // 좁은 칸은 이름 아래에 막대·용량
             Rectangle space;
@@ -4481,7 +4479,7 @@ namespace KanKan
                             var row = Items.Add(TypeName(type) + " (" + path.TrimEnd('\\') + ")");
                             row.Tag = path;
                             row.SubItems.Add(TypeName(type)).Tag = FolderIcons.Large(path);   // 느린 드라이브는 150ms 제한
-                            row.SubItems.Add("용량을 읽는 중…");
+                            row.SubItems.Add(L.T("용량을 읽는 중…"));
                             row.ToolTipText = RowTip(row);
                             if (path == previous) { row.Selected = true; row.Focused = true; }
                         }
@@ -4553,13 +4551,13 @@ namespace KanKan
             if (properties != null) properties.Close();
             var owner = browser.FindForm();
             if (owner == null) return;
-            var dialog = new Form { Text = path + " 속성", StartPosition = FormStartPosition.CenterParent,
+            var dialog = new Form { Text = L.F("{0} 속성", path), StartPosition = FormStartPosition.CenterParent,
                 FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false,
                 ShowInTaskbar = false, ClientSize = new Size(370, 178), BackColor = ExplorerTheme.Surface,
                 ForeColor = ExplorerTheme.Text, AutoScaleMode = AutoScaleMode.Dpi };
             properties = dialog;
-            var details = new Label { Dock = DockStyle.Fill, Padding = new Padding(14), Text = path + "\r\n드라이브 정보를 읽는 중…" };
-            var close = new Button { Text = "닫기", Dock = DockStyle.Bottom, DialogResult = DialogResult.Cancel };
+            var details = new Label { Dock = DockStyle.Fill, Padding = new Padding(14), Text = L.F("{0}\r\n드라이브 정보를 읽는 중…", path) };
+            var close = new Button { Text = L.T("닫기"), Dock = DockStyle.Bottom, DialogResult = DialogResult.Cancel };
             dialog.Controls.Add(details);
             dialog.Controls.Add(close);
             dialog.CancelButton = close;
@@ -4589,14 +4587,12 @@ namespace KanKan
             try
             {
                 var drive = new DriveInfo(path);
-                return path + "\r\n이름  " + drive.VolumeLabel + "\r\n파일 시스템  " + drive.DriveFormat +
-                    "\r\n전체 용량  " + drive.TotalSize.ToString("N0") + " 바이트" +
-                    "\r\n사용 가능  " + drive.AvailableFreeSpace.ToString("N0") + " 바이트";
+                return L.F("{0}\r\n이름  {1}\r\n파일 시스템  {2}\r\n전체 용량  {3} 바이트\r\n사용 가능  {4} 바이트", path, drive.VolumeLabel, drive.DriveFormat, drive.TotalSize.ToString("N0"), drive.AvailableFreeSpace.ToString("N0"));
             }
             catch (Exception ex)
             {
                 Program.Log("드라이브 속성: " + ex.Message);
-                return path + "\r\n드라이브 정보를 읽을 수 없어요.";
+                return L.F("{0}\r\n드라이브 정보를 읽을 수 없어요.", path);
             }
         }
 
@@ -4836,7 +4832,7 @@ namespace KanKan
 
     internal static class FileColumns
     {
-        public static readonly string[] Names = { "이름", "수정한 날짜", "종류", "크기", "만든 날짜", "확장자", "경로", "메모" };
+        public static readonly string[] Names = { L.T("이름"), L.T("수정한 날짜"), L.T("종류"), L.T("크기"), L.T("만든 날짜"), L.T("확장자"), L.T("경로"), L.T("메모") };
         public static readonly int[] Widths = { 215, 145, 86, 75, 145, 78, 260, 180 };
         private static readonly int[] Defaults = { 0, 1, 2, 3 };
         public static int[] Active = (int[])Defaults.Clone();
@@ -4870,15 +4866,15 @@ namespace KanKan
 
         public ColumnChooser(int[] columns)
         {
-            Text = "목록 열 설정";
+            Text = L.T("목록 열 설정");
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
             ClientSize = new Size(424, 327);
-            var help = new Label { Text = "체크한 열만 표시돼요. 위로·아래로 순서를 바꿀 수 있어요.", AutoSize = true };
+            var help = new Label { Text = L.T("체크한 열만 표시돼요. 위로·아래로 순서를 바꿀 수 있어요."), AutoSize = true };
             help.Location = new Point(14, 15);
             choices.CheckOnClick = true;
-            choices.AccessibleName = "파일 목록에 표시할 열";
+            choices.AccessibleName = L.T("파일 목록에 표시할 열");
             choices.SetBounds(14, 48, 288, 218);
             choices.BackColor = ExplorerTheme.Field;
             choices.ForeColor = ExplorerTheme.Text;
@@ -4888,11 +4884,11 @@ namespace KanKan
                     (e.CurrentValue == CheckState.Checked ? 1 : 0);
                 apply.Enabled = count > 0;
             };
-            var up = ButtonAt("위로", 316, 50, delegate { MoveChoice(-1); });
-            var down = ButtonAt("아래로", 316, 89, delegate { MoveChoice(1); });
-            var reset = ButtonAt("기본값", 316, 128, delegate { Populate(FileColumns.DefaultOrder()); });
-            var cancel = ButtonAt("취소", 14, 281, null); cancel.DialogResult = DialogResult.Cancel; cancel.Width = 128;
-            apply.Text = "저장"; apply.DialogResult = DialogResult.OK; apply.SetBounds(150, 281, 257, 36);
+            var up = ButtonAt(L.T("위로"), 316, 50, delegate { MoveChoice(-1); });
+            var down = ButtonAt(L.T("아래로"), 316, 89, delegate { MoveChoice(1); });
+            var reset = ButtonAt(L.T("기본값"), 316, 128, delegate { Populate(FileColumns.DefaultOrder()); });
+            var cancel = ButtonAt(L.T("취소"), 14, 281, null); cancel.DialogResult = DialogResult.Cancel; cancel.Width = 128;
+            apply.Text = L.T("저장"); apply.DialogResult = DialogResult.OK; apply.SetBounds(150, 281, 257, 36);
             Controls.AddRange(new Control[] { help, choices, up, down, reset, cancel, apply });
             AcceptButton = apply;
             Populate(columns);
@@ -4988,12 +4984,12 @@ namespace KanKan
                     int outcome = RmGetList(session, out needed, ref capacity, apps, ref reason);
                     if (outcome == 0)
                         return apps == null ? new string[0] : apps.Take((int)capacity).Where(app => app.Process.Id != OurId)
-                            .Select(app => (String.IsNullOrEmpty(app.App) ? "프로그램" : app.App) + " (PID " + app.Process.Id + ")").Distinct().ToArray();
+                            .Select(app => (String.IsNullOrEmpty(app.App) ? L.T("프로그램") : app.App) + " (PID " + app.Process.Id + ")").Distinct().ToArray();
                     if (outcome != 234) Check(outcome);
                     apps = new ProcessInfo[needed];
                     capacity = needed;
                 }
-                throw new IOException("사용 중인 프로그램 목록이 계속 바뀌어요. 다시 확인해 주세요.");
+                throw new IOException(L.T("사용 중인 프로그램 목록이 계속 바뀌어요. 다시 확인해 주세요."));
             }
             finally { RmEndSession(session); }
         }
@@ -5046,7 +5042,7 @@ namespace KanKan
             foreach (string path in RegisteredFiles())
             {
                 if (cancelled()) break;
-                found[path] = "Windows에 열린 문서로 등록됨";
+                found[path] = L.T("Windows에 열린 문서로 등록됨");
             }
             var dirs = new Queue<string>();
             if (Directory.Exists(root)) dirs.Enqueue(root);
@@ -5097,17 +5093,17 @@ namespace KanKan
 
         internal OpenFilesDialog(string folder)
         {
-            Text = "다른 앱에서 연 파일 찾기";
+            Text = L.T("다른 앱에서 연 파일 찾기");
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(690, 370);
             results.ShowItemToolTips = true;
-            results.Columns.Add("파일 이름", 165);
-            results.Columns.Add("폴더", 260);
-            results.Columns.Add("사용 중인 프로그램", 235);
-            status.Text = "Windows에 등록된 문서와 선택한 폴더를 확인하고 있어요…";
-            var open = new RoundedButton { Text = "들어 있는 폴더 열기", Dock = DockStyle.Bottom, Height = 36, Enabled = false, Kind = Kind.Primary };
+            results.Columns.Add(L.T("파일 이름"), 165);
+            results.Columns.Add(L.T("폴더"), 260);
+            results.Columns.Add(L.T("사용 중인 프로그램"), 235);
+            status.Text = L.T("Windows에 등록된 문서와 선택한 폴더를 확인하고 있어요…");
+            var open = new RoundedButton { Text = L.T("들어 있는 폴더 열기"), Dock = DockStyle.Bottom, Height = 36, Enabled = false, Kind = Kind.Primary };
             Controls.Add(results); Controls.Add(status); Controls.Add(open);
             Action choose = delegate
             {
@@ -5137,8 +5133,8 @@ namespace KanKan
                             if (matches != null)
                                 foreach (var match in matches)
                                     results.Items.Add(new ListViewItem(new[] { Path.GetFileName(match.Key), Path.GetDirectoryName(match.Key), match.Value }) { Tag = match.Key, ToolTipText = match.Key });
-                            status.Text = error ?? (results.Items.Count == 0 ? "Windows에서 확인된 열린 파일이 없어요." : results.Items.Count + "개 파일을 찾았어요.") +
-                                (limit ? " · 처음 256개 파일과 80개 폴더까지 확인했어요." : "");
+                            status.Text = error ?? (results.Items.Count == 0 ? L.T("Windows에서 확인된 열린 파일이 없어요.") : L.F("{0}개 파일을 찾았어요.", results.Items.Count)) +
+                                (limit ? L.T(" · 처음 256개 파일과 80개 폴더까지 확인했어요.") : "");
                         });
                     }
                     catch (InvalidOperationException) { }
@@ -5181,7 +5177,7 @@ namespace KanKan
         {
             for (int i = 1; ; i++)
             {
-                string path = Candidate(folder, "새 폴더", "", i);
+                string path = Candidate(folder, L.T("새 폴더"), "", i);
                 if (File.Exists(path) || Directory.Exists(path)) continue;
                 Directory.CreateDirectory(path);
                 return path;
@@ -5201,8 +5197,8 @@ namespace KanKan
                     return path;
                 }
             }
-            if (kind == 0) return WriteNew(folder, "새 텍스트 문서", ".txt", stream => { });
-            return WriteNew(folder, "새 Excel 통합 문서", ".xlsx", WriteWorkbook);
+            if (kind == 0) return WriteNew(folder, L.T("새 텍스트 문서"), ".txt", stream => { });
+            return WriteNew(folder, L.T("새 Excel 통합 문서"), ".xlsx", WriteWorkbook);
         }
 
         private static string Candidate(string folder, string name, string extension, int index)
@@ -5268,9 +5264,9 @@ namespace KanKan
                 if (kind == 1) image.RotateFlip(RotateFlipType.Rotate270FlipNone);
                 bool jpeg = kind == 4 || (kind <= 2 && (Path.GetExtension(path).Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
                     Path.GetExtension(path).Equals(".jpeg", StringComparison.OrdinalIgnoreCase)));
-                string suffix = kind <= 1 ? " - 회전" : kind == 2 ? " - 크기 변경" : " - 변환";
+                string suffix = kind <= 1 ? L.T(" - 회전") : kind == 2 ? L.T(" - 크기 변경") : L.T(" - 변환");
                 int w = kind == 2 ? width : image.Width, h = kind == 2 ? height : image.Height;
-                if (w <= 0 || h <= 0 || (long)w * h > 40000000) throw new ArgumentException("최대 4천만 픽셀까지 저장할 수 있어요.");
+                if (w <= 0 || h <= 0 || (long)w * h > 40000000) throw new ArgumentException(L.T("최대 4천만 픽셀까지 저장할 수 있어요."));
                 using (var output = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
                 {
                     using (Graphics g = Graphics.FromImage(output))
@@ -5607,8 +5603,8 @@ namespace KanKan
             };
             list.ContextMenuStrip = BuildFileMenu();
             filter.Dock = DockStyle.Fill;
-            filter.AccessibleName = "이 폴더에서 이름 찾기";
-            Button clear = new RoundedButton { Text = "지우기", Width = 56, Dock = DockStyle.Right, Visible = false, AccessibleName = "검색어 지우기", Kind = Kind.Quiet, Icon = "" };
+            filter.AccessibleName = L.T("이 폴더에서 이름 찾기");
+            Button clear = new RoundedButton { Text = L.T("지우기"), Width = 56, Dock = DockStyle.Right, Visible = false, AccessibleName = L.T("검색어 지우기"), Kind = Kind.Quiet, Icon = "" };
             clear.Click += delegate { filter.Clear(); filter.Focus(); };
             filter.TextChanged += delegate { clear.Visible = filter.TextLength > 0; RenderRows(); };
             filter.KeyDown += delegate(object sender, KeyEventArgs e)
@@ -5616,7 +5612,7 @@ namespace KanKan
                 if (e.KeyCode == Keys.Escape) { filter.Clear(); list.Focus(); e.SuppressKeyPress = true; }
                 else if (e.KeyCode == Keys.Down) { list.Focus(); e.SuppressKeyPress = true; }
             };
-            filterLabel.Text = "이름 찾기";
+            filterLabel.Text = L.T("이름 찾기");
             filterLabel.TextAlign = ContentAlignment.MiddleLeft;
             filterLabel.Dock = DockStyle.Left;
             filterLabel.Width = 66;
@@ -5625,11 +5621,11 @@ namespace KanKan
             filterBar.Padding = new Padding(8, 4, 4, 0);
             filterBar.Controls.Add(new RoundedFilter(filter) { Dock = DockStyle.Fill });
             filterBar.Controls.Add(clear);
-            columnSettings = new RoundedButton { Text = "열 설정", Width = 84, Dock = DockStyle.Right, AccessibleName = "파일 목록 열 설정", Kind = Kind.Quiet };
+            columnSettings = new RoundedButton { Text = L.T("열 설정"), Width = 84, Dock = DockStyle.Right, AccessibleName = L.T("파일 목록 열 설정"), Kind = Kind.Quiet };
             columnSettings.Click += delegate { var window = FindForm() as MainForm; if (window != null) window.ShowColumnChooser(); };
             filterBar.Controls.Add(columnSettings);
             var columnTip = new ToolTip();
-            columnTip.SetToolTip(columnSettings, "열 설정: 목록에 보일 날짜·종류·크기 칸을 고를 때");
+            columnTip.SetToolTip(columnSettings, L.T("열 설정: 목록에 보일 날짜·종류·크기 칸을 고를 때"));
             Disposed += delegate { columnTip.Dispose(); };
             filterBar.Resize += delegate
             {
@@ -5637,12 +5633,12 @@ namespace KanKan
                 ((RoundedButton)columnSettings).IconOnly = tight;
                 columnSettings.Width = tight ? 32 : 84;
             };
-            tagButton = new RoundedButton { Text = "태그", Width = 62, Dock = DockStyle.Right, AccessibleName = "색 태그로 거르기", Kind = Kind.Quiet };
+            tagButton = new RoundedButton { Text = L.T("태그"), Width = 62, Dock = DockStyle.Right, AccessibleName = L.T("색 태그로 거르기"), Kind = Kind.Quiet };
             var tagChoices = MainForm.CreateSkinMenu();
             for (int i = 0; i < FileNotes.TagNames.Length; i++)
             {
                 int tag = i;
-                tagChoices.Items.Add(i == 0 ? "모든 파일" : FileNotes.TagNames[i] + "만 보기", null, delegate { SetTagFilter(tag); });
+                tagChoices.Items.Add(i == 0 ? L.T("모든 파일") : L.F("{0}만 보기", FileNotes.TagNames[i]), null, delegate { SetTagFilter(tag); });
             }
             tagButton.Click += delegate { tagChoices.Show(tagButton, new Point(0, tagButton.Height)); };
             filterBar.Controls.Add(tagButton);
@@ -5666,7 +5662,7 @@ namespace KanKan
             folderMemo.AutoEllipsis = true;
             folderMemo.Cursor = Cursors.Hand;
             folderMemo.Visible = false;
-            folderMemo.AccessibleName = "폴더 메모";
+            folderMemo.AccessibleName = L.T("폴더 메모");
             folderMemo.Click += delegate { if (currentFolder != null) EditMemo(new[] { currentFolder }); };
             Controls.Add(folderMemo);
             list.ShowItemToolTips = true;
@@ -5692,31 +5688,31 @@ namespace KanKan
         {
             ContextMenuStrip menu = MainForm.CreateSkinMenu();
             // ① 열기
-            ToolStripItem openItem = menu.Items.Add("열기", null, delegate { OpenSelected(false); });
-            ToolStripItem openWith = menu.Items.Add("다른 프로그램으로 열기…", null, delegate
+            ToolStripItem openItem = menu.Items.Add(L.T("열기"), null, delegate { OpenSelected(false); });
+            ToolStripItem openWith = menu.Items.Add(L.T("다른 프로그램으로 열기…"), null, delegate
             {
                 string[] paths = SelectedPaths();
                 if (paths.Length == 1) RunQuickAction(() => { QuickFileActions.OpenWith(this, paths[0]); return null; });
             });
-            ToolStripItem newTab = menu.Items.Add("폴더를 새 탭으로 열기", null, delegate { OpenSelected(true); });
-            ToolStripItem terminal = menu.Items.Add("터미널에서 열기", null, delegate
+            ToolStripItem newTab = menu.Items.Add(L.T("폴더를 새 탭으로 열기"), null, delegate { OpenSelected(true); });
+            ToolStripItem terminal = menu.Items.Add(L.T("터미널에서 열기"), null, delegate
             {
                 string t = ToolsTarget();
                 if (t != null) RunQuickAction(() => { ShellExtras.OpenTerminal(t); return null; });
             });
             menu.Items.Add(new ToolStripSeparator());
             // ② 잘라내기·복사·붙여넣기
-            ToolStripItem cut = menu.Items.Add("잘라내기 (Ctrl+X)", null, delegate { PutOnClipboard(SelectedPaths(), true); });
-            ToolStripItem copy = menu.Items.Add("복사 (Ctrl+C)", null, delegate { CopySelection(); });
+            ToolStripItem cut = menu.Items.Add(L.T("잘라내기 (Ctrl+X)"), null, delegate { PutOnClipboard(SelectedPaths(), true); });
+            ToolStripItem copy = menu.Items.Add(L.T("복사 (Ctrl+C)"), null, delegate { CopySelection(); });
             string pasteFolder = null;   // 폴더 하나를 고르고 연 메뉴면 그 폴더(Windows 탐색기처럼), 아니면 지금 폴더
-            ToolStripItem paste = menu.Items.Add("붙여넣기 (Ctrl+V)", null, delegate
+            ToolStripItem paste = menu.Items.Add(L.T("붙여넣기 (Ctrl+V)"), null, delegate
             {
                 var window = FindForm() as MainForm;
                 if (pasteFolder != null && window != null) window.PasteInto(pasteFolder); else Paste();
             });
-            var pathCopy = new ToolStripMenuItem("경로·이름 복사");
+            var pathCopy = new ToolStripMenuItem(L.T("경로·이름 복사"));
             menu.Items.Add(pathCopy);
-            AddQuickChoices(pathCopy, new[] { "전체 경로", "파일 이름만", "폴더 경로" }, kind =>
+            AddQuickChoices(pathCopy, new[] { L.T("전체 경로"), L.T("파일 이름만"), L.T("폴더 경로") }, kind =>
             {
                 string[] paths = SelectedPaths();
                 if (paths.Length == 0 && currentFolder != null) paths = new[] { currentFolder };   // 빈 곳에서는 지금 폴더
@@ -5724,92 +5720,92 @@ namespace KanKan
                 if (value.Length > 0) try { Clipboard.SetText(value); } catch (ExternalException) { }
             });
             long menuUndoId = 0;
-            ToolStripItem undoItem = menu.Items.Add("되돌리기", null, delegate { UndoLast(menuUndoId); });
+            ToolStripItem undoItem = menu.Items.Add(L.T("되돌리기"), null, delegate { UndoLast(menuUndoId); });
             menu.Items.Add(new ToolStripSeparator());
             // ③ 압축
-            ToolStripItem compress = menu.Items.Add("압축하기 (zip)", null, delegate { CompressSelected(); });
-            ToolStripItem extractItem = menu.Items.Add("압축 풀기 (새 폴더에)", null, delegate { ExtractSelectedZips(); });
-            ToolStripItem zipItem = menu.Items.Add("압축 파일 내용 보기 · 골라서 풀기…", null, delegate
+            ToolStripItem compress = menu.Items.Add(L.T("압축하기 (zip)"), null, delegate { CompressSelected(); });
+            ToolStripItem extractItem = menu.Items.Add(L.T("압축 풀기 (새 폴더에)"), null, delegate { ExtractSelectedZips(); });
+            ToolStripItem zipItem = menu.Items.Add(L.T("압축 파일 내용 보기 · 골라서 풀기…"), null, delegate
             {
                 string[] paths = SelectedPaths();
                 if (paths.Length == 1) BrowseZip(paths[0]);
             });
             menu.Items.Add(new ToolStripSeparator());
             // ④ 이름·삭제
-            ToolStripItem rename = menu.Items.Add("이름 바꾸기 (F2)", null, delegate { StartRename(); });
+            ToolStripItem rename = menu.Items.Add(L.T("이름 바꾸기 (F2)"), null, delegate { StartRename(); });
             // 12/2 편의: 파일·폴더를 여러 개 고르면 '이름 한꺼번에 바꾸기' (보호 폴더에선 메뉴가 안 뜸)
-            ToolStripItem renameItem = menu.Items.Add("이름 한꺼번에 바꾸기…", null, delegate
+            ToolStripItem renameItem = menu.Items.Add(L.T("이름 한꺼번에 바꾸기…"), null, delegate
             {
                 string[] sel = SelectedPaths();
                 if (sel.Length < 2) return;
-                if (RenameBatch.AnyBlocked(sel)) { MessageBox.Show(FindForm(), "보호 폴더 안의 파일은 이름을 바꿀 수 없어요.", "이름 한꺼번에 바꾸기"); return; }
+                if (RenameBatch.AnyBlocked(sel)) { MessageBox.Show(FindForm(), L.T("보호 폴더 안의 파일은 이름을 바꿀 수 없어요."), L.T("이름 한꺼번에 바꾸기")); return; }
                 using (var dlg = new RenameDialog(sel))
                 {
                     dlg.ShowDialog(FindForm());
                     RenameRunResult ran = dlg.LastRun;
-                    if (ran != null && ran.Ok && ran.Moved > 0) Fx.Notify("✓ " + ran.Moved + "개 이름 바꿈");   // 12/7 끝 알림(실패·취소엔 안 띄움)
+                    if (ran != null && ran.Ok && ran.Moved > 0) Fx.Notify(L.F("✓ {0}개 이름 바꿈", ran.Moved));   // 12/7 끝 알림(실패·취소엔 안 띄움)
                 }
                 browser.RefreshView();
             });
-            ToolStripItem remove = menu.Items.Add("휴지통으로 보내기 (Delete)", null, delegate { DeleteSelected(); });
+            ToolStripItem remove = menu.Items.Add(L.T("휴지통으로 보내기 (Delete)"), null, delegate { DeleteSelected(); });
             menu.Items.Add(new ToolStripSeparator());
             // ⑤ 새로 만들기
-            var create = new ToolStripMenuItem("새로 만들기");
+            var create = new ToolStripMenuItem(L.T("새로 만들기"));
             menu.Items.Add(create);
-            create.DropDownItems.Add("폴더", null, delegate { MakeNew(() => QuickFileActions.NewFolder(currentFolder)); });
-            create.DropDownItems.Add("바로 가기…", null, delegate { NewShortcutHere(); });
-            create.DropDownItems.Add("오늘 날짜 폴더", null, delegate { RunQuickAction(() => QuickFileActions.NewEntry(currentFolder, 2)); });
+            create.DropDownItems.Add(L.T("폴더"), null, delegate { MakeNew(() => QuickFileActions.NewFolder(currentFolder)); });
+            create.DropDownItems.Add(L.T("바로 가기…"), null, delegate { NewShortcutHere(); });
+            create.DropDownItems.Add(L.T("오늘 날짜 폴더"), null, delegate { RunQuickAction(() => QuickFileActions.NewEntry(currentFolder, 2)); });
             create.DropDownItems.Add(new ToolStripSeparator());
             NewTypes.Warm();   // 등록된 형식 읽기는 뒤에서 미리
             create.DropDownOpening += delegate { FillNewTypes(create); };
-            ToolStripItem shortcut = menu.Items.Add("바로 가기 만들기", null, delegate
+            ToolStripItem shortcut = menu.Items.Add(L.T("바로 가기 만들기"), null, delegate
             {
                 string[] paths = SelectedPaths();
                 string made = null;
                 if (paths.Length > 0) RunQuickAction(() => { foreach (string p in paths) made = ShellExtras.CreateShortcut(p, currentFolder); return made; });
             });
-            menu.Items.Add("새로 고침", null, delegate { browser.RefreshView(); });
+            menu.Items.Add(L.T("새로 고침"), null, delegate { browser.RefreshView(); });
             menu.Items.Add(new ToolStripSeparator());
             // ⑥ 그 밖의 칸칸 기능
-            ToolStripItem favorite = menu.Items.Add("즐겨찾기에 추가", null, delegate
+            ToolStripItem favorite = menu.Items.Add(L.T("즐겨찾기에 추가"), null, delegate
             {
                 var window = FindForm() as MainForm;
                 string t = ToolsTarget();
                 if (window != null && t != null) window.AddFavoritePath(t);
             });
-            var tagMenu = new ToolStripMenuItem("색 태그");
+            var tagMenu = new ToolStripMenuItem(L.T("색 태그"));
             AddQuickChoices(tagMenu, FileNotes.TagNames, tag => FileNotes.SetTag(SelectedPaths(), tag));
             menu.Items.Add(tagMenu);
-            ToolStripItem memoItem = menu.Items.Add("메모 쓰기…", null, delegate { EditMemo(); });
-            ToolStripItem memoClear = menu.Items.Add("메모 지우기", null, delegate { FileNotes.SetMemo(MemoTargets(), ""); });
-            var imageEdit = new ToolStripMenuItem("이미지 빠른 편집 · 다른 파일로 저장");
+            ToolStripItem memoItem = menu.Items.Add(L.T("메모 쓰기…"), null, delegate { EditMemo(); });
+            ToolStripItem memoClear = menu.Items.Add(L.T("메모 지우기"), null, delegate { FileNotes.SetMemo(MemoTargets(), ""); });
+            var imageEdit = new ToolStripMenuItem(L.T("이미지 빠른 편집 · 다른 파일로 저장"));
             menu.Items.Add(imageEdit);
-            AddQuickChoices(imageEdit, new[] { "오른쪽으로 90도 회전", "왼쪽으로 90도 회전", "크기 바꾸기…", "PNG로 변환", "JPG로 변환" },
+            AddQuickChoices(imageEdit, new[] { L.T("오른쪽으로 90도 회전"), L.T("왼쪽으로 90도 회전"), L.T("크기 바꾸기…"), L.T("PNG로 변환"), L.T("JPG로 변환") },
                 EditSelectedImage);
-            ToolStripItem printItem = menu.Items.Add("인쇄 목록에 담기", null, delegate
+            ToolStripItem printItem = menu.Items.Add(L.T("인쇄 목록에 담기"), null, delegate
             {
                 BatchPrint.Add(SelectedPaths().Where(File.Exists));
                 PrintListForm.ShowFor(FindForm());
             });
             // 12/1 편의: 폴더 크기 보기 · 사진 찍은 날짜로 정리 (고른 폴더 1개, 없으면 지금 폴더)
-            ToolStripItem sizeItem = menu.Items.Add("폴더 크기 보기", null, delegate
+            ToolStripItem sizeItem = menu.Items.Add(L.T("폴더 크기 보기"), null, delegate
             {
                 string t = ToolsTarget();
                 if (t != null) using (var dlg = new FolderSizeDialog(t)) dlg.ShowDialog(FindForm());
             });
-            ToolStripItem photoItem = menu.Items.Add("사진 찍은 날짜로 정리…", null, delegate
+            ToolStripItem photoItem = menu.Items.Add(L.T("사진 찍은 날짜로 정리…"), null, delegate
             {
                 string t = ToolsTarget();
                 if (t == null) return;
-                if (ProtectedFolders.IsBlocked(t)) { MessageBox.Show(FindForm(), "이 폴더는 보호 폴더라 정리할 수 없어요.", "사진 정리"); return; }
+                if (ProtectedFolders.IsBlocked(t)) { MessageBox.Show(FindForm(), L.T("이 폴더는 보호 폴더라 정리할 수 없어요."), L.T("사진 정리")); return; }
                 using (var dlg = new PhotoDateDialog(t)) dlg.ShowDialog(FindForm());
                 browser.RefreshView();
             });
-            ToolStripItem lockCheck = menu.Items.Add("이 파일을 사용 중인 프로그램…", null, delegate { CheckSelectedLock(); });
+            ToolStripItem lockCheck = menu.Items.Add(L.T("이 파일을 사용 중인 프로그램…"), null, delegate { CheckSelectedLock(); });
             menu.Items.Add(new ToolStripSeparator());
             // ⑦ 속성 · Windows 메뉴(12/7 속성: 고른 것, 없으면 지금 폴더)
-            menu.Items.Add("속성 (Alt+Enter)", null, delegate { ShowSelectedProperties(); });
-            ToolStripItem windowsMenu = menu.Items.Add("Windows 메뉴 더 보기…", null, delegate
+            menu.Items.Add(L.T("속성 (Alt+Enter)"), null, delegate { ShowSelectedProperties(); });
+            ToolStripItem windowsMenu = menu.Items.Add(L.T("Windows 메뉴 더 보기…"), null, delegate
             {
                 string[] paths = SelectedPaths();
                 Point at = Cursor.Position;
@@ -5834,12 +5830,12 @@ namespace KanKan
                 cut.Available = copy.Available = remove.Available = cut.Enabled = copy.Enabled = remove.Enabled = any;
                 paste.Enabled = ClipboardHasFiles();
                 pasteFolder = oneFolder ? paths[0] : null;
-                paste.Text = pasteFolder == null ? "붙여넣기 (Ctrl+V)" : "「" + ShortName(pasteFolder).Replace("&", "&&") + "」 안에 붙여넣기";
+                paste.Text = pasteFolder == null ? L.T("붙여넣기 (Ctrl+V)") : L.F("「{0}」 안에 붙여넣기", ShortName(pasteFolder).Replace("&", "&&"));
                 pathCopy.Available = form != null && form.QuickPathCopy && (any || here);
                 string last = FileOps.UndoLabel;
                 menuUndoId = FileOps.LatestUndoId;
                 undoItem.Enabled = menuUndoId != 0;
-                undoItem.Text = last != null ? "되돌리기: " + last : "되돌리기";
+                undoItem.Text = last != null ? L.F("되돌리기: {0}", last) : L.T("되돌리기");
 
                 compress.Available = any && here;
                 extractItem.Available = any && here && paths.All(p => p.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) && IsZip(paths[0]);
@@ -5857,10 +5853,10 @@ namespace KanKan
                 memoItem.Available = form != null && form.FileTagMenu && memos.Length > 0;
                 bool memoFolder = memos.Length == 1 && Directory.Exists(memos[0]);
                 bool has = memos.Any(m => FileNotes.MemoOf(m).Length > 0);
-                memoItem.Text = !any ? (has ? "이 폴더 메모 고치기…" : "이 폴더 메모 쓰기…")
-                    : memoFolder ? (has ? "폴더 메모 고치기…" : "폴더 메모 쓰기…") : (has ? "메모 고치기…" : "메모 쓰기…");
+                memoItem.Text = !any ? (has ? L.T("이 폴더 메모 고치기…") : L.T("이 폴더 메모 쓰기…"))
+                    : memoFolder ? (has ? L.T("폴더 메모 고치기…") : L.T("폴더 메모 쓰기…")) : (has ? L.T("메모 고치기…") : L.T("메모 쓰기…"));
                 memoClear.Available = memoItem.Available && has;
-                memoClear.Text = memoFolder || !any ? "폴더 메모 지우기" : "메모 지우기";
+                memoClear.Text = memoFolder || !any ? L.T("폴더 메모 지우기") : L.T("메모 지우기");
                 int current = one ? FileNotes.TagOf(paths[0]) : -1;
                 for (int i = 0; i < tagMenu.DropDownItems.Count; i++)
                     ((ToolStripMenuItem)tagMenu.DropDownItems[i]).Checked = i == current;
@@ -5889,21 +5885,21 @@ namespace KanKan
                 {
                     NewType one = type;
                     var item = new ToolStripMenuItem(one.Label.Replace("&", "&&") + " (" + one.Extension + ")") { Tag = one.Extension };
-                    item.ToolTipText = "지금 폴더에 새 " + one.Label + " 파일을 만들고 이름을 바로 정해요.";
+                    item.ToolTipText = L.F("지금 폴더에 새 {0} 파일을 만들고 이름을 바로 정해요.", one.Label);
                     item.Click += delegate { MakeNew(() => NewTypes.Create(currentFolder, one)); };
                     create.DropDownItems.Add(item);
                 }
                 if (!types.Any(t => t.Extension == ".xlsx"))   // 틀이 없는 PC에서도 엑셀 파일은 예전처럼
                 {
-                    var excel = new ToolStripMenuItem("Excel 파일 (.xlsx)") { Tag = ".xlsx", ToolTipText = "지금 폴더에 빈 Excel 파일을 만들고 이름을 바로 정해요." };
+                    var excel = new ToolStripMenuItem(L.T("Excel 파일 (.xlsx)")) { Tag = ".xlsx", ToolTipText = L.T("지금 폴더에 빈 Excel 파일을 만들고 이름을 바로 정해요.") };
                     excel.Click += delegate { MakeNew(() => QuickFileActions.NewEntry(currentFolder, 1)); };
                     create.DropDownItems.Add(excel);
                 }
                 create.DropDownItems[0].Image = create.DropDownItems[2].Image = NewTypes.IconFor("");
                 create.DropDownItems[1].Image = NewTypes.IconFor(".lnk");
-                create.DropDownItems[0].ToolTipText = "지금 폴더에 새 폴더를 만들고 이름을 바로 정해요.";
-                create.DropDownItems[1].ToolTipText = "파일이나 폴더로 바로 가는 아이콘을 지금 폴더에 만들어요.";
-                create.DropDownItems[2].ToolTipText = "오늘 날짜(예: 2026-12-08) 이름의 폴더를 만들어요.";
+                create.DropDownItems[0].ToolTipText = L.T("지금 폴더에 새 폴더를 만들고 이름을 바로 정해요.");
+                create.DropDownItems[1].ToolTipText = L.T("파일이나 폴더로 바로 가는 아이콘을 지금 폴더에 만들어요.");
+                create.DropDownItems[2].ToolTipText = L.T("오늘 날짜(예: 2026-12-08) 이름의 폴더를 만들어요.");
                 foreach (ToolStripItem item in create.DropDownItems)
                     if (item.Tag is string) item.Image = NewTypes.IconFor((string)item.Tag);
             }
@@ -5948,7 +5944,7 @@ namespace KanKan
         }
 
         internal static Func<IWin32Window, string> AskLinkTarget = owner => InputBox.Show(owner,
-            "바로 가기가 가리킬 파일·폴더의 전체 경로를 붙여 넣으세요.", "새 바로 가기", "");
+            L.T("바로 가기가 가리킬 파일·폴더의 전체 경로를 붙여 넣으세요."), L.T("새 바로 가기"), "");
 
         private void NewShortcutHere()
         {
@@ -5958,7 +5954,7 @@ namespace KanKan
             if (target.Length == 0) return;
             if (target.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathRooted(target) || (!File.Exists(target) && !Directory.Exists(target)))
             {
-                MessageBox.Show(FindForm(), "그 파일이나 폴더를 찾지 못했어요.\nC:\\ 로 시작하는 전체 경로를 넣어 주세요.", "새 바로 가기");
+                MessageBox.Show(FindForm(), L.T("그 파일이나 폴더를 찾지 못했어요.\nC:\\ 로 시작하는 전체 경로를 넣어 주세요."), L.T("새 바로 가기"));
                 return;
             }
             MakeNew(() => ShellExtras.CreateShortcut(Path.GetFullPath(target), currentFolder));
@@ -5984,9 +5980,9 @@ namespace KanKan
             if (form == null || currentFolder == null) return;
             using (ShellMenu shell = ShellMenu.Create(form.Handle, paths, currentFolder))
             {
-                if (shell == null) { MessageBox.Show(form, "이 항목은 Windows 메뉴를 열 수 없어요.", "Windows 메뉴"); return; }
+                if (shell == null) { MessageBox.Show(form, L.T("이 항목은 Windows 메뉴를 열 수 없어요."), L.T("Windows 메뉴")); return; }
                 try { shell.Show(form, at, currentFolder); }
-                catch (Exception ex) { Program.Log("Windows 메뉴: " + ex.Message); MessageBox.Show(form, "그 작업을 하지 못했어요.\n" + ex.Message, "Windows 메뉴"); }
+                catch (Exception ex) { Program.Log("Windows 메뉴: " + ex.Message); MessageBox.Show(form, L.F("그 작업을 하지 못했어요.\n{0}", ex.Message), L.T("Windows 메뉴")); }
             }
             if (!IsDisposed) browser.RefreshView();
         }
@@ -6000,7 +5996,7 @@ namespace KanKan
             string folder = currentFolder;
             var form = FindForm();
             if (paths.Length == 0 || folder == null || form == null) return;
-            LastZipJob = ZipProgressForm.Start(form, "압축하기", (stop, progress) => ZipWork.Compress(paths, folder, stop, progress), r => ZipDone(r, "압축하기", "압축 파일을 만들었어요"));
+            LastZipJob = ZipProgressForm.Start(form, L.T("압축하기"), (stop, progress) => ZipWork.Compress(paths, folder, stop, progress), r => ZipDone(r, L.T("압축하기"), L.T("압축 파일을 만들었어요")));
         }
 
         private void ExtractSelectedZips()
@@ -6009,7 +6005,7 @@ namespace KanKan
             string folder = currentFolder;
             var form = FindForm();
             if (paths.Length == 0 || folder == null || form == null) return;
-            LastZipJob = ZipProgressForm.Start(form, "압축 풀기", (stop, progress) => ZipWork.Extract(paths, folder, stop, progress), r => ZipDone(r, "압축 풀기", "압축을 풀었어요"));
+            LastZipJob = ZipProgressForm.Start(form, L.T("압축 풀기"), (stop, progress) => ZipWork.Extract(paths, folder, stop, progress), r => ZipDone(r, L.T("압축 풀기"), L.T("압축을 풀었어요")));
         }
 
         private void ZipDone(ZipResult result, string title, string doneText)
@@ -6018,16 +6014,16 @@ namespace KanKan
             browser.RefreshView();
             var notes = new List<string>();
             if (result.Error != null) notes.Add(result.Error);
-            if (result.Locked > 0) notes.Add("🔒 암호가 걸린 " + result.Locked + "개는 풀지 않았어요.");
-            if (result.Skipped > 0) notes.Add("폴더 밖으로 나가려 하거나 Windows에서 못 쓰는 이름 " + result.Skipped + "개는 풀지 않았어요.");
-            if (result.Links > 0) notes.Add("다른 곳을 가리키는 바로 연결 폴더 " + result.Links + "개는 압축에 넣지 않았어요.");
+            if (result.Locked > 0) notes.Add(L.F("🔒 암호가 걸린 {0}개는 풀지 않았어요.", result.Locked));
+            if (result.Skipped > 0) notes.Add(L.F("폴더 밖으로 나가려 하거나 Windows에서 못 쓰는 이름 {0}개는 풀지 않았어요.", result.Skipped));
+            if (result.Links > 0) notes.Add(L.F("다른 곳을 가리키는 바로 연결 폴더 {0}개는 압축에 넣지 않았어요.", result.Links));
             if (result.Made.Count > 0)
             {
-                string name = Path.GetFileName(result.Made[0]) + (result.Made.Count > 1 ? " 등 " + result.Made.Count + "개" : "");
+                string name = Path.GetFileName(result.Made[0]) + (result.Made.Count > 1 ? L.F(" 등 {0}개", result.Made.Count) : "");
                 notice = "✓ " + doneText + ": " + name; noticeAt = DateTime.Now; UpdateHint();
                 Fx.Notify("✓ " + doneText);
             }
-            else if (result.Cancelled) { notice = title + "를 취소했어요."; noticeAt = DateTime.Now; UpdateHint(); }
+            else if (result.Cancelled) { notice = L.F("{0}를 취소했어요.", title); noticeAt = DateTime.Now; UpdateHint(); }
             if (notes.Count > 0) ZipNotice(FindForm(), String.Join("\n\n", notes.ToArray()), title);
         }
 
@@ -6064,7 +6060,7 @@ namespace KanKan
         private void SetTagFilter(int tag)
         {
             tagFilter = tag;
-            tagButton.Text = tag == 0 ? "태그" : "● " + FileNotes.TagNames[tag];
+            tagButton.Text = tag == 0 ? L.T("태그") : "● " + FileNotes.TagNames[tag];
             ((RoundedButton)tagButton).Ink = tag == 0 ? Color.Empty : FileNotes.ColorOf(tag);
             RenderRows();
             FxFade.Play(list);   // 12/7: 거른 결과가 0.2초 부드럽게 나타남(그리기가 끝난 뒤라 거르기는 안 늦어짐)
@@ -6111,8 +6107,8 @@ namespace KanKan
             if (paths.Length == 0) return;
             string name = Path.GetFileName(paths[0].TrimEnd('\\'));
             if (name.Length == 0) name = paths[0];
-            string memo = InputBox.Show(FindForm(), (paths.Length == 1 ? name : paths.Length + "개 항목") +
-                "에 붙일 한 줄 메모 (비우면 지워요)\n파일·폴더는 바뀌지 않고 설정 폴더(data)에만 저장돼요.", "메모 쓰기", paths.Length == 1 ? FileNotes.MemoOf(paths[0]) : "");
+            string memo = InputBox.Show(FindForm(), (paths.Length == 1 ? name : L.F("{0}개 항목", paths.Length)) +
+                L.T("에 붙일 한 줄 메모 (비우면 지워요)\n파일·폴더는 바뀌지 않고 설정 폴더(data)에만 저장돼요."), L.T("메모 쓰기"), paths.Length == 1 ? FileNotes.MemoOf(paths[0]) : "");
             if (memo != null) FileNotes.SetMemo(paths, memo);
         }
 
@@ -6235,7 +6231,7 @@ namespace KanKan
             // 수천 개 폴더는 뒤에서 정렬해 화면이 멈추지 않게 한다.
             var copy = new List<FileSystemInfo>(entries);
             int version = request;
-            hint.Text = "정렬하는 중… (" + copy.Count.ToString("N0") + "개)";
+            hint.Text = L.F("정렬하는 중… ({0}개)", copy.Count.ToString("N0"));
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
                 bool ok = true;
@@ -6427,7 +6423,7 @@ namespace KanKan
                 CancelFill();
                 entries.Clear();
                 list.Items.Clear();
-                hint.Text = "파일을 불러오는 중…";
+                hint.Text = L.T("파일을 불러오는 중…");
             }
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
@@ -6442,7 +6438,7 @@ namespace KanKan
                 catch (Exception ex)
                 {
                     if (!(ex is IOException) && !(ex is UnauthorizedAccessException) && !(ex is System.Security.SecurityException)) throw;
-                    error = "폴더를 읽을 수 없어요. 보기 메뉴에서 자세히 보기를 선택해 확인하세요.";
+                    error = L.T("폴더를 읽을 수 없어요. 보기 메뉴에서 자세히 보기를 선택해 확인하세요.");
                 }
                 // 큰 폴더는 정렬도 뒤에서 미리 해 둔다 (그 사이 정렬 기준이 바뀌면 화면에서 다시).
                 int sortedBy = -1; bool sortedDesc = false;
@@ -6477,8 +6473,8 @@ namespace KanKan
 
         private static string KindOf(FileSystemInfo item)
         {
-            if (item is DirectoryInfo) return "폴더";
-            return item.Extension.Length == 0 ? "파일" : item.Extension.TrimStart('.').ToUpperInvariant();
+            if (item is DirectoryInfo) return L.T("폴더");
+            return item.Extension.Length == 0 ? L.T("파일") : item.Extension.TrimStart('.').ToUpperInvariant();
         }
 
         private int Compare(FileSystemInfo a, FileSystemInfo b)
@@ -6569,8 +6565,8 @@ namespace KanKan
             catch (InvalidOperationException) { }
             if (restore != null) topPath = restore.TopPath;
             fillHorizontal = restore == null ? -1 : restore.Horizontal;
-            countText = rows.Count + "개" + (query.Length == 0 && tagFilter == 0 ? "" : " / 전체 " + entries.Count + "개") +
-                (tagFilter > 0 ? " · " + FileNotes.TagNames[tagFilter] + " 태그만" : "");
+            countText = L.Count(rows.Count) + (query.Length == 0 && tagFilter == 0 ? "" : L.F(" / 전체 {0}개", entries.Count)) +
+                (tagFilter > 0 ? " · " + L.F("{0} 태그만", FileNotes.TagNames[tagFilter]) : "");
             fillRows = rows; fillIndex = 0; fillSelected = selected; fillTopPath = topPath; fillKeep = null; fillArrived = arrived;
             list.BeginUpdate();
             try { list.Items.Clear(); }
@@ -6637,7 +6633,7 @@ namespace KanKan
             if (fillArrived > 0)
             {
                 long id = FileOps.CanUndo(fillUndoId) ? fillUndoId : 0;
-                hint.Text = "✔ " + fillArrived + "개를 " + fillArrivedKind + " (선택해 둠" + (id != 0 ? ArrivalUndoHint : "") + ")    |    " + countText;
+                hint.Text = L.F("✔ {0}개를 {1} (선택해 둠{2})    |    {3}", fillArrived, fillArrivedKind, (id != 0 ? ArrivalUndoHint : ""), countText);
                 hintUndoId = id;
             }
             if (fillError != null) { hint.Text = fillError; fillError = null; }
@@ -6714,14 +6710,14 @@ namespace KanKan
                 try
                 {
                     string[] apps = FileUse.Owners(paths);
-                    body = apps.Length == 0 ? "Windows에서 확인된 다른 프로그램이 없어요." : String.Join(Environment.NewLine, apps);
+                    body = apps.Length == 0 ? L.T("Windows에서 확인된 다른 프로그램이 없어요.") : String.Join(Environment.NewLine, apps);
                 }
                 catch (Exception error) { body = error.Message; }
                 try
                 {
                     BeginInvoke((MethodInvoker)delegate
                     {
-                        if (!IsDisposed) MessageBox.Show(this, body, Path.GetFileName(paths[0]) + " · 사용 중인 프로그램");
+                        if (!IsDisposed) MessageBox.Show(this, body, L.F("{0} · 사용 중인 프로그램", Path.GetFileName(paths[0])));
                     });
                 }
                 catch (InvalidOperationException) { }
@@ -6745,11 +6741,11 @@ namespace KanKan
                 if (path == null) return;
                 FileOps.MarkOwnWrite(path);
                 browser.RefreshView();
-                hint.Text = Path.GetFileName(path) + "을(를) 만들었어요.";
+                hint.Text = L.F("{0}을(를) 만들었어요.", Path.GetFileName(path));
             }
             catch (Exception error)
             {
-                MessageBox.Show(this, error.Message, "파일 작업을 완료하지 못했어요.", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, error.Message, L.T("파일 작업을 완료하지 못했어요."), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -6765,12 +6761,12 @@ namespace KanKan
                 {
                     string sample;
                     try { using (Image image = Image.FromFile(path)) sample = image.Width + " x " + image.Height; }
-                    catch (Exception error) { MessageBox.Show(this, error.Message, "이미지를 열 수 없어요."); return; }
-                    string size = InputBox.Show(FindForm(), "가로 x 세로를 픽셀로 입력하세요. 새 파일로 저장돼요.", "이미지 크기 바꾸기", sample);
+                    catch (Exception error) { MessageBox.Show(this, error.Message, L.T("이미지를 열 수 없어요.")); return; }
+                    string size = InputBox.Show(FindForm(), L.T("가로 x 세로를 픽셀로 입력하세요. 새 파일로 저장돼요."), L.T("이미지 크기 바꾸기"), sample);
                     if (size == null) return;
                     if (!QuickFileActions.ReadSize(size, out width, out height))
                     {
-                        MessageBox.Show(this, "가로와 세로를 1~10000 사이로, 전체는 4천만 픽셀 이하로 입력하세요.");
+                        MessageBox.Show(this, L.T("가로와 세로를 1~10000 사이로, 전체는 4천만 픽셀 이하로 입력하세요."));
                         return;
                     }
                 }
@@ -6800,7 +6796,7 @@ namespace KanKan
             string folder = paths.FirstOrDefault(Directory.Exists);
             if (folder != null) { browser.OpenFolder(folder, newTab); return; }
             if (newTab) return;
-            if (paths.Length > 10 && MessageBox.Show(FindForm(), "파일 " + paths.Length + "개를 모두 열까요?", "여러 개 열기",
+            if (paths.Length > 10 && MessageBox.Show(FindForm(), L.F("파일 {0}개를 모두 열까요?", paths.Length), L.T("여러 개 열기"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             foreach (string path in paths) FileLauncher.Open(this, path);
         }
@@ -6845,7 +6841,7 @@ namespace KanKan
             if (notice != null && (DateTime.Now - noticeAt).TotalSeconds < 6) { hint.Text = notice + "    |    " + countText; return; }
             notice = null;
             hint.Text = cutPaths.Count > 0
-                ? "✂ 잘라낸 파일 " + cutPaths.Count + "개 (흐리게 표시) — 옮길 칸을 누르고 Ctrl+V    |    " + countText
+                ? L.F("✂ 잘라낸 파일 {0}개 (흐리게 표시) — 옮길 칸을 누르고 Ctrl+V    |    {1}", cutPaths.Count, countText)
                 : countText;
         }
 
@@ -6896,7 +6892,7 @@ namespace KanKan
         // 휴지통으로 보내기 전에 한 번 묻는다. 기본 선택은 '아니요'. (테스트에서 바꿔 끼울 수 있게 둔다)
         internal static Func<IWin32Window, int, bool> TrashConfirm = delegate(IWin32Window owner, int count)
         {
-            return MessageBox.Show(owner, count + "개 항목을 휴지통으로 보낼까요?", "칸칸 탐색기",
+            return MessageBox.Show(owner, L.F("{0}개 항목을 휴지통으로 보낼까요?", count), L.T("칸칸 탐색기"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         };
 
@@ -6905,7 +6901,7 @@ namespace KanKan
             string[] paths = SelectedPaths();
             if (paths.Length == 0 && currentFolder != null) paths = new[] { currentFolder };
             if (paths.Length > 0 && !Native.ShowProperties(FindForm(), paths))
-                MessageBox.Show(FindForm(), "이 항목은 속성 창을 열 수 없어요.", "속성", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(FindForm(), L.T("이 항목은 속성 창을 열 수 없어요."), L.T("속성"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void DeleteSelected()
@@ -6926,7 +6922,7 @@ namespace KanKan
                 list.LabelEdit = false;
                 string old = (string)list.SelectedItems[0].Tag;
                 string currentName = VisibleFileName(Directory.Exists(old) ? (FileSystemInfo)new DirectoryInfo(old) : new FileInfo(old), showExtensions);
-                string name = InputBox.Show(FindForm(), "새 파일 또는 폴더 이름을 입력하세요.", "이름 바꾸기", currentName);
+                string name = InputBox.Show(FindForm(), L.T("새 파일 또는 폴더 이름을 입력하세요."), L.T("이름 바꾸기"), currentName);
                 if (name != null) RenamePath(old, name);
                 return;
             }
@@ -6947,7 +6943,7 @@ namespace KanKan
             string name = label.Trim();
             if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             {
-                MessageBox.Show(this, "이름에 쓸 수 없는 글자가 있어요: \\ / : * ? \" < > |", "이름 바꾸기");
+                MessageBox.Show(this, L.T("이름에 쓸 수 없는 글자가 있어요: \\ / : * ? \" < > |"), L.T("이름 바꾸기"));
                 return;
             }
             if (!showExtensions && File.Exists(old) && Path.GetExtension(old).Length > 0) name += Path.GetExtension(old);
@@ -6989,7 +6985,7 @@ namespace KanKan
 #if KANKAN_TESTS
             if (TestPaneNotice != null) { TestPaneNotice(text); return; }
 #endif
-            MessageBox.Show(FindForm(), text, "다른 칸으로 복사·이동", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(FindForm(), text, L.T("다른 칸으로 복사·이동"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private const string PaneStuckText = "대상 폴더가 응답하지 않아요.\n연결(USB·공유 폴더)을 확인한 뒤 다시 해 주세요. 아무것도 옮기지 않았어요.";
@@ -7003,7 +6999,7 @@ namespace KanKan
             if (paneBusy)
             {
                 var busy = FindForm() as MainForm;
-                if (busy != null) busy.ShowStatus("  앞서 누른 다른 칸 복사·이동을 확인하고 있어요");
+                if (busy != null) busy.ShowStatus(L.T("  앞서 누른 다른 칸 복사·이동을 확인하고 있어요"));
                 return;
             }
             string key = folder.TrimEnd((char)92);
@@ -7033,11 +7029,11 @@ namespace KanKan
                 if (form == null || form.IsDisposed || IsDisposed) return;
                 if (result >= 0 && tookMs > PaneCheckMs) result = -1;   // 1.5초를 넘겨 돌아온 답은 '응답 없음'으로 본다
                 if (result < 0) { PaneNotice(PaneStuckText); return; }
-                if (result == 0) { PaneNotice("대상 폴더를 찾을 수 없어요. 아무것도 옮기지 않았어요."); return; }
+                if (result == 0) { PaneNotice(L.T("대상 폴더를 찾을 수 없어요. 아무것도 옮기지 않았어요.")); return; }
                 // 기다리는 사이 대상 탭·칸이 닫히거나 다른 폴더로 갔으면(또는 출발 탭이 사라졌으면) 취소
                 if (BrowserHost.PaneTargetAlive == null || !BrowserHost.PaneTargetAlive(from, target.Host, folder))
                 {
-                    PaneNotice("기다리는 사이 대상 칸(탭)이 바뀌었어요. 아무것도 옮기지 않았어요. 다시 해 주세요.");
+                    PaneNotice(L.T("기다리는 사이 대상 칸(탭)이 바뀌었어요. 아무것도 옮기지 않았어요. 다시 해 주세요."));
                     return;
                 }
 #if KANKAN_TESTS
@@ -7209,13 +7205,13 @@ namespace KanKan
         {
             string[] files; string target;
             e.Effect = DropEffect(e, out files, out target);
-            if (e.Effect == DragDropEffects.None) { ShowDrop(-1, files != null ? "⛔ 여기에는 놓을 수 없어요 (같은 곳이거나 자기 안쪽 폴더)" : null, false); return; }
+            if (e.Effect == DragDropEffects.None) { ShowDrop(-1, files != null ? L.T("⛔ 여기에는 놓을 수 없어요 (같은 곳이거나 자기 안쪽 폴더)") : null, false); return; }
             Point at = list.PointToClient(new Point(e.X, e.Y));
             ListViewItem item = list.GetItemAt(at.X, at.Y);
             int index = item != null && Directory.Exists((string)item.Tag) ? item.Index : -1;
-            string verb = e.Effect == DragDropEffects.Move ? "📦 옮기기" : "📄 복사";
-            string other = e.Effect == DragDropEffects.Move ? "Ctrl 누르면 복사" : "Shift 누르면 옮기기";
-            ShowDrop(index, verb + ": " + files.Length + "개 → '" + Path.GetFileName(target.TrimEnd('\\')) + "' 폴더에 놓아요  (" + other + ")");
+            string verb = e.Effect == DragDropEffects.Move ? L.T("📦 옮기기") : L.T("📄 복사");
+            string other = e.Effect == DragDropEffects.Move ? L.T("Ctrl 누르면 복사") : L.T("Shift 누르면 옮기기");
+            ShowDrop(index, L.F("{0}: {1}개 → '{2}' 폴더에 놓아요  ({3})", verb, files.Length, Path.GetFileName(target.TrimEnd('\\')), other));
         }
 
         private void HideStaleArrivalUndo()
@@ -7371,11 +7367,11 @@ namespace KanKan
                         int right = b.Right - 8, infoWidth = Math.Min(190, Math.Max(0, (b.Width - 70) / 3));
                         var name = Rectangle.FromLTRB(left, b.Top + 8, right - infoWidth - 8, b.Top + 8 + line);
                         TextRenderer.DrawText(g, e.Item.Text, font, name, ink, plain);
-                        TextRenderer.DrawText(g, "종류: " + kind, font, Rectangle.FromLTRB(left, name.Bottom, name.Right, name.Bottom + line), muted, plain);
+                        TextRenderer.DrawText(g, L.F("종류: {0}", kind), font, Rectangle.FromLTRB(left, name.Bottom, name.Right, name.Bottom + line), muted, plain);
                         var info = Rectangle.FromLTRB(right - infoWidth, b.Top + 8, right, b.Top + 8 + line);
                         TextRenderer.DrawText(g, date, font, info, muted, plain | TextFormatFlags.Right);
                         if (size.Length > 0)
-                            TextRenderer.DrawText(g, "크기: " + size, font, new Rectangle(info.Left, info.Bottom, info.Width, line), muted, plain | TextFormatFlags.Right);
+                            TextRenderer.DrawText(g, L.F("크기: {0}", size), font, new Rectangle(info.Left, info.Bottom, info.Width, line), muted, plain | TextFormatFlags.Right);
                         using (var lineColor = new Pen(SkinPalette.Mix(ExplorerTheme.Field, ExplorerTheme.Divider, .62)))
                             g.DrawLine(lineColor, b.Left, b.Bottom - 1, b.Right, b.Bottom - 1);
                     }
@@ -7463,32 +7459,32 @@ namespace KanKan
         {
             using (var f = new Form())
             {
-                f.Text = "못 찾은 메모·태그 정리";
+                f.Text = L.T("못 찾은 메모·태그 정리");
                 f.StartPosition = FormStartPosition.CenterParent; f.ShowInTaskbar = false; f.MinimizeBox = false;
                 f.ClientSize = new Size(640, 380); f.MinimumSize = new Size(480, 280);
                 f.Font = ExplorerTheme.UiFont(9.5f);
                 var info = new Label { Dock = DockStyle.Top, Height = 44, Padding = new Padding(10, 6, 10, 0),
-                    Text = "이름이 바뀌었거나 옮겨져 찾을 수 없는 폴더·파일의 메모예요. 새 자리를 알려 주면 다시 붙이고, 필요 없으면 지워요." };
+                    Text = L.T("이름이 바뀌었거나 옮겨져 찾을 수 없는 폴더·파일의 메모예요. 새 자리를 알려 주면 다시 붙이고, 필요 없으면 지워요.") };
                 var list = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, ShowItemToolTips = true };
-                list.Columns.Add("예전 위치", 360);
-                list.Columns.Add("메모", 240);
+                list.Columns.Add(L.T("예전 위치"), 360);
+                list.Columns.Add(L.T("메모"), 240);
                 var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
-                var close = new RoundedButton { Text = "닫기", Width = 88, Height = 36, DialogResult = DialogResult.Cancel };
-                var remove = new RoundedButton { Text = "체크한 것 지우기", Width = 160, Height = 36, Kind = Kind.Danger };
-                var move = new RoundedButton { Text = "새 자리 고르기…", Width = 150, Height = 36, Kind = Kind.Primary, Icon = "folder" };
+                var close = new RoundedButton { Text = L.T("닫기"), Width = 88, Height = 36, DialogResult = DialogResult.Cancel };
+                var remove = new RoundedButton { Text = L.T("체크한 것 지우기"), Width = 160, Height = 36, Kind = Kind.Danger };
+                var move = new RoundedButton { Text = L.T("새 자리 고르기…"), Width = 150, Height = 36, Kind = Kind.Primary, Icon = "folder" };
                 bottom.Controls.AddRange(new Control[] { close, remove, move });
                 Action fill = () =>
                 {
                     list.Items.Clear();
                     foreach (var pair in FileNotes.Missing())
                         list.Items.Add(new ListViewItem(new[] { pair.Key, pair.Value }) { Tag = pair.Key, ToolTipText = pair.Key });
-                    if (list.Items.Count == 0) list.Items.Add(new ListViewItem(new[] { "(못 찾은 메모가 없어요)", "" }));
+                    if (list.Items.Count == 0) list.Items.Add(new ListViewItem(new[] { L.T("(못 찾은 메모가 없어요)"), "" }));
                 };
                 remove.Click += delegate
                 {
                     var paths = list.CheckedItems.Cast<ListViewItem>().Select(i => i.Tag as string).Where(p => p != null).ToList();
                     if (paths.Count == 0) return;
-                    if (MessageBox.Show(f, paths.Count + "개 메모·태그를 지울까요?", "정리", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
+                    if (MessageBox.Show(f, L.F("{0}개 메모·태그를 지울까요?", paths.Count), L.T("정리"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
                     FileNotes.Forget(paths);
                     fill();
                 };
@@ -7496,8 +7492,8 @@ namespace KanKan
                 {
                     var item = list.SelectedItems.Count > 0 ? list.SelectedItems[0] : list.CheckedItems.Count > 0 ? list.CheckedItems[0] : null;
                     string from = item == null ? null : item.Tag as string;
-                    if (from == null) { MessageBox.Show(f, "줄을 하나 골라 주세요.", "정리"); return; }
-                    using (var picker = new FolderBrowserDialog { Description = "'" + Path.GetFileName(from) + "' 메모를 붙일 새 폴더를 고르세요." })
+                    if (from == null) { MessageBox.Show(f, L.T("줄을 하나 골라 주세요."), L.T("정리")); return; }
+                    using (var picker = new FolderBrowserDialog { Description = L.F("'{0}' 메모를 붙일 새 폴더를 고르세요.", Path.GetFileName(from)) })
                         if (picker.ShowDialog(f) == DialogResult.OK) { FileNotes.Reattach(from, picker.SelectedPath); fill(); }
                 };
                 f.Controls.Add(list); f.Controls.Add(info); f.Controls.Add(bottom);
@@ -7517,11 +7513,11 @@ namespace KanKan
             if (FileRows.MenuNames == null) return false;
             using (var f = new Form())
             {
-                f.Text = "오른쪽 메뉴 순서 바꾸기";
+                f.Text = L.T("오른쪽 메뉴 순서 바꾸기");
                 f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MinimizeBox = f.MaximizeBox = false; f.ShowInTaskbar = false;
                 f.StartPosition = FormStartPosition.CenterParent; f.ClientSize = new Size(440, 430);
                 f.Font = ExplorerTheme.UiFont(9.5f);
-                var box = new ListBox { AccessibleName = "메뉴 항목 순서" };
+                var box = new ListBox { AccessibleName = L.T("메뉴 항목 순서") };
                 box.SetBounds(12, 12, 300, 406);
                 var order = FileRows.MenuOrder.Count > 0 ? FileRows.MenuOrder.Where(n => FileRows.MenuNames.Contains(n)).ToList() : new List<string>();
                 foreach (string n in FileRows.MenuNames) if (!order.Contains(n)) order.Add(n);
@@ -7533,13 +7529,13 @@ namespace KanKan
                     object item = box.Items[i];
                     box.Items.RemoveAt(i); box.Items.Insert(j, item); box.SelectedIndex = j;
                 };
-                var up = new RoundedButton { Text = "▲ 위로" }; up.SetBounds(322, 12, 106, 36); up.Click += delegate { move(-1); };
-                var down = new RoundedButton { Text = "▼ 아래로" }; down.SetBounds(322, 52, 106, 36); down.Click += delegate { move(1); };
-                var reset = new RoundedButton { Text = "처음 순서" }; reset.SetBounds(322, 100, 106, 36);
+                var up = new RoundedButton { Text = L.T("▲ 위로") }; up.SetBounds(322, 12, 106, 36); up.Click += delegate { move(-1); };
+                var down = new RoundedButton { Text = L.T("▼ 아래로") }; down.SetBounds(322, 52, 106, 36); down.Click += delegate { move(1); };
+                var reset = new RoundedButton { Text = L.T("처음 순서") }; reset.SetBounds(322, 100, 106, 36);
                 reset.Click += delegate { box.Items.Clear(); box.Items.AddRange(FileRows.MenuNames); };
-                var ok = new RoundedButton { Text = "저장", DialogResult = DialogResult.OK }; ok.SetBounds(322, 342, 106, 36);
-                var no = new RoundedButton { Text = "취소", DialogResult = DialogResult.Cancel }; no.SetBounds(322, 386, 106, 36);
-                var tip = new Label { Text = "구분선 자리는 그대로 두고\n항목 순서만 바뀌어요." }; tip.SetBounds(322, 150, 110, 60);
+                var ok = new RoundedButton { Text = L.T("저장"), DialogResult = DialogResult.OK }; ok.SetBounds(322, 342, 106, 36);
+                var no = new RoundedButton { Text = L.T("취소"), DialogResult = DialogResult.Cancel }; no.SetBounds(322, 386, 106, 36);
+                var tip = new Label { Text = L.T("구분선 자리는 그대로 두고\n항목 순서만 바뀌어요.") }; tip.SetBounds(322, 150, 110, 60);
                 f.Controls.AddRange(new Control[] { box, up, down, reset, tip, ok, no });
                 f.AcceptButton = ok;
                 SaveAsk.Attach(f, no, () => !box.Items.Cast<string>().SequenceEqual(order));
@@ -7565,7 +7561,7 @@ namespace KanKan
 
     public static class BatchPrint
     {
-        public static readonly string[] ModeNames = { "첫 시트만", "모든 시트", "시트 골라서" };
+        public static readonly string[] ModeNames = { L.T("첫 시트만"), L.T("모든 시트"), L.T("시트 골라서") };
         public static readonly List<PrintEntry> Items = new List<PrintEntry>();
         public static int DefaultMode;
         public static event Action Changed;
@@ -7684,11 +7680,11 @@ namespace KanKan
             foreach (PrintEntry e in items)
             {
                 index++;
-                e.Status = "인쇄 중…";
+                e.Status = L.T("인쇄 중…");
                 if (progress != null) progress(e);
                 try
                 {
-                    if (!File.Exists(e.Path)) e.Status = "파일 없음 · 건너뜀";
+                    if (!File.Exists(e.Path)) e.Status = L.T("파일 없음 · 건너뜀");
                     else if (IsExcel(e.Path))
                     {
                         if (excel == null && !excelMissing)
@@ -7703,13 +7699,13 @@ namespace KanKan
                                 books = Get(excel, "Workbooks");
                             }
                         }
-                        e.Status = excelMissing ? "엑셀 없음 · 건너뜀" : PrintExcel(books, e, printer, testPdfFolder, index);
+                        e.Status = excelMissing ? L.T("엑셀 없음 · 건너뜀") : PrintExcel(books, e, printer, testPdfFolder, index);
                     }
                     else e.Status = PrintShell(e.Path, printer);
                 }
                 catch (Exception ex)
                 {
-                    e.Status = "실패: " + ex.GetBaseException().Message;
+                    e.Status = L.F("실패: {0}", ex.GetBaseException().Message);
                     Program.Log("인쇄 실패: " + ex.Message);
                 }
                 if (progress != null) progress(e);
@@ -7730,7 +7726,7 @@ namespace KanKan
                 if (mode == 1) for (int i = 1; i <= count; i++) pick.Add(i);
                 else if (mode == 2) pick.AddRange(e.Sheets.Where(i => i >= 1 && i <= count));
                 else pick.Add(1);
-                if (pick.Count == 0) return "고른 시트 없음 · 건너뜀";
+                if (pick.Count == 0) return L.T("고른 시트 없음 · 건너뜀");
                 if (testPdfFolder != null && pick.Count > 1)
                 {
                     // 시험 때는 고른 시트를 한꺼번에 골라 PDF 한 개로 찍는다.
@@ -7746,7 +7742,7 @@ namespace KanKan
                             System.IO.Path.Combine(testPdfFolder, index + "_" + System.IO.Path.GetFileNameWithoutExtension(e.Path) + "_" + i + ".pdf"));
                         Release(sheet);
                     }
-                return "보냄 · 시트 " + pick.Count + "개";
+                return L.F("보냄 · 시트 {0}개", pick.Count);
             }
             finally
             {
@@ -7776,10 +7772,10 @@ namespace KanKan
             if ((other || !hasPrint) && verbs.Contains("printto", StringComparer.OrdinalIgnoreCase))
             { psi.Verb = "printto"; psi.Arguments = "\"" + (String.IsNullOrEmpty(printer) ? DefaultPrinter : printer) + "\""; }
             else if (hasPrint) psi.Verb = "print";
-            else return "이 파일 종류는 인쇄 기능이 없음 · 건너뜀";
+            else return L.T("이 파일 종류는 인쇄 기능이 없음 · 건너뜀");
             using (var process = System.Diagnostics.Process.Start(psi))
                 if (process != null) try { process.WaitForExit(45000); } catch (InvalidOperationException) { }
-            return other && psi.Verb == "print" ? "보냄 (기본 프린터로)" : "보냄";
+            return other && psi.Verb == "print" ? L.T("보냄 (기본 프린터로)") : L.T("보냄");
         }
 
         private static void CloseExcel(object excel, object books, object book, object sheets)
@@ -7830,7 +7826,7 @@ namespace KanKan
 
         private PrintListForm()
         {
-            Text = "칸칸 탐색기 · 인쇄 목록";
+            Text = L.T("칸칸 탐색기 · 인쇄 목록");
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             MinimizeBox = false;
@@ -7838,19 +7834,19 @@ namespace KanKan
             MinimumSize = new Size(560, 360);
             Font = ExplorerTheme.UiFont(9.5f);
             var top = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(10, 8, 10, 4) };
-            var printerLabel = new Label { Text = "프린터", Width = 52, Dock = DockStyle.Left, TextAlign = ContentAlignment.MiddleLeft };
+            var printerLabel = new Label { Text = L.T("프린터"), Width = 52, Dock = DockStyle.Left, TextAlign = ContentAlignment.MiddleLeft };
             printer.DropDownStyle = ComboBoxStyle.DropDownList;
             printer.Dock = DockStyle.Fill;
-            printer.AccessibleName = "프린터";
+            printer.AccessibleName = L.T("프린터");
             string[] printers = BatchPrint.Printers();
             printer.Items.AddRange(printers);
             int def = Array.IndexOf(printers, BatchPrint.DefaultPrinter);
             if (printer.Items.Count > 0) printer.SelectedIndex = def >= 0 ? def : 0;
-            var modeLabel = new Label { Text = "  엑셀 기본", Width = 74, Dock = DockStyle.Right, TextAlign = ContentAlignment.MiddleLeft };
+            var modeLabel = new Label { Text = L.T("  엑셀 기본"), Width = 74, Dock = DockStyle.Right, TextAlign = ContentAlignment.MiddleLeft };
             mode.DropDownStyle = ComboBoxStyle.DropDownList;
             mode.Width = 130;
             mode.Dock = DockStyle.Right;
-            mode.AccessibleName = "엑셀 파일 기본 인쇄 범위";
+            mode.AccessibleName = L.T("엑셀 파일 기본 인쇄 범위");
             mode.Items.AddRange(BatchPrint.ModeNames.Take(2).ToArray());
             mode.SelectedIndex = Math.Min(1, Math.Max(0, BatchPrint.DefaultMode));
             mode.SelectedIndexChanged += delegate { BatchPrint.DefaultMode = mode.SelectedIndex; var w = Owner as MainForm; if (w != null) w.SavePrintMode(); Fill(); };
@@ -7861,24 +7857,24 @@ namespace KanKan
             printer.BringToFront();
 
             var side = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 150, FlowDirection = FlowDirection.TopDown, Padding = new Padding(8, 6, 8, 0), WrapContents = false };
-            side.Controls.Add(SideButton("▲ 위로", delegate { MoveSelected(-1); }));
-            side.Controls.Add(SideButton("▼ 아래로", delegate { MoveSelected(1); }));
-            sheetsButton = SideButton("엑셀 시트 고르기…", delegate { ChooseSheets(); });
+            side.Controls.Add(SideButton(L.T("▲ 위로"), delegate { MoveSelected(-1); }));
+            side.Controls.Add(SideButton(L.T("▼ 아래로"), delegate { MoveSelected(1); }));
+            sheetsButton = SideButton(L.T("엑셀 시트 고르기…"), delegate { ChooseSheets(); });
             side.Controls.Add(sheetsButton);
-            side.Controls.Add(SideButton("파일 더 담기…", delegate { AddFiles(); }));
-            side.Controls.Add(SideButton("목록에서 빼기", delegate { RemoveSelected(); }));
-            side.Controls.Add(SideButton("모두 비우기", delegate { if (!running) { BatchPrint.Items.Clear(); BatchPrint.Raise(); } }));
+            side.Controls.Add(SideButton(L.T("파일 더 담기…"), delegate { AddFiles(); }));
+            side.Controls.Add(SideButton(L.T("목록에서 빼기"), delegate { RemoveSelected(); }));
+            side.Controls.Add(SideButton(L.T("모두 비우기"), delegate { if (!running) { BatchPrint.Items.Clear(); BatchPrint.Raise(); } }));
 
             list.Dock = DockStyle.Fill;
             list.View = View.Details;
             list.FullRowSelect = true;
             list.HideSelection = false;
             list.AllowDrop = true;
-            list.AccessibleName = "인쇄할 파일 목록";
-            list.Columns.Add("순서", 46);
-            list.Columns.Add("파일 이름", 230);
-            list.Columns.Add("엑셀 시트", 110);
-            list.Columns.Add("상태", 130);
+            list.AccessibleName = L.T("인쇄할 파일 목록");
+            list.Columns.Add(L.T("순서"), 46);
+            list.Columns.Add(L.T("파일 이름"), 230);
+            list.Columns.Add(L.T("엑셀 시트"), 110);
+            list.Columns.Add(L.T("상태"), 130);
             list.ItemDrag += delegate { if (!running && list.SelectedItems.Count > 0) list.DoDragDrop("kankan-print-row", DragDropEffects.Move); };
             list.DragEnter += List_DragOver;
             list.DragOver += List_DragOver;
@@ -7896,9 +7892,9 @@ namespace KanKan
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(12, 8, 12, 8) };
             summary.Dock = DockStyle.Fill;
             summary.TextAlign = ContentAlignment.MiddleLeft;
-            print = new RoundedButton { Text = "한꺼번에 인쇄", Width = 160, Dock = DockStyle.Right, Kind = Kind.Primary };
+            print = new RoundedButton { Text = L.T("한꺼번에 인쇄"), Width = 160, Dock = DockStyle.Right, Kind = Kind.Primary };
             print.Click += delegate { PrintAll(); };
-            var close = new RoundedButton { Text = "닫기", Width = 88, Dock = DockStyle.Right };
+            var close = new RoundedButton { Text = L.T("닫기"), Width = 88, Dock = DockStyle.Right };
             close.Click += delegate { Close(); };
             bottom.Controls.Add(summary);
             bottom.Controls.Add(print);
@@ -7928,8 +7924,8 @@ namespace KanKan
         {
             if (!BatchPrint.IsExcel(e.Path)) return "-";
             int m = BatchPrint.ModeOf(e);
-            string text = m == 2 ? "고른 시트 " + e.Sheets.Count + "개" : BatchPrint.ModeNames[m];
-            return e.Mode < 0 ? text + " (기본)" : text;
+            string text = m == 2 ? L.F("고른 시트 {0}개", e.Sheets.Count) : BatchPrint.ModeNames[m];
+            return e.Mode < 0 ? L.F("{0} (기본)", text) : text;
         }
 
         private void Fill()
@@ -7946,8 +7942,7 @@ namespace KanKan
             }
             list.EndUpdate();
             int excel = BatchPrint.Items.Count(e => BatchPrint.IsExcel(e.Path));
-            summary.Text = "파일 " + BatchPrint.Items.Count + "개" + (excel > 0 ? " · 엑셀 " + excel + "개" : "") +
-                (BatchPrint.Items.Count == 0 ? "  ·  칸에서 파일을 오른쪽 클릭 → '인쇄 목록에 담기' 또는 여기로 끌어 놓기" : "");
+            summary.Text = L.F("파일 {0}개{1}{2}", BatchPrint.Items.Count, (excel > 0 ? L.F(" · 엑셀 {0}개", excel) : ""), (BatchPrint.Items.Count == 0 ? L.T("  ·  칸에서 파일을 오른쪽 클릭 → '인쇄 목록에 담기' 또는 여기로 끌어 놓기") : ""));
             UpdateButtons();
         }
 
@@ -7996,7 +7991,7 @@ namespace KanKan
         private void AddFiles()
         {
             if (running) return;
-            using (var dialog = new OpenFileDialog { Multiselect = true, Title = "인쇄 목록에 담을 파일" })
+            using (var dialog = new OpenFileDialog { Multiselect = true, Title = L.T("인쇄 목록에 담을 파일") })
                 if (dialog.ShowDialog(this) == DialogResult.OK) BatchPrint.Add(dialog.FileNames);
         }
 
@@ -8043,19 +8038,19 @@ namespace KanKan
             string[] names = targets.Count == 1 ? BatchPrint.SheetNames(targets[0].Path) : new string[0];
             using (var f = new Form())
             {
-                f.Text = "엑셀 시트 고르기 · " + (targets.Count == 1 ? Path.GetFileName(targets[0].Path) : targets.Count + "개 파일");
+                f.Text = L.F("엑셀 시트 고르기 · {0}", (targets.Count == 1 ? Path.GetFileName(targets[0].Path) : L.F("{0}개 파일", targets.Count)));
                 f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MinimizeBox = f.MaximizeBox = false; f.ShowInTaskbar = false;
                 f.StartPosition = FormStartPosition.CenterParent; f.ClientSize = new Size(380, 330); f.Font = Font;
-                var choice = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "인쇄 범위" };
+                var choice = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = L.T("인쇄 범위") };
                 choice.SetBounds(12, 12, 356, 26);
-                choice.Items.Add("목록 기본값 따르기 (" + BatchPrint.ModeNames[BatchPrint.DefaultMode] + ")");
+                choice.Items.Add(L.F("목록 기본값 따르기 ({0})", BatchPrint.ModeNames[BatchPrint.DefaultMode]));
                 choice.Items.Add(BatchPrint.ModeNames[0]);
                 choice.Items.Add(BatchPrint.ModeNames[1]);
                 if (names.Length > 0) choice.Items.Add(BatchPrint.ModeNames[2]);
-                var sheets = new CheckedListBox { CheckOnClick = true, AccessibleName = "인쇄할 시트" };
+                var sheets = new CheckedListBox { CheckOnClick = true, AccessibleName = L.T("인쇄할 시트") };
                 sheets.SetBounds(12, 46, 356, 230);
                 sheets.Items.AddRange(names);
-                var hint = new Label { Text = names.Length > 0 || targets.Count > 1 ? "" : "시트 이름을 읽지 못했어요 (엑셀 없음?)" };
+                var hint = new Label { Text = names.Length > 0 || targets.Count > 1 ? "" : L.T("시트 이름을 읽지 못했어요 (엑셀 없음?)") };
                 hint.SetBounds(12, 46, 356, 40);
                 PrintEntry one = targets[0];
                 for (int i = 0; i < names.Length; i++) sheets.SetItemChecked(i, one.Mode == 2 ? one.Sheets.Contains(i + 1) : i == 0);
@@ -8063,8 +8058,8 @@ namespace KanKan
                 Action sync = () => { sheets.Visible = choice.SelectedIndex == 3; hint.Visible = !sheets.Visible && hint.Text.Length > 0; };
                 choice.SelectedIndexChanged += delegate { sync(); };
                 sync();
-                var ok = new RoundedButton { Text = "확인", DialogResult = DialogResult.OK }; ok.SetBounds(136, 284, 232, 36);
-                var no = new RoundedButton { Text = "취소", DialogResult = DialogResult.Cancel }; no.SetBounds(12, 284, 116, 36);
+                var ok = new RoundedButton { Text = L.T("확인"), DialogResult = DialogResult.OK }; ok.SetBounds(136, 284, 232, 36);
+                var no = new RoundedButton { Text = L.T("취소"), DialogResult = DialogResult.Cancel }; no.SetBounds(12, 284, 116, 36);
                 f.Controls.AddRange(new Control[] { choice, sheets, hint, ok, no });
                 f.AcceptButton = ok; f.CancelButton = no;
                 MainForm.ApplySkinTo(f);
@@ -8088,12 +8083,10 @@ namespace KanKan
             bool noExcel = excel > 0 && !BatchPrint.ExcelInstalled;
             int sheets = 0; bool unknown = false;
             if (!noExcel) foreach (PrintEntry e in items.Where(x => BatchPrint.IsExcel(x.Path))) { int n = BatchPrint.SheetCount(e); if (n < 0) unknown = true; else sheets += n; }
-            string message = "파일 " + items.Count + "개를 순서대로 인쇄할까요?\n\n프린터: " + (target ?? "기본 프린터") +
-                (excel > 0 ? (noExcel ? "\n엑셀 파일 " + excel + "개: 이 PC에 엑셀이 없어 건너뛰어요." :
-                    "\n엑셀: 시트 " + sheets + "장" + (unknown ? " 이상" : "") + " (시트가 길면 여러 쪽이 될 수 있어요)") : "") +
-                (items.Count > excel ? "\n그 밖의 파일 " + (items.Count - excel) + "개: 각 프로그램이 정한 쪽수로 인쇄돼요." : "");
-            if (MessageBox.Show(this, message, "한꺼번에 인쇄", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
-            foreach (PrintEntry e in items) e.Status = "기다리는 중";
+            string message = L.F("파일 {0}개를 순서대로 인쇄할까요?\n\n프린터: {1}{2}{3}", items.Count, (target ?? L.T("기본 프린터")), (excel > 0 ? (noExcel ? L.F("\n엑셀 파일 {0}개: 이 PC에 엑셀이 없어 건너뛰어요.", excel) :
+                    L.F("\n엑셀: 시트 {0}장{1} (시트가 길면 여러 쪽이 될 수 있어요)", sheets, (unknown ? L.T(" 이상") : ""))) : ""), (items.Count > excel ? L.F("\n그 밖의 파일 {0}개: 각 프로그램이 정한 쪽수로 인쇄돼요.", (items.Count - excel)) : ""));
+            if (MessageBox.Show(this, message, L.T("한꺼번에 인쇄"), MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            foreach (PrintEntry e in items) e.Status = L.T("기다리는 중");
             running = true;
             Fill();
             var thread = new System.Threading.Thread(() =>
@@ -8103,9 +8096,8 @@ namespace KanKan
                 {
                     running = false;
                     Fill();
-                    int done = items.Count(e => e.Status.StartsWith("보냄"));
-                    MessageBox.Show(this, "인쇄를 보냈어요: " + done + " / " + items.Count + "개" +
-                        (done < items.Count ? "\n건너뛴 파일은 '상태' 칸을 봐 주세요." : ""), "인쇄 목록");
+                    int done = items.Count(e => e.Status.StartsWith("보냄") || e.Status.StartsWith(L.T("보냄")));
+                    MessageBox.Show(this, L.F("인쇄를 보냈어요: {0} / {1}개{2}", done, items.Count, (done < items.Count ? L.T("\n건너뛴 파일은 '상태' 칸을 봐 주세요.") : "")), L.T("인쇄 목록"));
                 }));
             }) { IsBackground = true };
             thread.SetApartmentState(System.Threading.ApartmentState.STA);
@@ -8116,7 +8108,7 @@ namespace KanKan
     // 색 태그·한 줄 메모. 파일에는 아무것도 쓰지 않고 data\file-notes.txt 에만 적는다.
     internal static class FileNotes
     {
-        public static readonly string[] TagNames = { "태그 없음", "빨강", "주황", "노랑", "초록", "파랑", "회색" };
+        public static readonly string[] TagNames = { L.T("태그 없음"), L.T("빨강"), L.T("주황"), L.T("노랑"), L.T("초록"), L.T("파랑"), L.T("회색") };
         private static readonly Color[] TagColors = {
             Color.Empty, Color.FromArgb(0xE5, 0x53, 0x4B), Color.FromArgb(245, 140, 40), Color.FromArgb(0xE0, 0xA1, 0x00),
             Color.FromArgb(0x3F, 0xB6, 0x8B), Color.FromArgb(50, 120, 220), Color.FromArgb(0x8A, 0x94, 0xA3)   // 상태 3색 + 회색(보라 뺌)
@@ -8557,7 +8549,7 @@ namespace KanKan
         {
             zipPath = path;
             defaultTarget = Directory.Exists(targetFolder) ? targetFolder : Path.GetDirectoryName(path);
-            Text = Path.GetFileName(path) + " · 압축 파일 내용 (읽기 전용)";
+            Text = L.F("{0} · 압축 파일 내용 (읽기 전용)", Path.GetFileName(path));
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             MinimizeBox = false;
@@ -8567,7 +8559,7 @@ namespace KanKan
             Font = ExplorerTheme.UiFont(9.5f);
 
             var top = new Panel { Dock = DockStyle.Top, Height = 40, Padding = new Padding(10, 6, 10, 4) };
-            up = new RoundedButton { Text = "↑ 위로", Width = 80, Dock = DockStyle.Left, AccessibleName = "압축 파일 안에서 위 폴더로", Icon = "up" };
+            up = new RoundedButton { Text = L.T("↑ 위로"), Width = 80, Dock = DockStyle.Left, AccessibleName = L.T("압축 파일 안에서 위 폴더로"), Icon = "up" };
             up.Click += delegate { GoUp(); };
             where.Dock = DockStyle.Fill;
             where.TextAlign = ContentAlignment.MiddleLeft;
@@ -8577,8 +8569,8 @@ namespace KanKan
             top.Controls.Add(up);
 
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(12, 8, 12, 8) };
-            close = new RoundedButton { Text = "닫기", Width = 88, Dock = DockStyle.Right, DialogResult = DialogResult.Cancel };
-            extract = new RoundedButton { Text = "선택한 항목만 풀기…", Width = 200, Dock = DockStyle.Right, Kind = Kind.Primary, Icon = "folder" };
+            close = new RoundedButton { Text = L.T("닫기"), Width = 88, Dock = DockStyle.Right, DialogResult = DialogResult.Cancel };
+            extract = new RoundedButton { Text = L.T("선택한 항목만 풀기…"), Width = 200, Dock = DockStyle.Right, Kind = Kind.Primary, Icon = "folder" };
             extract.Click += delegate { ExtractSelected(); };
             FormClosing += delegate(object s, FormClosingEventArgs e)
             {
@@ -8587,11 +8579,11 @@ namespace KanKan
                 if (e.CloseReason == CloseReason.UserClosing || e.CloseReason == CloseReason.None)
                 {   // 쓰던 파일을 정리한 뒤에 닫는다
                     closeAfter = e.Cancel = true;
-                    hint.Text = "멈추는 중… 끝나면 닫아요.";
+                    hint.Text = L.T("멈추는 중… 끝나면 닫아요.");
                 }
                 else extracting.Join(2000);
             };
-            hint = new Label { Text = "두 번 클릭하면 폴더 안으로 들어가요.", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
+            hint = new Label { Text = L.T("두 번 클릭하면 폴더 안으로 들어가요."), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
             bottom.Controls.Add(hint);
             bottom.Controls.Add(extract);
             bottom.Controls.Add(new Panel { Width = 8, Dock = DockStyle.Right });
@@ -8603,9 +8595,9 @@ namespace KanKan
             list.FullRowSelect = true;
             list.HideSelection = false;
             list.SmallImageList = icons;
-            list.Columns.Add("이름", 330);
-            list.Columns.Add("크기", 90, HorizontalAlignment.Right);
-            list.Columns.Add("수정한 날짜", 150);
+            list.Columns.Add(L.T("이름"), 330);
+            list.Columns.Add(L.T("크기"), 90, HorizontalAlignment.Right);
+            list.Columns.Add(L.T("수정한 날짜"), 150);
             // 머리글은 본 목록처럼 스킨 색으로 그린다. 마지막 빈 열이 남은 폭을 채워 흰 머리글이 안 보이게 한다.
             list.Columns.Add("", 0);
             list.OwnerDraw = !SystemInformation.HighContrast;
@@ -8663,14 +8655,14 @@ namespace KanKan
         // 12/7: 목록은 뒤에서 읽는다(안에 몇 만 개가 있어도 창이 안 멈춤)
         private void ReadArchive()
         {
-            where.Text = Path.GetFileName(zipPath) + " · 목록 읽는 중…";
+            where.Text = L.F("{0} · 목록 읽는 중…", Path.GetFileName(zipPath));
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
                 ZipListing listing = null;
                 string problem = null;
                 try { listing = ZipPeek.Read(zipPath, () => closing); problem = listing.Problem; }
                 catch (OperationCanceledException) { return; }
-                catch (Exception ex) { problem = ex is UnauthorizedAccessException ? "파일을 읽을 권한이 없어요." : "파일을 읽지 못했어요. 다른 프로그램이 쓰는 중인지 확인해 주세요."; }
+                catch (Exception ex) { problem = ex is UnauthorizedAccessException ? L.T("파일을 읽을 권한이 없어요.") : L.T("파일을 읽지 못했어요. 다른 프로그램이 쓰는 중인지 확인해 주세요."); }
                 var read = new List<ZipItem>();
                 if (problem == null)
                     foreach (var e in listing.Entries) read.Add(new ZipItem { Name = e.Name, Length = e.Length, Time = e.Time, Encrypted = e.Encrypted });
@@ -8682,15 +8674,15 @@ namespace KanKan
                         Loaded = true;
                         if (problem != null)
                         {
-                            where.Text = Path.GetFileName(zipPath) + " · 목록을 못 읽었어요";
+                            where.Text = L.F("{0} · 목록을 못 읽었어요", Path.GetFileName(zipPath));
                             hint.Text = problem;
                             return;
                         }
                         items.AddRange(read);
                         ShowFolder("");
-                        if (items.Count == 0) hint.Text = "비어 있는 압축 파일이에요.";
-                        else if (listing.Encrypted > 0) hint.Text = "🔒 암호가 걸린 파일 " + listing.Encrypted.ToString("N0") + "개 · 칸칸은 암호 압축을 풀지 못해요.";
-                        else if (listing.Capped) hint.Text = "너무 많아서 앞 " + items.Count.ToString("N0") + "개만 보여요.";
+                        if (items.Count == 0) hint.Text = L.T("비어 있는 압축 파일이에요.");
+                        else if (listing.Encrypted > 0) hint.Text = L.F("🔒 암호가 걸린 파일 {0}개 · 칸칸은 암호 압축을 풀지 못해요.", listing.Encrypted.ToString("N0"));
+                        else if (listing.Capped) hint.Text = L.F("너무 많아서 앞 {0}개만 보여요.", items.Count.ToString("N0"));
                     });
                 }
                 catch (InvalidOperationException) { }
@@ -8737,7 +8729,7 @@ namespace KanKan
                         file.Time == DateTime.MinValue ? "" : file.Time.ToString("yyyy-MM-dd HH:mm") }, IconKey(name, false)) { Tag = file.Name });
                 }
                 list.Items.AddRange(rows.ToArray());
-                if (folders.Count + files.Count > RowLimit) hint.Text = "이 폴더에 " + (folders.Count + files.Count).ToString("N0") + "개 · 앞 " + RowLimit.ToString("N0") + "개만 보여요.";
+                if (folders.Count + files.Count > RowLimit) hint.Text = L.F("이 폴더에 {0}개 · 앞 {1}개만 보여요.", (folders.Count + files.Count).ToString("N0"), RowLimit.ToString("N0"));
             }
             finally { list.EndUpdate(); }
             extract.Enabled = false;
@@ -8765,12 +8757,12 @@ namespace KanKan
 
         private void ExtractSelected()
         {
-            if (extracting != null) { stopExtract = true; hint.Text = "멈추는 중…"; return; }
+            if (extracting != null) { stopExtract = true; hint.Text = L.T("멈추는 중…"); return; }
             if (list.SelectedItems.Count == 0) return;
             var chosen = new List<string>();
             foreach (ListViewItem row in list.SelectedItems) chosen.Add((string)row.Tag);
             string target;
-            using (var picker = new FolderBrowserDialog { Description = "고른 " + chosen.Count + "개 항목을 풀 폴더를 고르세요.", SelectedPath = defaultTarget })
+            using (var picker = new FolderBrowserDialog { Description = L.F("고른 {0}개 항목을 풀 폴더를 고르세요.", chosen.Count), SelectedPath = defaultTarget })
             {
                 if (picker.ShowDialog(this) != DialogResult.OK) return;
                 target = picker.SelectedPath;
@@ -8784,8 +8776,8 @@ namespace KanKan
             stopExtract = false;
             list.Enabled = up.Enabled = false;   // 푸는 동안 보는 폴더(prefix)를 못 바꾸게
             string label = extract.Text;
-            extract.Text = "멈추기"; extract.Icon = "stop"; extract.Enabled = true;
-            hint.Text = "푸는 중…";
+            extract.Text = L.T("멈추기"); extract.Icon = "stop"; extract.Enabled = true;
+            hint.Text = L.T("푸는 중…");
             extracting = new System.Threading.Thread(() =>
             {
                 int skipped;
@@ -8799,7 +8791,7 @@ namespace KanKan
                         Extracted = done;
                         list.Enabled = true; up.Enabled = prefix.Length > 0;
                         extract.Text = label; extract.Icon = "folder"; extract.Enabled = list.SelectedItems.Count > 0;
-                        hint.Text = stopExtract ? "멈췄어요. " + done.Length + "개는 풀렸어요." : done.Length + "개 파일을 풀었어요.";
+                        hint.Text = stopExtract ? L.F("멈췄어요. {0}개는 풀렸어요.", done.Length) : L.F("{0}개 파일을 풀었어요.", done.Length);
                         if (closeAfter) { Close(); return; }
                         if (tell && (!stopExtract || error != null)) ReportExtract(done, target, skipped, error);
                     });
@@ -8812,10 +8804,9 @@ namespace KanKan
         private void ReportExtract(string[] done, string target, int skipped, string error)
         {
             if (error != null)
-                MessageBox.Show(this, "압축을 푸는 중에 멈췄어요. (" + done.Length + "개는 풀림)\n" + error, "압축 풀기");
+                MessageBox.Show(this, L.F("압축을 푸는 중에 멈췄어요. ({0}개는 풀림)\n{1}", done.Length, error), L.T("압축 풀기"));
             else
-                MessageBox.Show(this, done.Length + "개 파일을 풀었어요." + (skipped > 0 ? " (" + skipped + "개 건너뜀)" : "") +
-                    (SkippedEncrypted > 0 ? "\n🔒 암호가 걸린 " + SkippedEncrypted + "개는 풀지 않았어요. 압축 프로그램에서 암호를 넣고 풀어 주세요." : "") + "\n" + target, "압축 풀기");
+                MessageBox.Show(this, L.F("{0}개 파일을 풀었어요.{1}{2}\n{3}", done.Length, (skipped > 0 ? L.F(" ({0}개 건너뜀)", skipped) : ""), (SkippedEncrypted > 0 ? L.F("\n🔒 암호가 걸린 {0}개는 풀지 않았어요. 압축 프로그램에서 암호를 넣고 풀어 주세요.", SkippedEncrypted) : ""), target), L.T("압축 풀기"));
         }
 
         // 고른 항목(파일 이름, 또는 "폴더/")만 target 아래에, 지금 보는 폴더 기준 경로로 푼다.
@@ -8850,7 +8841,7 @@ namespace KanKan
                         if (InvokeRequired && unchecked(Environment.TickCount - shown) >= 150)
                         {
                             shown = Environment.TickCount;
-                            string progress = "푸는 중 " + at + " / " + picked.Count + " · " + Path.GetFileName(entry.FullName);
+                            string progress = L.F("푸는 중 {0} / {1} · {2}", at, picked.Count, Path.GetFileName(entry.FullName));
                             BeginInvoke((MethodInvoker)delegate { if (extracting != null && !stopExtract) hint.Text = progress; });
                         }
                         string name = entry.FullName.Replace('\\', '/');
@@ -8864,8 +8855,7 @@ namespace KanKan
                         {
                             if (overwrite == null)
                             {
-                                Func<DialogResult> box = () => MessageBox.Show(this, "같은 이름의 파일이 이미 있어요:\n" + Path.GetFileName(destination) +
-                                    "\n\n예: 덮어쓰기 · 아니요: 있는 파일은 건너뛰기", "압축 풀기", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+                                Func<DialogResult> box = () => MessageBox.Show(this, L.F("같은 이름의 파일이 이미 있어요:\n{0}\n\n예: 덮어쓰기 · 아니요: 있는 파일은 건너뛰기", Path.GetFileName(destination)), L.T("압축 풀기"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
                                 var answer = InvokeRequired ? (DialogResult)Invoke(box) : box();
                                 if (answer == DialogResult.Cancel) break;
                                 overwrite = answer == DialogResult.Yes;
@@ -9331,7 +9321,7 @@ namespace KanKan
         private readonly PreviewText text = new PreviewText();
         private readonly FlowLayoutPanel bar = new FlowLayoutPanel();
         private readonly Label pdfNavigation = new Label();   // 쪽 번호
-        private readonly Label title = new Label { Text = "파일 미리보기", Dock = DockStyle.Top, Height = 25, Visible = false, UseMnemonic = false };
+        private readonly Label title = new Label { Text = L.T("파일 미리보기"), Dock = DockStyle.Top, Height = 25, Visible = false, UseMnemonic = false };
         private RoundedButton info;
         internal static bool ShowInfo;                          // '정보 보이기': 제목 + 이름·크기·날짜 줄 (다시 켜도 유지)
         internal static float TextZoom = 1f;                    // 글 미리보기 확대 정도 (다시 켜도 유지)
@@ -9399,9 +9389,9 @@ namespace KanKan
             Controls.Add(details);
             title.Font = ExplorerTheme.UiFont(10f, FontStyle.Bold);
             Controls.Add(title);
-            details.Text = "목록에서 파일을 한 번 클릭하세요.\n파일을 열기 전에 내용이나 정보를 확인해요.";
+            details.Text = L.T("목록에서 파일을 한 번 클릭하세요.\n파일을 열기 전에 내용이나 정보를 확인해요.");
             // 12/2: 못 읽은 파일은 이 글을 누르면 다시 시도(다음 갱신 때 같은 파일을 새로 읽음)
-            EventHandler retry = delegate { if (failedKey != null && String.Equals(key, failedKey, StringComparison.OrdinalIgnoreCase)) { key = null; details.Text += "\n다시 시도하는 중…"; } };
+            EventHandler retry = delegate { if (failedKey != null && String.Equals(key, failedKey, StringComparison.OrdinalIgnoreCase)) { key = null; details.Text += L.T("\n다시 시도하는 중…"); } };
             details.Click += retry;
             note.Click += retry;
             details.TextChanged += delegate { Arrange(); };
@@ -9415,20 +9405,20 @@ namespace KanKan
             bar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             bar.Padding = new Padding(0, 0, 0, 4);
             bar.Visible = false;
-            pdfPrevious = BarButton("이전 쪽", "back", "이전 쪽", delegate { if (pdfPage > 0) MovePdfPage(pdfPage - 1); });
+            pdfPrevious = BarButton(L.T("이전 쪽"), "back", L.T("이전 쪽"), delegate { if (pdfPage > 0) MovePdfPage(pdfPage - 1); });
             pdfNavigation.TextAlign = ContentAlignment.MiddleCenter;
             pdfNavigation.Margin = new Padding(0, 0, 2, 2);
             pdfNavigation.Visible = false;
             bar.Controls.Add(pdfNavigation);
-            pdfNext = BarButton("다음 쪽", "forward", "다음 쪽", delegate { MovePdfPage(pdfPage + 1); });
-            pdfRetry = BarButton("다시 시도", "undo", "PDF 그림 다시 만들기", delegate { MovePdfPage(0); });
-            smaller = BarButton("작게", "minus", "작게 — 휠·Ctrl+휠로도 돼요", delegate { ZoomStep(-120); });
-            bigger = BarButton("크게", "plus", "크게 — 휠·Ctrl+휠로도 돼요", delegate { ZoomStep(120); });
-            fit = BarButton("맞춤", "fit", "맞춤 (Ctrl+0)", delegate { ResetZoom(); if (text.Visible) { TextZoom = 1f; ShowZoomHelp(false); } });
-            drag = BarButton("끌기", "move", "", delegate { text.SelectWhileZoomed = !text.SelectWhileZoomed; ShowZoomHelp(false); });
-            large = BarButton("큰 창", "open", "큰 창에서 보기", ShowLargePreview);
-            viewMode = BarButton("원래 보기", "eye", "", SwitchView);
-            info = BarButton("정보 보이기", null, "", delegate { ShowInfo = !ShowInfo; Arrange(); });
+            pdfNext = BarButton(L.T("다음 쪽"), "forward", L.T("다음 쪽"), delegate { MovePdfPage(pdfPage + 1); });
+            pdfRetry = BarButton(L.T("다시 시도"), "undo", L.T("PDF 그림 다시 만들기"), delegate { MovePdfPage(0); });
+            smaller = BarButton(L.T("작게"), "minus", L.T("작게 — 휠·Ctrl+휠로도 돼요"), delegate { ZoomStep(-120); });
+            bigger = BarButton(L.T("크게"), "plus", L.T("크게 — 휠·Ctrl+휠로도 돼요"), delegate { ZoomStep(120); });
+            fit = BarButton(L.T("맞춤"), "fit", L.T("맞춤 (Ctrl+0)"), delegate { ResetZoom(); if (text.Visible) { TextZoom = 1f; ShowZoomHelp(false); } });
+            drag = BarButton(L.T("끌기"), "move", "", delegate { text.SelectWhileZoomed = !text.SelectWhileZoomed; ShowZoomHelp(false); });
+            large = BarButton(L.T("큰 창"), "open", L.T("큰 창에서 보기"), ShowLargePreview);
+            viewMode = BarButton(L.T("원래 보기"), "eye", "", SwitchView);
+            info = BarButton(L.T("정보 보이기"), null, "", delegate { ShowInfo = !ShowInfo; Arrange(); });
             info.IconOnly = false;
         }
 
@@ -9483,16 +9473,16 @@ namespace KanKan
             if (details.Visible)
                 details.Height = Math.Max(55, TextRenderer.MeasureText(all, details.Font, new Size(Math.Max(40, ClientSize.Width - Padding.Horizontal), 0), TextFormatFlags.WordBreak).Height + 6);
             string[] important = details.Visible ? new string[0] : all.Split('\n').Skip(1).Where(line =>
-                new[] { "※", "메모: ", "못했", "못 읽", "못 만", "여는 중", "그만뒀", "다시 시도" }.Any(mark => line.Contains(mark))).ToArray();
+                new[] { "※", L.T("메모: "), L.T("못했"), L.T("못 읽"), L.T("못 만"), L.T("여는 중"), L.T("그만뒀"), L.T("다시 시도") }.Any(mark => line.Contains(mark))).ToArray();
             note.Text = String.Join("\n", important);
             note.Height = Math.Min(2, important.Length) * (note.Font.Height + 2) + 4;
             note.Visible = important.Length > 0;
             bar.BackColor = BackColor;   // 스킨 칠하기가 Panel 바탕을 따로 칠해 띠가 보이지 않게
             bar.Visible = media || direct != null && direct.PdfBytes != null && direct.PdfPages == 0 && !useWindowsThumbnail;
-            info.Text = info.AccessibleName = ShowInfo ? "정보 숨기기" : "정보 보이기";
+            info.Text = info.AccessibleName = ShowInfo ? L.T("정보 숨기기") : L.T("정보 보이기");
             info.Width = CButton.WantWidth(info.Text, info.Font, null);
             info.Visible = true;
-            tips.SetToolTip(info, ShowInfo ? "위의 제목과 파일 이름·크기·날짜를 숨길 때" : "파일 이름·크기·날짜를 화면에 계속 보고 싶을 때");
+            tips.SetToolTip(info, ShowInfo ? L.T("위의 제목과 파일 이름·크기·날짜를 숨길 때") : L.T("파일 이름·크기·날짜를 화면에 계속 보고 싶을 때"));
             string tip = media && !ShowInfo ? all : "";
             tips.SetToolTip(bar, tip);
             tips.SetToolTip(pdfNavigation, tip);
@@ -9511,7 +9501,7 @@ namespace KanKan
             int paging = order.Take(4).Sum(wide), tools = order.Skip(4).Take(5).Sum(wide) + wide(info);
             bool twoRows = paging > 0 && paging + tools + (viewMode.Visible ? pdfPrevious.Width + 2 : 0) > room;
             int wanted = CButton.WantWidth(viewMode.Text, viewMode.Font, viewMode.Icon);
-            bool words = viewMode.Text == "그래도 보기" || tools + (twoRows ? 0 : paging) + wanted + 2 <= room;
+            bool words = L.Ko(viewMode.Text) == "그래도 보기" || tools + (twoRows ? 0 : paging) + wanted + 2 <= room;
             viewMode.IconOnly = !words;
             viewMode.Width = words ? wanted : pdfPrevious.Height;
             bar.SetFlowBreak(pdfRetry, twoRows && pdfRetry.Visible);
@@ -9664,7 +9654,7 @@ namespace KanKan
             Control media = picture.Visible ? (Control)picture : text;
             zoomBadge.BackColor = SkinPalette.Mix(ExplorerTheme.Field, ExplorerTheme.Text, .82);
             zoomBadge.ForeColor = ExplorerTheme.Field;
-            zoomBadge.Text = "확대 " + Math.Round(factor * 100) + "%";
+            zoomBadge.Text = L.F("확대 {0}%", Math.Round(factor * 100));
             zoomBadge.Location = new Point(Math.Max(0, media.Right - zoomBadge.PreferredWidth - 8), media.Top + 8);
             zoomBadge.Show();
             zoomBadge.BringToFront();
@@ -9681,16 +9671,16 @@ namespace KanKan
         // 확대 단추를 보이고 설명을 맞춘 뒤 화면을 다시 정리
         private void ShowZoomHelp(bool isPicture)
         {
-            string reset = isPicture ? "맞춤 (Ctrl+0) — 확대한 그림은 끌어서 이동" : "기본 크기 (Ctrl+0) — 글을 고른 뒤 Ctrl+C로 복사";
+            string reset = isPicture ? L.T("맞춤 (Ctrl+0) — 확대한 그림은 끌어서 이동") : L.T("기본 크기 (Ctrl+0) — 글을 고른 뒤 Ctrl+C로 복사");
             tips.SetToolTip(fit, reset);
-            fit.AccessibleName = isPicture ? "맞춤" : "기본 크기";
+            fit.AccessibleName = isPicture ? L.T("맞춤") : L.T("기본 크기");
             smaller.Visible = bigger.Visible = fit.Visible = true;
             large.Visible = !enlargedWindow;
             bool panning = !text.SelectWhileZoomed;
             drag.Visible = !isPicture && text.IsEnlarged;
             drag.Kind = panning ? Kind.On : Kind.Quiet;
-            drag.AccessibleName = panning ? "끌기: 화면 이동" : "끌기: 글 선택";
-            tips.SetToolTip(drag, panning ? "지금은 끌면 화면 이동 — 누르면 글 선택" : "지금은 끌면 글 선택 — 누르면 화면 이동");
+            drag.AccessibleName = panning ? L.T("끌기: 화면 이동") : L.T("끌기: 글 선택");
+            tips.SetToolTip(drag, panning ? L.T("지금은 끌면 화면 이동 — 누르면 글 선택") : L.T("지금은 끌면 글 선택 — 누르면 화면 이동"));
             EnsureDockOrder();
             Arrange();
         }
@@ -9705,7 +9695,7 @@ namespace KanKan
             using (Bitmap snapshot = picture.Visible && picture.Image != null ? new Bitmap(picture.Image) : null)
             using (Form dialog = new Form())
             {
-                dialog.Text = Path.GetFileName(key) + " · 미리보기";
+                dialog.Text = L.F("{0} · 미리보기", Path.GetFileName(key));
                 dialog.StartPosition = FormStartPosition.CenterParent;
                 dialog.ShowInTaskbar = false;
                 Size area = Screen.FromControl(this).WorkingArea.Size;
@@ -10077,7 +10067,7 @@ namespace KanKan
                 catch (InvalidOperationException) { preview.Dispose(); }
             });
             if (opening == null) { OriginalFailed(path, version, null); return; }
-            details.Text = details.Text.TrimEnd() + "\nWindows 문서 화면을 여는 중… (큰 파일은 몇 초 걸려요)";
+            details.Text = L.F("{0}\nWindows 문서 화면을 여는 중… (큰 파일은 몇 초 걸려요)", details.Text.TrimEnd());
             openTimer.Stop(); openTimer.Start();
         }
 
@@ -10093,7 +10083,7 @@ namespace KanKan
             ShellPreview late = opening;
             opening = null;
             late.Dispose();   // 처리기가 끝나는 대로 그 스레드에서 정리(파일 잠금도 풀림)
-            OriginalFailed(key, generation, "Windows 문서 화면이 " + (OpenLimitMs / 1000) + "초 안에 열리지 않아 그만뒀어요.");
+            OriginalFailed(key, generation, L.F("Windows 문서 화면이 {0}초 안에 열리지 않아 그만뒀어요.", (OpenLimitMs / 1000)));
         }
 
         private void OriginalOpened(ShellPreview preview, bool ok, string path, int version, Control focused)
@@ -10146,11 +10136,9 @@ namespace KanKan
             HidePdfButtons();
             docHost.Show();
             bool own = HasOwnContent(direct);
-            details.Text = Path.GetFileName(key) + "\n원래 서식 그대로 · Windows가 그리는 화면이라 휠 확대·끌기는 안 돼요."
-                + (direct != null && !own ? "\n칸칸이 이 파일 내용을 직접 읽지 못해 이 화면으로 보여 줘요." : "")
-                + (String.IsNullOrEmpty(currentMemo) ? "" : "\n메모: " + currentMemo);
-            if (own) SetViewLink("칸칸 보기", "휠로 확대·끌어서 이동");
-            else if (direct != null && direct.NoteFirst) SetViewLink("칸칸 설명", "칸칸이 못 그린 이유 보기");
+            details.Text = L.F("{0}\n원래 서식 그대로 · Windows가 그리는 화면이라 휠 확대·끌기는 안 돼요.{1}{2}", Path.GetFileName(key), (direct != null && !own ? L.T("\n칸칸이 이 파일 내용을 직접 읽지 못해 이 화면으로 보여 줘요.") : ""), (String.IsNullOrEmpty(currentMemo) ? "" : L.F("\n메모: {0}", currentMemo)));
+            if (own) SetViewLink(L.T("칸칸 보기"), L.T("휠로 확대·끌어서 이동"));
+            else if (direct != null && direct.NoteFirst) SetViewLink(L.T("칸칸 설명"), L.T("칸칸이 못 그린 이유 보기"));
             else viewMode.Hide();
             EnsureDockOrder();
             Arrange();
@@ -10164,20 +10152,20 @@ namespace KanKan
             docHost.Hide();
             if (document == null && direct != null && direct.BigSkip && direct.OriginalPossible)
             {
-                SetViewLink("그래도 보기", "파일이 커서 건너뛴 Windows 문서 화면을 열어요(몇 초 걸릴 수 있어요)");
+                SetViewLink(L.T("그래도 보기"), L.T("파일이 커서 건너뛴 Windows 문서 화면을 열어요(몇 초 걸릴 수 있어요)"));
             }
             else if (document != null || direct != null && direct.OriginalPossible)
             {
-                SetViewLink("원래 보기", "Windows 문서 화면(서식 그대로 · 확대 안 됨)");
+                SetViewLink(L.T("원래 보기"), L.T("Windows 문서 화면(서식 그대로 · 확대 안 됨)"));
             }
             else if (windowsThumbnail != null)
-                SetViewLink(useWindowsThumbnail ? "칸칸 보기" : "Windows 그림",
-                    useWindowsThumbnail ? "칸칸에서 읽은 내용 보기" : "Windows가 제공하는 미리보기 그림");
+                SetViewLink(useWindowsThumbnail ? L.T("칸칸 보기") : L.T("Windows 그림"),
+                    useWindowsThumbnail ? L.T("칸칸에서 읽은 내용 보기") : L.T("Windows가 제공하는 미리보기 그림"));
             else viewMode.Hide();
 
             if (direct == null)
             {
-                details.Text = Path.GetFileName(key) + "\n확대 보기를 불러오는 중…";
+                details.Text = L.F("{0}\n확대 보기를 불러오는 중…", Path.GetFileName(key));
                 return;
             }
 
@@ -10199,7 +10187,7 @@ namespace KanKan
                 if (picture.Visible || text.Visible) ShowZoomHelp(picture.Visible);
                 else HideZoomButtons();
             }
-            details.Text = useWindowsThumbnail ? Path.GetFileName(key) + "\nWindows가 제공한 미리보기 그림"
+            details.Text = useWindowsThumbnail ? L.F("{0}\nWindows가 제공한 미리보기 그림", Path.GetFileName(key))
                 : direct.Summary;
             UpdatePdfNavigation();
             EnsureDockOrder();
@@ -10214,7 +10202,7 @@ namespace KanKan
                 return;
             }
             bool pages = direct.PdfPages != 0;
-            pdfNavigation.Text = pages ? (pdfPage + 1) + " / " + direct.PdfPages + "쪽" : pdfBusy ? "PDF 그림을 불러오는 중…" : "PDF 그림 못 만듦";
+            pdfNavigation.Text = pages ? L.F("{0} / {1}쪽", pdfPage + 1, direct.PdfPages) : pdfBusy ? L.T("PDF 그림을 불러오는 중…") : L.T("PDF 그림 못 만듦");
             pdfNavigation.Size = new Size(TextRenderer.MeasureText(pdfNavigation.Text, pdfNavigation.Font).Width + 6, pdfPrevious.Height);
             pdfNavigation.Show();
             pdfPrevious.Visible = pdfNext.Visible = pages;
@@ -10238,7 +10226,7 @@ namespace KanKan
             if (bytes == null) return;
             pdfBusy = true;
             UpdatePdfNavigation();
-            details.Text = Path.GetFileName(key) + "\n" + (page + 1) + "쪽을 불러오는 중…";
+            details.Text = L.F("{0}\n{1}쪽을 불러오는 중…", Path.GetFileName(key), (page + 1));
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
                 uint total;
@@ -10262,7 +10250,7 @@ namespace KanKan
                         if (document == null || directMode)
                         {
                             ShowDirect(image != null);
-                            if (image == null) details.Text += "\n쪽을 읽지 못했어요. 다시 시도할 수 있어요.";
+                            if (image == null) details.Text += L.T("\n쪽을 읽지 못했어요. 다시 시도할 수 있어요.");
                         }
                     });
                 }
@@ -10325,11 +10313,11 @@ namespace KanKan
             ClearMedia();
             if (paths.Length != 1 || !IsFilePath(path))
             {
-                details.Text = paths.Length > 1 ? paths.Length + "개 선택됨 · 하나만 선택하면 미리 볼 수 있어요."
-                    : path == null ? "목록에서 파일을 한 번 클릭하세요.\n파일을 열기 전에 내용이나 정보를 확인해요." : "이 위치의 파일은 미리보기를 지원하지 않아요.";
+                details.Text = paths.Length > 1 ? L.F("{0}개 선택됨 · 하나만 선택하면 미리 볼 수 있어요.", paths.Length)
+                    : path == null ? L.T("목록에서 파일을 한 번 클릭하세요.\n파일을 열기 전에 내용이나 정보를 확인해요.") : L.T("이 위치의 파일은 미리보기를 지원하지 않아요.");
                 return;
             }
-            details.Text = Path.GetFileName(path) + "\n미리보기를 불러오는 중…";
+            details.Text = L.F("{0}\n미리보기를 불러오는 중…", Path.GetFileName(path));
             // 12/2: 빠른 길은 시스템 드라이브(C:) 로컬 파일만. 외장 SSD(Fixed)·USB·네트워크·처음 보는 드라이브는 모두 느린 길(크기·시간 제한, 문서는 정보만).
             bool system = SlowGuard.IsSystemPath(path);
             // 12/8: 폴더는 아무것도 보여 주지 않음. C: 폴더는 바로 비우고(깜박임 없이), 그 밖은 뒤에서 읽고 비움.
@@ -10354,8 +10342,8 @@ namespace KanKan
                         currentMemo = memo;
                         if (memo.Length > 0)
                         {
-                            data.Summary += "\n메모: " + memo;
-                            if (data.PdfSummary != null) data.PdfSummary += "\n메모: " + memo;
+                            data.Summary += L.F("\n메모: {0}", memo);
+                            if (data.PdfSummary != null) data.PdfSummary += L.F("\n메모: {0}", memo);
                         }
                         direct = data;
                         picture.AnchorTopLeft = data.Sheet;
@@ -10806,14 +10794,11 @@ namespace KanKan
             data.BigSkip = true;
             data.NoteFirst = true;   // '그래도 보기'로 열어도 이 종류 전체가 원래 보기로 굳지 않게
             string size = FormatSize(data.Length), kind = extension.TrimStart('.').ToUpperInvariant();
-            data.Summary += "\n파일이 커서 미리보기를 건너뛰었어요";
+            data.Summary += L.T("\n파일이 커서 미리보기를 건너뛰었어요");
             if (!HasOwnContent(data))
             {
                 data.Hex = false; data.Failed = false;
-                data.Body = "파일이 커서 미리보기를 건너뛰었어요.\r\n\r\n"
-                    + "크기: " + size + " · 형식: " + kind + " (" + FormatSize(OriginalAutoLimit(extension)) + " 넘으면 건너뜀)\r\n\r\n"
-                    + "큰 문서를 Windows 문서 화면으로 열면 몇 초 걸리고 파일을 잠깐 붙잡을 수 있어요.\r\n"
-                    + "위의 [그래도 보기]를 누르면 열어요. 파일을 두 번 누르면 원래 프로그램으로 열려요.";
+                data.Body = L.F("파일이 커서 미리보기를 건너뛰었어요.\r\n\r\n크기: {0} · 형식: {1} ({2} 넘으면 건너뜀)\r\n\r\n큰 문서를 Windows 문서 화면으로 열면 몇 초 걸리고 파일을 잠깐 붙잡을 수 있어요.\r\n위의 [그래도 보기]를 누르면 열어요. 파일을 두 번 누르면 원래 프로그램으로 열려요.", size, kind, FormatSize(OriginalAutoLimit(extension)));
             }
         }
 
@@ -10898,7 +10883,7 @@ namespace KanKan
             {
                 long when;
                 if (deadRoots.TryGetValue(root, out when) && Environment.TickCount - when < 8000)
-                    return new PreviewData { Summary = name + "\n못 읽었어요 · 이 드라이브가 응답하지 않아요 (다시 고르면 다시 시도)", Failed = true };
+                    return new PreviewData { Summary = L.F("{0}\n못 읽었어요 · 이 드라이브가 응답하지 않아요 (다시 고르면 다시 시도)", name), Failed = true };
             }
             // 동시 읽기 자리가 다 찼으면 '대기 중'만 보여 주고 자리가 날 때까지 뒤에서 기다린다(UI는 안 막음).
             bool told = false;
@@ -10907,9 +10892,9 @@ namespace KanKan
             {
                 System.Threading.Interlocked.Decrement(ref slowBusy);
                 if (version != generation) return null;
-                if (!told) { told = true; PostStatus(version, name + "\n미리보기 대기 중… · 앞선 읽기가 끝나면 이어서 읽어요"); }
+                if (!told) { told = true; PostStatus(version, L.F("{0}\n미리보기 대기 중… · 앞선 읽기가 끝나면 이어서 읽어요", name)); }
                 if (Environment.TickCount - waitEnd > 0)
-                    return new PreviewData { Summary = name + "\n대기 중 · 앞선 읽기가 아직 안 끝났어요 (다시 고르면 다시 시도)", Failed = true };
+                    return new PreviewData { Summary = L.F("{0}\n대기 중 · 앞선 읽기가 아직 안 끝났어요 (다시 고르면 다시 시도)", name), Failed = true };
                 System.Threading.Thread.Sleep(100);
             }
             SlowRead job = new SlowRead();
@@ -10943,7 +10928,7 @@ namespace KanKan
             lock (job) { if (job.Result != null) { job.Abandoned = false; return job.Result; } }
             if (!timedOut) return null;   // 선택이 바뀌어 그만둠
             lock (deadRoots) { deadRoots[root] = Environment.TickCount; }
-            return new PreviewData { Summary = name + "\n못 읽었어요 · 시간이 너무 오래 걸려요 (다시 고르면 다시 시도)", Failed = true };
+            return new PreviewData { Summary = L.F("{0}\n못 읽었어요 · 시간이 너무 오래 걸려요 (다시 고르면 다시 시도)", name), Failed = true };
         }
 
         private void PostStatus(int version, string message)
@@ -11117,15 +11102,15 @@ namespace KanKan
             {
                 if (byContent)
                 {
-                    realKind = zip.GetEntry("Contents/section0.xml") != null ? "hwpx(새 한글 문서)"
-                        : zip.GetEntry("xl/workbook.xml") != null ? "xlsx(엑셀)"
-                        : zip.GetEntry("word/document.xml") != null ? "docx(워드)"
-                        : zip.GetEntry("ppt/presentation.xml") != null ? "pptx(파워포인트)" : null;
+                    realKind = zip.GetEntry("Contents/section0.xml") != null ? L.T("hwpx(새 한글 문서)")
+                        : zip.GetEntry("xl/workbook.xml") != null ? L.T("xlsx(엑셀)")
+                        : zip.GetEntry("word/document.xml") != null ? L.T("docx(워드)")
+                        : zip.GetEntry("ppt/presentation.xml") != null ? L.T("pptx(파워포인트)") : null;
                 }
                 // 12/7: 엑셀은 첫 시트를 표 그림으로(왼쪽 위부터 · 휠 확대·끌기 됨)
                 if (document && zip.GetEntry("xl/workbook.xml") != null && TrySheetPicture(zip, result))
                 {
-                    if (byContent) result.Summary += "\n※ 이름은 " + extension + "지만 실제로는 xlsx(엑셀) 방식이에요.";
+                    if (byContent) result.Summary += L.F("\n※ 이름은 {0}지만 실제로는 xlsx(엑셀) 방식이에요.", extension);
                     return true;
                 }
                 int examined = 0;
@@ -11159,7 +11144,7 @@ namespace KanKan
                         catch (IOException) { }
                     }
                 }
-                if (zip.Entries.Count > 40) listing.AppendLine("… 앞 40개 이름만 표시");
+                if (zip.Entries.Count > 40) listing.AppendLine(L.T("… 앞 40개 이름만 표시"));
             }
             if (body.Length == 0 && !String.IsNullOrWhiteSpace(prvText)) body.Append(prvText);
             if (body.Length != 0)
@@ -11168,25 +11153,23 @@ namespace KanKan
                 if (result.Thumb != null) { result.Thumb.Dispose(); result.Thumb = null; }
                 result.Body = BreakLongLines(body.ToString());
                 result.Summary += extension == ".xlsx" || extension == ".xlsm"
-                    ? "\n엑셀에 저장된 글 일부 · 행과 열 배치는 생략"
-                    : "\n문서 안의 글 일부 · 서식과 배치는 생략";
+                    ? L.T("\n엑셀에 저장된 글 일부 · 행과 열 배치는 생략")
+                    : L.T("\n문서 안의 글 일부 · 서식과 배치는 생략");
             }
-            else if (result.Thumb != null) result.Summary += "\n문서 안에 저장된 미리보기 그림";
+            else if (result.Thumb != null) result.Summary += L.T("\n문서 안에 저장된 미리보기 그림");
             else if (byContent && realKind == null)
             {
                 // 12/7: 예) 칸칸탐색기_공유판.hwp = 이름만 .hwp인 zip 압축 파일(안에 KanKan.exe 등)
-                result.Body = "이 파일은 이름이 " + extension + "로 끝나지만 실제로는 zip 압축 파일이에요.\r\n" +
-                    "한글에서는 열리지 않아요. 이름 끝을 .zip으로 바꾸면 압축 파일로 열 수 있어요.\r\n\r\n안에 든 것:\r\n" +
-                    (listing.Length == 0 ? "(비어 있음)" : listing.ToString());
-                result.Summary += "\n※ 실제로는 zip 압축 파일 · 안의 이름만 표시(풀지 않음)";
+                result.Body = L.F("이 파일은 이름이 {0}로 끝나지만 실제로는 zip 압축 파일이에요.\r\n한글에서는 열리지 않아요. 이름 끝을 .zip으로 바꾸면 압축 파일로 열 수 있어요.\r\n\r\n안에 든 것:\r\n{1}", extension, (listing.Length == 0 ? L.T("(비어 있음)") : listing.ToString()));
+                result.Summary += L.T("\n※ 실제로는 zip 압축 파일 · 안의 이름만 표시(풀지 않음)");
                 return true;
             }
             else
             {
-                result.Body = listing.Length == 0 ? "안에 든 항목이 없어요." : listing.ToString();
-                result.Summary += "\n압축 안의 이름 · 파일을 풀지 않았어요";
+                result.Body = listing.Length == 0 ? L.T("안에 든 항목이 없어요.") : listing.ToString();
+                result.Summary += L.T("\n압축 안의 이름 · 파일을 풀지 않았어요");
             }
-            if (byContent && realKind != null) result.Summary += "\n※ 이름은 " + extension + "지만 실제로는 " + realKind + " 방식이에요.";
+            if (byContent && realKind != null) result.Summary += L.F("\n※ 이름은 {0}지만 실제로는 {1} 방식이에요.", extension, realKind);
             return true;
         }
 
@@ -11476,8 +11459,7 @@ namespace KanKan
                 }
                 result.Thumb = bitmap;
                 result.Sheet = true;
-                result.Summary += "\n엑셀 표 그림 · 시트 '" + sheets[pick][0] + "' (" + (pick + 1) + "/" + sheets.Count + "번째 시트)" +
-                    "\nA1부터 " + ColumnName(lastCol) + maxRow + "까지" + (moreRows || moreCols ? " · 나머지는 엑셀에서" : "") + " · 값만(수식·서식 생략)";
+                result.Summary += L.F("\n엑셀 표 그림 · 시트 '{0}' ({1}/{2}번째 시트)\nA1부터 {3}{4}까지{5} · 값만(수식·서식 생략)", sheets[pick][0], (pick + 1), sheets.Count, ColumnName(lastCol), maxRow, (moreRows || moreCols ? L.T(" · 나머지는 엑셀에서") : ""));
                 return true;
             }
             catch (IOException) { }
@@ -11547,7 +11529,7 @@ namespace KanKan
                         }
                         if (controls > count / 50) return null;
                     }
-                    encoding = attempt.CodePage == 949 ? "한국어 Windows" : attempt.WebName;
+                    encoding = attempt.CodePage == 949 ? L.T("한국어 Windows") : attempt.WebName;
                     return FormatPreviewText(new String(chars, 0, count), more, knownText);
                 }
                 catch (DecoderFallbackException) { }
@@ -11583,38 +11565,32 @@ namespace KanKan
                 }
                 body = visible.ToString();
             }
-            return BreakLongLines(body) + (more || shown < value.Length ? "\r\n… 앞부분만 표시" : "");
+            return BreakLongLines(body) + (more || shown < value.Length ? L.T("\r\n… 앞부분만 표시") : "");
         }
 
         // 12/7: 파일 앞 바이트로 본 실제 형식. 돌려주는 값 = ole·zip·pdf·hwp3·other, label = 쉬운 이름
         private static string DocumentKind(byte[] head, out string label)
         {
             if (head.Length >= 8 && BitConverter.ToUInt64(head, 0) == 0xe11ab1a1e011cfd0UL)
-            { label = "OLE 복합 문서 — 한글(hwp 5.0)·옛 엑셀(xls)·옛 워드(doc) 방식"; return "ole"; }
+            { label = L.T("OLE 복합 문서 — 한글(hwp 5.0)·옛 엑셀(xls)·옛 워드(doc) 방식"); return "ole"; }
             if (head.Length >= 4 && head[0] == 0x50 && head[1] == 0x4B && head[2] == 0x03 && head[3] == 0x04)
-            { label = "zip 묶음 — 한글(hwpx)·엑셀(xlsx)·워드(docx) 새 방식이나 압축 파일"; return "zip"; }
+            { label = L.T("zip 묶음 — 한글(hwpx)·엑셀(xlsx)·워드(docx) 새 방식이나 압축 파일"); return "zip"; }
             if (head.Length >= 5 && Encoding.ASCII.GetString(head, 0, 5) == "%PDF-") { label = "PDF"; return "pdf"; }
             if (head.Length >= 17 && Encoding.ASCII.GetString(head, 0, 17) == "HWP Document File")
-            { label = "한글 97 이전 방식(HWP 3.0)"; return "hwp3"; }
-            if (head.Length == 0) { label = "빈 파일"; return "empty"; }
-            label = "알 수 없음 (앞 4바이트 " + BitConverter.ToString(head, 0, Math.Min(4, head.Length)).Replace("-", " ") + ")";
+            { label = L.T("한글 97 이전 방식(HWP 3.0)"); return "hwp3"; }
+            if (head.Length == 0) { label = L.T("빈 파일"); return "empty"; }
+            label = L.F("알 수 없음 (앞 4바이트 {0})", BitConverter.ToString(head, 0, Math.Min(4, head.Length)).Replace("-", " "));
             return "other";
         }
 
         private static string UnreadableNote(FileInfo file, string kindLabel, string why)
         {
-            return "이 파일의 내용을 칸칸에서 읽지 못했어요.\r\n\r\n" +
-                "· 실제 형식: " + kindLabel + "\r\n" +
-                "· 확장자: " + (file.Extension.Length == 0 ? "없음" : file.Extension) + "\r\n" +
-                "· 크기: " + FormatSize(file.Length) + "\r\n" +
-                "· 바뀐 날: " + file.LastWriteTime.ToString("yyyy-MM-dd HH:mm") + "\r\n\r\n" +
-                "왜: " + why + "\r\n" +
-                "파일을 두 번 누르면 원래 프로그램에서 열어 볼 수 있어요.";
+            return L.F("이 파일의 내용을 칸칸에서 읽지 못했어요.\r\n\r\n· 실제 형식: {0}\r\n· 확장자: {1}\r\n· 크기: {2}\r\n· 바뀐 날: {3}\r\n\r\n왜: {4}\r\n파일을 두 번 누르면 원래 프로그램에서 열어 볼 수 있어요.", kindLabel, (file.Extension.Length == 0 ? L.T("없음") : file.Extension), FormatSize(file.Length), file.LastWriteTime.ToString("yyyy-MM-dd HH:mm"), why);
         }
 
         private static string HexPreview(byte[] bytes)
         {
-            if (bytes.Length == 0) return "내용이 없는 0바이트 파일이에요.";
+            if (bytes.Length == 0) return L.T("내용이 없는 0바이트 파일이에요.");
             var body = new StringBuilder();
             for (int offset = 0; offset < Math.Min(bytes.Length, 384); offset += 16)
             {
@@ -11668,7 +11644,7 @@ namespace KanKan
         private static bool TryHwpPreview(byte[] bytes, PreviewData result, string extension = ".hwp")
         {
             if (bytes.Length < 512 || BitConverter.ToUInt64(bytes, 0) != 0xe11ab1a1e011cfd0UL) return false;
-            string misnamed = extension == ".hwpx" ? "\n※ 이름은 .hwpx지만 실제로는 hwp(한글 5.0) 방식이에요." : "";
+            string misnamed = extension == ".hwpx" ? L.T("\n※ 이름은 .hwpx지만 실제로는 hwp(한글 5.0) 방식이에요.") : "";
             object storageBytes;
             if (CreateILockBytesOnHGlobal(IntPtr.Zero, true, out storageBytes) != 0) return false;
             try
@@ -11687,7 +11663,7 @@ namespace KanKan
                         if (body.Length > 0 && body.IndexOf('\0') < 0)
                         {
                             result.Body = BreakLongLines(body);
-                            result.Summary += "\n한글 문서에 저장된 미리보기 글(앞부분) · 서식은 생략" + misnamed;
+                            result.Summary += L.F("\n한글 문서에 저장된 미리보기 글(앞부분) · 서식은 생략{0}", misnamed);
                             return true;
                         }
                     }
@@ -11701,7 +11677,7 @@ namespace KanKan
                     }
                     if (result.Thumb != null)
                     {
-                        result.Summary += "\n한글 문서에 저장된 미리보기 그림" + misnamed;
+                        result.Summary += L.F("\n한글 문서에 저장된 미리보기 그림{0}", misnamed);
                         return true;
                     }
                     // 12/7: 한글 문서는 맞지만 미리보기 글·그림이 없음 → 16진수 대신 쉬운 안내(암호 여부는 FileHeader 36번째 바이트 둘째 비트)
@@ -11709,10 +11685,8 @@ namespace KanKan
                     if (header == null || header.Length < 40 || Encoding.ASCII.GetString(header, 0, 17) != "HWP Document File") return false;
                     bool locked = (header[36] & 0x02) != 0;
                     result.Unreadable = true;
-                    result.Summary += "\n한글 문서(hwp 5.0) · " + (locked ? "암호가 걸려 있어요" : "저장된 미리보기가 없어요") + misnamed;
-                    result.Body = "한글 문서(hwp 5.0)는 맞지만 칸칸이 보여 줄 미리보기 글·그림이 들어 있지 않아요.\r\n\r\n" +
-                        (locked ? "이 문서에는 암호가 걸려 있어요. 한글에서 암호를 넣어야 열려요.\r\n" : "한글에서 '미리 보기 이미지 저장'을 끄고 저장한 문서일 수 있어요.\r\n") +
-                        "파일을 두 번 누르면 한글에서 열어 볼 수 있어요.";
+                    result.Summary += L.F("\n한글 문서(hwp 5.0) · {0}{1}", (locked ? L.T("암호가 걸려 있어요") : L.T("저장된 미리보기가 없어요")), misnamed);
+                    result.Body = L.F("한글 문서(hwp 5.0)는 맞지만 칸칸이 보여 줄 미리보기 글·그림이 들어 있지 않아요.\r\n\r\n{0}파일을 두 번 누르면 한글에서 열어 볼 수 있어요.", (locked ? L.T("이 문서에는 암호가 걸려 있어요. 한글에서 암호를 넣어야 열려요.\r\n") : L.T("한글에서 '미리 보기 이미지 저장'을 끄고 저장한 문서일 수 있어요.\r\n")));
                     return true;
                 }
                 finally { Marshal.ReleaseComObject(storage); }
@@ -11885,7 +11859,7 @@ namespace KanKan
                 {
                     uint rate = ReadBigEndian(bytes, data + 12), duration = ReadBigEndian(bytes, data + 16);
                     if (rate > 0 && duration != uint.MaxValue)
-                        media += "\r\n약 " + (duration / (double)rate).ToString("0.0") + "초";
+                        media += L.F("\r\n약 {0}초", (duration / (double)rate).ToString("0.0"));
                 }
                 else if (box == "data" && parent == "covr" && next - data > 8 && result.Thumb == null)
                 {
@@ -11922,13 +11896,13 @@ namespace KanKan
                 if (next > bytes.Length) { position = bytes.Length; break; }
                 position = (int)next;
             }
-            if (count == 30 || more && position > bytes.Length - 512) list.AppendLine("… 앞부분 목록만 표시");
+            if (count == 30 || more && position > bytes.Length - 512) list.AppendLine(L.T("… 앞부분 목록만 표시"));
             return list.Length == 0 ? null : list.ToString();
         }
 
         private static string DescribeMedia(string extension, byte[] bytes)
         {
-            string description = extension.Substring(1).ToUpperInvariant() + " 미디어";
+            string description = L.F("{0} 미디어", extension.Substring(1).ToUpperInvariant());
             if (extension == ".wav" && bytes.Length >= 12 &&
                 Encoding.ASCII.GetString(bytes, 0, 4) == "RIFF" && Encoding.ASCII.GetString(bytes, 8, 4) == "WAVE")
             {
@@ -11938,12 +11912,11 @@ namespace KanKan
                 {
                     string id = Encoding.ASCII.GetString(bytes, next, 4);
                     uint length = BitConverter.ToUInt32(bytes, next + 4);
-                    if (id == "data" && rate != 0) return description + "\r\n약 " + (length / (double)rate).ToString("0.0") + "초";
+                    if (id == "data" && rate != 0) return L.F("{0}\r\n약 {1}초", description, (length / (double)rate).ToString("0.0"));
                     if (id == "fmt " && length >= 16 && next <= bytes.Length - 24)
                     {
                         rate = BitConverter.ToUInt32(bytes, next + 16);
-                        description += "\r\n" + BitConverter.ToUInt16(bytes, next + 10) + "채널 · " +
-                            BitConverter.ToUInt32(bytes, next + 12) + " Hz";
+                        description += L.F("\r\n{0}채널 · {1} Hz", BitConverter.ToUInt16(bytes, next + 10), BitConverter.ToUInt32(bytes, next + 12));
                     }
                     long end = next + 8L + length + (length & 1);
                     if (end > bytes.Length) break;
@@ -11953,7 +11926,7 @@ namespace KanKan
             else if (bytes.Length >= 12 && Encoding.ASCII.GetString(bytes, 4, 4) == "ftyp")
             {
                 string brand = Encoding.ASCII.GetString(bytes, 8, 4);
-                if (brand.All(c => c >= 32 && c <= 126)) description += "\r\n파일 형식 표식: " + brand;
+                if (brand.All(c => c >= 32 && c <= 126)) description += L.F("\r\n파일 형식 표식: {0}", brand);
             }
             return description;
         }
@@ -11968,18 +11941,15 @@ namespace KanKan
                 // 12/7: 원드라이브 '온라인 전용'(이 PC에 내용 없음) → 미리보기 때문에 내려받지 않고 쉬운 설명만
                 if (((int)attrs & (0x400000 | 0x40000 | 0x1000)) != 0)
                 {
-                    result.Summary += "\n원드라이브 '온라인 전용' 파일 · 내려받지 않음";
+                    result.Summary += L.T("\n원드라이브 '온라인 전용' 파일 · 내려받지 않음");
                     result.Unreadable = true;
                     result.NoteFirst = true;
-                    result.Body = "이 파일은 원드라이브 '온라인 전용'이라 이 PC에 내용이 아직 없어요.\r\n\r\n" +
-                        "미리보기 때문에 인터넷에서 내려받지는 않아요.\r\n" +
-                        "파일을 두 번 누르면 내려받은 뒤 열려요.\r\n" +
-                        "(원드라이브에서 '이 디바이스에 항상 유지'를 고르면 다음부터 미리보기가 돼요.)";
+                    result.Body = L.T("이 파일은 원드라이브 '온라인 전용'이라 이 PC에 내용이 아직 없어요.\r\n\r\n미리보기 때문에 인터넷에서 내려받지는 않아요.\r\n파일을 두 번 누르면 내려받은 뒤 열려요.\r\n(원드라이브에서 '이 디바이스에 항상 유지'를 고르면 다음부터 미리보기가 돼요.)");
                     return result;
                 }
                 if ((attrs & (FileAttributes.ReparsePoint | FileAttributes.Offline)) != 0)
                 {
-                    result.Body = "연결된 대상이나 온라인 파일은 미리보기에서 가져오지 않아요.";
+                    result.Body = L.T("연결된 대상이나 온라인 파일은 미리보기에서 가져오지 않아요.");
                     return result;
                 }
                 var file = new FileInfo(path);
@@ -12029,13 +11999,13 @@ namespace KanKan
                     if (result.Thumb != null)
                     {
                         Size original = result.Thumb.Tag is Size ? (Size)result.Thumb.Tag : result.Thumb.Size;
-                        result.Summary += "\n그림 " + original.Width + "×" + original.Height + " 픽셀 · 칸에 맞춰 보여 줌";
+                        result.Summary += L.F("\n그림 {0}×{1} 픽셀 · 칸에 맞춰 보여 줌", original.Width, original.Height);
                         return result;
                     }
                     if (file.Length > maxBytes)
                     {
-                        result.Summary += "\n미리보기 크기 한도를 넘었어요.";
-                        result.Body = "파일을 열면 전체 그림을 볼 수 있어요.";
+                        result.Summary += L.T("\n미리보기 크기 한도를 넘었어요.");
+                        result.Body = L.T("파일을 열면 전체 그림을 볼 수 있어요.");
                         return result;
                     }
                 }
@@ -12048,7 +12018,7 @@ namespace KanKan
                     {
                         uint pages; bool gaveUp;
                         result.PdfBytes = pdfBytes;
-                        result.PdfSummary = result.Summary + "\nPDF를 그림으로 표시해요.";
+                        result.PdfSummary = L.F("{0}\nPDF를 그림으로 표시해요.", result.Summary);
                         result.Thumb = RenderPdfWithLimit(pdfBytes, 0, out pages, out gaveUp);
                         if (result.Thumb != null)
                         {
@@ -12056,16 +12026,16 @@ namespace KanKan
                             result.Summary = result.PdfSummary;
                             return result;
                         }
-                        if (gaveUp) pdfProblem = "첫 쪽 그림을 만드는 데 2초가 넘게 걸려 잠깐 멈췄어요. 위의 'PDF 그림 다시 시도'를 눌러 보세요.";
+                        if (gaveUp) pdfProblem = L.T("첫 쪽 그림을 만드는 데 2초가 넘게 걸려 잠깐 멈췄어요. 위의 'PDF 그림 다시 시도'를 눌러 보세요.");
                         else
                         {
                             result.PdfBytes = null;   // 다시 해도 안 되는 경우: '다시 시도' 줄을 띄우지 않음
-                            pdfProblem = ContainsAscii(pdfBytes, "/Encrypt") ? "암호가 걸린 PDF예요. PDF 프로그램에서 암호를 넣고 열어 주세요."
-                                : pages > 0 ? "첫 쪽을 그리지 못했어요. PDF 안쪽 일부가 망가졌을 수 있어요."
-                                : "PDF 안쪽이 망가졌거나 끝까지 저장되지 않은 파일 같아요.";
+                            pdfProblem = ContainsAscii(pdfBytes, "/Encrypt") ? L.T("암호가 걸린 PDF예요. PDF 프로그램에서 암호를 넣고 열어 주세요.")
+                                : pages > 0 ? L.T("첫 쪽을 그리지 못했어요. PDF 안쪽 일부가 망가졌을 수 있어요.")
+                                : L.T("PDF 안쪽이 망가졌거나 끝까지 저장되지 않은 파일 같아요.");
                         }
                     }
-                    else if (pdfBytes.Length > 0 && PdfStart(pdfBytes) < 0) pdfProblem = "이름은 .pdf지만 실제로는 PDF 형식이 아니에요. 다른 형식이거나 망가진 파일일 수 있어요.";
+                    else if (pdfBytes.Length > 0 && PdfStart(pdfBytes) < 0) pdfProblem = L.T("이름은 .pdf지만 실제로는 PDF 형식이 아니에요. 다른 형식이거나 망가진 파일일 수 있어요.");
                 }
 
                 if (extension == ".zip") { ZipPreview(path, job, result); return result; }
@@ -12085,7 +12055,7 @@ namespace KanKan
                     result.Body = TarListing(head, more);
                     if (result.Body != null)
                     {
-                        result.Summary += "\nTAR 앞부분의 이름 · 파일을 풀지 않았어요";
+                        result.Summary += L.T("\nTAR 앞부분의 이름 · 파일을 풀지 않았어요");
                         return result;
                     }
                 }
@@ -12095,10 +12065,10 @@ namespace KanKan
                     if (head.Length >= 12 && Encoding.ASCII.GetString(head, 4, 4) == "ftyp")
                         ReadMediaBoxes(head, 0, head.Length, "", result, ref media);
                     if (result.Thumb != null)
-                        result.Summary += "\n미디어에 저장된 표지 그림 · " + media.Replace("\r\n", " · ");
+                        result.Summary += L.F("\n미디어에 저장된 표지 그림 · {0}", media.Replace("\r\n", " · "));
                     else
                     {
-                        result.Summary += "\n미디어 정보 · 미리보기에서 재생하지 않아요";
+                        result.Summary += L.T("\n미디어 정보 · 미리보기에서 재생하지 않아요");
                         result.Body = media + "\r\n\r\n" + HexPreview(head);
                     }
                     return result;
@@ -12108,23 +12078,23 @@ namespace KanKan
                     // 12/7: PDF 속 글자(%PDF-1.7 obj …)나 16진수 덩어리 대신 쉬운 말 + 파일 정보
                     string kindLabel;
                     DocumentKind(head, out kindLabel);
-                    if (PdfStart(head) >= 0) kindLabel = "PDF 문서";
+                    if (PdfStart(head) >= 0) kindLabel = L.T("PDF 문서");
                     result.Unreadable = true;
                     result.NoteFirst = pdfProblem != null;   // 이유를 아는 경우: Windows 화면보다 이 설명을 먼저('원래 보기'로 바꿀 수 있음)
-                    result.Summary += "\n" + (result.PdfBytes != null ? "PDF 그림을 아직 못 만들었어요" : "PDF를 그리지 못했어요");
+                    result.Summary += "\n" + (result.PdfBytes != null ? L.T("PDF 그림을 아직 못 만들었어요") : L.T("PDF를 그리지 못했어요"));
                     result.Body = UnreadableNote(file, kindLabel, pdfProblem
-                        ?? (!DocumentPreview ? "설정의 'Windows 문서 화면과 칸칸 문서 미리보기'가 꺼져 있어요."
-                        : slow ? "USB·외장·네트워크 같은 느린 곳의 PDF는 그림으로 그리지 않아요."
-                        : file.Length > PdfLimit ? "파일이 커서(" + FormatSize(PdfLimit) + " 넘음) 미리보기에서 그리지 않아요."
-                        : "PDF를 읽지 못했어요. 망가졌거나 암호가 걸렸을 수 있어요."));
+                        ?? (!DocumentPreview ? L.T("설정의 'Windows 문서 화면과 칸칸 문서 미리보기'가 꺼져 있어요.")
+                        : slow ? L.T("USB·외장·네트워크 같은 느린 곳의 PDF는 그림으로 그리지 않아요.")
+                        : file.Length > PdfLimit ? L.F("파일이 커서({0} 넘음) 미리보기에서 그리지 않아요.", FormatSize(PdfLimit))
+                        : L.T("PDF를 읽지 못했어요. 망가졌거나 암호가 걸렸을 수 있어요.")));
                     return result;
                 }
                 string encoding;
                 result.Body = DecodeText(head, more, TextTypes.Contains(extension), out encoding);
                 if (result.Body != null)
                 {
-                    result.Summary += imageFile ? "\n그림으로 읽을 수 없어 앞부분을 글로 표시" :
-                        "\n파일 앞부분을 글로 표시 · " + encoding;
+                    result.Summary += imageFile ? L.T("\n그림으로 읽을 수 없어 앞부분을 글로 표시") :
+                        L.F("\n파일 앞부분을 글로 표시 · {0}", encoding);
                     return result;
                 }
 
@@ -12134,19 +12104,19 @@ namespace KanKan
                     string kindLabel;
                     DocumentKind(head, out kindLabel);
                     result.Unreadable = true;
-                    result.Summary += "\n내용을 읽지 못했어요 (형식: " + kindLabel + ")";
-                    result.Body = UnreadableNote(file, kindLabel, !DocumentPreview ? "설정의 'Windows 문서 화면과 칸칸 문서 미리보기'가 꺼져 있어요."
-                        : slow && extension == ".pdf" ? "USB·외장·네트워크 같은 느린 곳의 PDF는 그림으로 그리지 않아요."
-                        : file.Length > (slow ? SlowImageBytes : ArchiveLimit) ? "파일이 커서(" + FormatSize(slow ? SlowImageBytes : ArchiveLimit) + " 넘음) 미리보기에서 다 읽지 않았어요."
-                        : "칸칸이 읽는 방법을 모르는 형식이거나, 암호가 걸렸거나, 파일이 손상됐을 수 있어요.");
+                    result.Summary += L.F("\n내용을 읽지 못했어요 (형식: {0})", kindLabel);
+                    result.Body = UnreadableNote(file, kindLabel, !DocumentPreview ? L.T("설정의 'Windows 문서 화면과 칸칸 문서 미리보기'가 꺼져 있어요.")
+                        : slow && extension == ".pdf" ? L.T("USB·외장·네트워크 같은 느린 곳의 PDF는 그림으로 그리지 않아요.")
+                        : file.Length > (slow ? SlowImageBytes : ArchiveLimit) ? L.F("파일이 커서({0} 넘음) 미리보기에서 다 읽지 않았어요.", FormatSize(slow ? SlowImageBytes : ArchiveLimit))
+                        : L.T("칸칸이 읽는 방법을 모르는 형식이거나, 암호가 걸렸거나, 파일이 손상됐을 수 있어요."));
                     return result;
                 }
-                string reason = "글로 읽을 수 없어 파일 앞부분을 16진수로 표시해요.";
-                if (imageFile) reason = "그림이 크거나 읽기 어려워 앞부분을 16진수로 표시해요.";
+                string reason = L.T("글로 읽을 수 없어 파일 앞부분을 16진수로 표시해요.");
+                if (imageFile) reason = L.T("그림이 크거나 읽기 어려워 앞부분을 16진수로 표시해요.");
                 else if (extension == ".zip" || PackageDocuments.Contains(extension))
-                    reason = "압축이나 문서의 내용을 읽을 수 없어 앞부분을 16진수로 표시해요.";
-                else if (OfficeTypes.Contains(extension)) reason = "이 문서는 앞부분만 16진수로 확인할 수 있어요.";
-                result.Summary += "\n" + (head.Length == 0 ? "빈 파일이에요." : reason);
+                    reason = L.T("압축이나 문서의 내용을 읽을 수 없어 앞부분을 16진수로 표시해요.");
+                else if (OfficeTypes.Contains(extension)) reason = L.T("이 문서는 앞부분만 16진수로 확인할 수 있어요.");
+                result.Summary += "\n" + (head.Length == 0 ? L.T("빈 파일이에요.") : reason);
                 result.Hex = head.Length > 0;
                 result.Body = HexPreview(head);
             }
@@ -12154,9 +12124,9 @@ namespace KanKan
             {
                 if (result.Thumb != null) { result.Thumb.Dispose(); result.Thumb = null; }
                 result.Failed = true;
-                result.Body = ex is UnauthorizedAccessException ? "파일을 읽을 권한이 없어요."
-                    : job != null && job.Cancelled ? "읽기 시간이 지나 파일 정보를 표시해요."
-                    : "파일을 읽지 못했어요. 다시 고르면 읽기를 다시 시도해요.";
+                result.Body = ex is UnauthorizedAccessException ? L.T("파일을 읽을 권한이 없어요.")
+                    : job != null && job.Cancelled ? L.T("읽기 시간이 지나 파일 정보를 표시해요.")
+                    : L.T("파일을 읽지 못했어요. 다시 고르면 읽기를 다시 시도해요.");
             }
             return result;
         }
@@ -12180,10 +12150,10 @@ namespace KanKan
     {
         public int Preset, Font, Background, Banner, Tab;
         public string FontFamilyName;
-        public static readonly string[] Presets = { "기본 · 맑은 화면", "회사 · 서류함", "카페 · 라테", "게임 · 네온", "숲 · 산책", "야간 · 흑연", "바다 · 심해", "공방 · 테라코타", "벚꽃 · 봄날", "도서관 · 종이" };
-        public static readonly string[] FontLabels = { "스킨 기본", "또렷한 고딕 · Noto Sans KR", "윈도우 고딕 · 맑은 고딕", "부드러운 명조 · Noto Serif KR" };
-        public static readonly string[] BackgroundLabels = { "스킨 기본", "맑은 흰색", "청회색", "따뜻한 크림", "어두운 남색", "차분한 녹색", "흑연", "깊은 청록", "따뜻한 살구", "연한 장밋빛", "종이색" };
-        public static readonly string[] ColorLabels = { "스킨 기본", "파랑", "청록", "커피", "보라", "초록", "분홍", "깊은 파랑", "테라코타" };
+        public static readonly string[] Presets = { L.T("기본 · 맑은 화면"), L.T("회사 · 서류함"), L.T("카페 · 라테"), L.T("게임 · 네온"), L.T("숲 · 산책"), L.T("야간 · 흑연"), L.T("바다 · 심해"), L.T("공방 · 테라코타"), L.T("벚꽃 · 봄날"), L.T("도서관 · 종이") };
+        public static readonly string[] FontLabels = { L.T("스킨 기본"), L.T("또렷한 고딕 · Noto Sans KR"), L.T("윈도우 고딕 · 맑은 고딕"), L.T("부드러운 명조 · Noto Serif KR") };
+        public static readonly string[] BackgroundLabels = { L.T("스킨 기본"), L.T("맑은 흰색"), L.T("청회색"), L.T("따뜻한 크림"), L.T("어두운 남색"), L.T("차분한 녹색"), L.T("흑연"), L.T("깊은 청록"), L.T("따뜻한 살구"), L.T("연한 장밋빛"), L.T("종이색") };
+        public static readonly string[] ColorLabels = { L.T("스킨 기본"), L.T("파랑"), L.T("청록"), L.T("커피"), L.T("보라"), L.T("초록"), L.T("분홍"), L.T("깊은 파랑"), L.T("테라코타") };
 
         private static int Choice(Dictionary<string, string> values, string key, int count)
         {
@@ -12219,8 +12189,8 @@ namespace KanKan
     internal static class InstalledSkinFonts
     {
         private static readonly string[] Preferred = {
-            "Noto Sans KR", "Noto Sans KR Medium", "맑은 고딕", "Malgun Gothic", "나눔고딕", "NanumGothic",
-            "Noto Serif KR", "나눔명조", "NanumMyeongjo", "바탕", "Batang", "굴림", "Gulim", "돋움", "Dotum",
+            "Noto Sans KR", "Noto Sans KR Medium", L.T("맑은 고딕"), "Malgun Gothic", L.T("나눔고딕"), "NanumGothic",
+            "Noto Serif KR", L.T("나눔명조"), "NanumMyeongjo", L.T("바탕"), "Batang", L.T("굴림"), "Gulim", L.T("돋움"), "Dotum",
             "Segoe UI", "Arial", "Verdana", "Consolas"
         };
         internal static readonly string[] Names = ReadNames();
@@ -12333,24 +12303,24 @@ namespace KanKan
 
         public SkinDialog(SkinSettings settings)
         {
-            Text = "칸칸 탐색기 · 스킨";
+            Text = L.T("칸칸 탐색기 · 스킨");
             ClientSize = new Size(506, 394);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             ShowInTaskbar = false; MaximizeBox = false; MinimizeBox = false;
             BackColor = ExplorerTheme.Surface; ForeColor = ExplorerTheme.Text;
             Font = ExplorerTheme.UiFont(9.5f);
-            preset = Choice("스킨", SkinSettings.Presets, settings.Preset, 14);
+            preset = Choice(L.T("스킨"), SkinSettings.Presets, settings.Preset, 14);
             string[] fontChoices = SkinSettings.FontLabels.Concat(InstalledSkinFonts.Names).ToArray();
             int familyIndex = Array.IndexOf(InstalledSkinFonts.Names, settings.FontFamilyName);
             int selectedFont = familyIndex >= 0 ? SkinSettings.FontLabels.Length + familyIndex : settings.Font;
-            font = Choice("글꼴", fontChoices, selectedFont, 52);
+            font = Choice(L.T("글꼴"), fontChoices, selectedFont, 52);
             font.MaxDropDownItems = 12;
             font.AutoCompleteSource = AutoCompleteSource.ListItems;
             font.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            background = Choice("배경", SkinSettings.BackgroundLabels, settings.Background, 90);
-            banner = Choice("안내 배너", SkinSettings.ColorLabels, settings.Banner, 128);
-            tab = Choice("선택한 탭", SkinSettings.ColorLabels, settings.Tab, 166);
+            background = Choice(L.T("배경"), SkinSettings.BackgroundLabels, settings.Background, 90);
+            banner = Choice(L.T("안내 배너"), SkinSettings.ColorLabels, settings.Banner, 128);
+            tab = Choice(L.T("선택한 탭"), SkinSettings.ColorLabels, settings.Tab, 166);
             preview.SetBounds(16, 210, 474, 120);
             preview.Paint += (s, e) => SafePaint.Guard("미리보기", delegate { DrawPreview(s, e); });
             Controls.Add(preview);
@@ -12363,9 +12333,9 @@ namespace KanKan
             foreach (ComboBox combo in new[] { font, background, banner, tab })
                 combo.SelectedIndexChanged += delegate { preview.Invalidate(); };
 
-            var cancel = new RoundedButton { Text = "취소", DialogResult = DialogResult.Cancel };
+            var cancel = new RoundedButton { Text = L.T("취소"), DialogResult = DialogResult.Cancel };
             cancel.SetBounds(16, 344, 150, 36);
-            var ok = new RoundedButton { Text = "저장", DialogResult = DialogResult.OK };
+            var ok = new RoundedButton { Text = L.T("저장"), DialogResult = DialogResult.OK };
             ok.SetBounds(174, 344, 316, 36);
             Controls.AddRange(new Control[] { cancel, ok });
             AcceptButton = ok;
@@ -12401,10 +12371,10 @@ namespace KanKan
                 e.Graphics.DrawRectangle(line, 0, 0, preview.Width - 1, preview.Height - 1);
                 e.Graphics.FillRectangle(tabFill, 12, 12, 126, 28);
                 e.Graphics.FillRectangle(bannerFill, 12, 77, preview.Width - 24, 29);
-                TextRenderer.DrawText(e.Graphics, "다운로드", labelFont, new Point(22, 16), foreground);
-                TextRenderer.DrawText(e.Graphics, "문서", labelFont, new Point(154, 16), foreground);
-                TextRenderer.DrawText(e.Graphics, "폴더와 파일 이름은 이렇게 보여요.", labelFont, new Point(16, 49), foreground);
-                TextRenderer.DrawText(e.Graphics, "안내 배너 미리보기", labelFont, new Point(22, 82), foreground);
+                TextRenderer.DrawText(e.Graphics, L.T("다운로드"), labelFont, new Point(22, 16), foreground);
+                TextRenderer.DrawText(e.Graphics, L.T("문서"), labelFont, new Point(154, 16), foreground);
+                TextRenderer.DrawText(e.Graphics, L.T("폴더와 파일 이름은 이렇게 보여요."), labelFont, new Point(16, 49), foreground);
+                TextRenderer.DrawText(e.Graphics, L.T("안내 배너 미리보기"), labelFont, new Point(22, 82), foreground);
             }
         }
     }
@@ -12725,7 +12695,7 @@ namespace KanKan
         private Dictionary<TabPage, int> slideOffsets;
         private TabPage dragged, landed;
         private HashSet<TabPage> duplicateTabs = new HashSet<TabPage>();
-        internal static readonly string[] ColorNames = { "기본", "빨강", "주황", "초록", "파랑", "회색" };
+        internal static readonly string[] ColorNames = { L.T("기본"), L.T("빨강"), L.T("주황"), L.T("초록"), L.T("파랑"), L.T("회색") };
         private static readonly Color[] TabColors = {
             Color.Empty, Color.FromArgb(0xE5, 0x53, 0x4B), Color.Peru, Color.FromArgb(0x3F, 0xB6, 0x8B), Color.SteelBlue, Color.FromArgb(0x8A, 0x94, 0xA3)
         };
@@ -13165,7 +13135,7 @@ namespace KanKan
             addr.Font = ExplorerTheme.UiFont(10f);
             addr.ForeColor = ExplorerTheme.Text;
             addr.BorderStyle = BorderStyle.FixedSingle;
-            addr.AccessibleName = (index + 1) + "번 칸 주소";
+            addr.AccessibleName = L.F("{0}번 칸 주소", (index + 1));
             addr.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
             addr.AutoCompleteSource = AutoCompleteSource.FileSystemDirectories;
             addr.KeyDown += Addr_KeyDown;
@@ -13177,8 +13147,8 @@ namespace KanKan
             number.Dock = DockStyle.Left;
             number.TextAlign = ContentAlignment.MiddleCenter;
             number.Font = ExplorerTheme.UiFont(10f, FontStyle.Bold);
-            number.AccessibleName = (index + 1) + "번 칸";
-            form.Tip.SetToolTip(number, (index + 1) + "번 칸 선택 (Ctrl+" + (index + 1) + ")");
+            number.AccessibleName = L.F("{0}번 칸", (index + 1));
+            form.Tip.SetToolTip(number, L.F("{0}번 칸 선택 (Ctrl+{0})", index + 1));
             number.Click += delegate { form.SetActive(this, true); };
             number.Cursor = Cursors.Hand;
 
@@ -13200,18 +13170,18 @@ namespace KanKan
             bar.Controls.Add(crumbs);
             SortButton = MakeSortButton();
             bar.Controls.Add(SortButton);
-            starButton = MakeBtn("☆", "즐겨찾기에 추가 (Ctrl+D)", delegate { form.AddFavorite(); }, DockStyle.Right);
+            starButton = MakeBtn("☆", L.T("즐겨찾기에 추가 (Ctrl+D)"), delegate { form.AddFavorite(); }, DockStyle.Right);
             bar.Controls.Add(starButton);
-            addTabButton = MakeBtn("+ 탭", "이 칸에 폴더 탭 추가 (Ctrl+T)", delegate { NewTab(CurrentPath, true); }, DockStyle.Right);
+            addTabButton = MakeBtn(L.T("+ 탭"), L.T("이 칸에 폴더 탭 추가 (Ctrl+T)"), delegate { NewTab(CurrentPath, true); }, DockStyle.Right);
             addTabButton.Width = 56;
             bar.Controls.Add(addTabButton);
-            moreButton = (RoundedButton)MakeBtn("⋯", "더보기: 정렬 · 즐겨찾기 · 새 탭", delegate { ShowBarMenu(); }, DockStyle.Right);
+            moreButton = (RoundedButton)MakeBtn("⋯", L.T("더보기: 정렬 · 즐겨찾기 · 새 탭"), delegate { ShowBarMenu(); }, DockStyle.Right);
             moreButton.Icon = "more"; moreButton.IconOnly = true; moreButton.Visible = false;
             bar.Controls.Add(moreButton);
-            bar.Controls.Add(MakeBtn("↑", "위 폴더 (Alt+↑ / Backspace) · 드라이브 맨 위에서 누르면 내 PC", delegate { if (Current != null) Current.Up(); }, DockStyle.Left));
-            forwardButton = MakeBtn("→", "앞으로 (Alt+→ · 마우스 옆 앞 버튼)", delegate { if (Current != null) Current.Forward(); }, DockStyle.Left);
+            bar.Controls.Add(MakeBtn("↑", L.T("위 폴더 (Alt+↑ / Backspace) · 드라이브 맨 위에서 누르면 내 PC"), delegate { if (Current != null) Current.Up(); }, DockStyle.Left));
+            forwardButton = MakeBtn("→", L.T("앞으로 (Alt+→ · 마우스 옆 앞 버튼)"), delegate { if (Current != null) Current.Forward(); }, DockStyle.Left);
             bar.Controls.Add(forwardButton);
-            backButton = MakeBtn("←", "뒤로 (Alt+← · 마우스 옆 뒤 버튼)", delegate { if (Current != null) Current.Back(); }, DockStyle.Left);
+            backButton = MakeBtn("←", L.T("뒤로 (Alt+← · 마우스 옆 뒤 버튼)"), delegate { if (Current != null) Current.Back(); }, DockStyle.Left);
             bar.Controls.Add(backButton);
             bar.Controls.Add(number);
             paneBar = bar;
@@ -13314,7 +13284,7 @@ namespace KanKan
             h.OpenStatus = delegate(string t) { form.ShowStatus(t); };
             h.OpenFailed = delegate(string n)
             {
-                MessageBox.Show(form, "이 주소를 찾지 못했어요:\n" + n, "칸칸 탐색기", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(form, L.F("이 주소를 찾지 못했어요:\n{0}", n), L.T("칸칸 탐색기"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 Pane owner = OwnerOf(page);
                 if (owner != null) owner.UpdateAddress();
             };
@@ -13391,14 +13361,14 @@ namespace KanKan
             PaneName = text.Length > 12 ? text.Substring(0, 12) : text;
             number.Text = PaneName.Length == 0 ? (Index + 1).ToString() : PaneName;
             number.Width = PaneName.Length == 0 ? 28 : Math.Min(120, TextRenderer.MeasureText(PaneName, number.Font).Width + 12);
-            number.AccessibleName = (Index + 1) + "번 칸" + (PaneName.Length == 0 ? "" : " " + PaneName);
-            form.Tip.SetToolTip(number, number.AccessibleName + " · 오른쪽 클릭으로 이름 바꾸기");
+            number.AccessibleName = L.F("{0}번 칸{1}", (Index + 1), (PaneName.Length == 0 ? "" : " " + PaneName));
+            form.Tip.SetToolTip(number, L.F("{0} · 오른쪽 클릭으로 이름 바꾸기", number.AccessibleName));
             FitBar();
         }
 
         internal void RenamePane(IWin32Window owner)
         {
-            string text = InputBox.Show(owner, "이 칸의 이름을 입력하세요. 비워 두면 칸 번호를 표시해요.", "칸 이름 바꾸기", PaneName ?? "");
+            string text = InputBox.Show(owner, L.T("이 칸의 이름을 입력하세요. 비워 두면 칸 번호를 표시해요."), L.T("칸 이름 바꾸기"), PaneName ?? "");
             if (text != null) { SetPaneName(text); form.SavePaneSettings(); }
         }
 
@@ -13469,8 +13439,8 @@ namespace KanKan
 
         private static void ApplyTabCaption(TabPage page, BrowserHost browser)
         {
-            page.Text = (browser.IsPinned ? "[고정] " : "") + Trim(browser.Title);
-            page.ToolTipText = browser.IsPinned ? "고정 탭 · 다른 폴더는 새 탭으로 열려요\n" + browser.DisplayPath : browser.DisplayPath;
+            page.Text = (browser.IsPinned ? L.T("[고정] ") : "") + Trim(browser.Title);
+            page.ToolTipText = browser.IsPinned ? L.F("고정 탭 · 다른 폴더는 새 탭으로 열려요\n{0}", browser.DisplayPath) : browser.DisplayPath;
         }
 
         private static string Trim(string s)
@@ -13646,16 +13616,16 @@ namespace KanKan
         {
             ContextMenuStrip m = MainForm.CreateSkinMenu();
             m.Closed += delegate { form.BeginInvoke((MethodInvoker)m.Dispose); };
-            m.Items.Add("같은 칸에 복제 (탭 더블클릭)", null, delegate { DuplicateTab(i); });
-            m.Items.Add(TabIsPinned(i) ? "탭 고정 해제" : "탭 고정", null, delegate { SetTabPinned(i, !TabIsPinned(i)); });
-            m.Items.Add("탭 닫기 (Ctrl+W, 가운데 클릭)", null, delegate { CloseTab(i); }).Enabled = !TabIsPinned(i) && Tabs.TabCount > 1;
-            m.Items.Add("다른 탭 닫기 (고정 탭 유지)", null, delegate { CloseOthers(i); });
-            var colors = new ToolStripMenuItem("탭 색");
+            m.Items.Add(L.T("같은 칸에 복제 (탭 더블클릭)"), null, delegate { DuplicateTab(i); });
+            m.Items.Add(TabIsPinned(i) ? L.T("탭 고정 해제") : L.T("탭 고정"), null, delegate { SetTabPinned(i, !TabIsPinned(i)); });
+            m.Items.Add(L.T("탭 닫기 (Ctrl+W, 가운데 클릭)"), null, delegate { CloseTab(i); }).Enabled = !TabIsPinned(i) && Tabs.TabCount > 1;
+            m.Items.Add(L.T("다른 탭 닫기 (고정 탭 유지)"), null, delegate { CloseOthers(i); });
+            var colors = new ToolStripMenuItem(L.T("탭 색"));
             AddColorChoices(colors.DropDownItems, i);
             m.Items.Add(colors);
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("즐겨찾기에 추가", null, delegate { form.AddFavorite(); });
-            m.Items.Add(new ToolStripMenuItem("폴더 경로 복사", null, delegate { form.CopyPath(); }) { ShortcutKeyDisplayString = Shortcuts.Text(Shortcuts.CopyPath) });
+            m.Items.Add(L.T("즐겨찾기에 추가"), null, delegate { form.AddFavorite(); });
+            m.Items.Add(new ToolStripMenuItem(L.T("폴더 경로 복사"), null, delegate { form.CopyPath(); }) { ShortcutKeyDisplayString = Shortcuts.Text(Shortcuts.CopyPath) });
             HelpTable.Tips(m.Items);
             return m;
         }
@@ -13709,8 +13679,8 @@ namespace KanKan
                 bool mine = stillMine();
                 if (!result.Ok)
                 {
-                    if (!mine) { form.ShowStatus("  이 주소를 찾지 못했어요: " + path); return; }
-                    MessageBox.Show(form, "이 주소를 찾지 못했어요:\n" + path, "칸칸 탐색기", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    if (!mine) { form.ShowStatus(L.F("  이 주소를 찾지 못했어요: {0}", path)); return; }
+                    MessageBox.Show(form, L.F("이 주소를 찾지 못했어요:\n{0}", path), L.T("칸칸 탐색기"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                     UpdateAddress();
                     return;
                 }
@@ -13728,7 +13698,7 @@ namespace KanKan
             }
             w = SlowPath.Request(path, false, timeout, done);
             if (w.Blocked) timeout(true);
-            else { shown = true; form.ShowStatus("  여는 중… " + path); }
+            else { shown = true; form.ShowStatus(L.F("  여는 중… {0}", path)); }
             return true;
         }
 
@@ -13764,7 +13734,7 @@ namespace KanKan
                 string target = Places.FromWord(addr.Text);
                 if (Current != null && !OpenFolder(target, e.Control))
                 {
-                    MessageBox.Show(form, "이 주소를 찾지 못했어요:\n" + addr.Text, "칸칸 탐색기", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(form, L.F("이 주소를 찾지 못했어요:\n{0}", addr.Text), L.T("칸칸 탐색기"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                     UpdateAddress();
                 }
                 else if (Current != null) Current.FocusView();
@@ -13786,7 +13756,7 @@ namespace KanKan
         internal ContextMenuStrip BuildPaneMenu()
         {
             var menu = MainForm.CreateSkinMenu();
-            menu.Items.Add("칸 이름 바꾸기…", null, delegate { form.BeginInvoke((MethodInvoker)delegate { RenamePane(form); }); });
+            menu.Items.Add(L.T("칸 이름 바꾸기…"), null, delegate { form.BeginInvoke((MethodInvoker)delegate { RenamePane(form); }); });
             HelpTable.Tips(menu.Items);
             return menu;
         }
@@ -14002,11 +13972,11 @@ namespace KanKan
             CanOverflow = false;
             Padding = Padding.Empty;
             TabStop = true;
-            AccessibleName = "폴더 경로";
+            AccessibleName = L.T("폴더 경로");
             more = NewPart();
             more.Text = "…";
             more.Width = 28;
-            more.AccessibleName = "상위 폴더 더 보기";
+            more.AccessibleName = L.T("상위 폴더 더 보기");
             more.Click += ShowEarlier;
             more.Available = false;
             MouseDown += delegate(object sender, MouseEventArgs e)
@@ -14155,13 +14125,13 @@ namespace KanKan
 
         internal static Form Box()
         {
-            var box = new Form { Text = "설정 저장", FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+            var box = new Form { Text = L.T("설정 저장"), FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
                 ShowInTaskbar = false, StartPosition = FormStartPosition.CenterParent, AutoScaleMode = AutoScaleMode.Dpi,
                 ClientSize = new Size(384, 112), Font = ExplorerTheme.UiFont(9.5f) };
-            var text = new Label { Text = "바꾼 설정을 저장할까요?", Left = 18, Top = 20, AutoSize = true };
-            var yes = new RoundedButton { Text = "저장", DialogResult = DialogResult.Yes, Kind = Kind.Primary };
-            var no = new RoundedButton { Text = "저장 안 함", DialogResult = DialogResult.No };
-            var stay = new RoundedButton { Text = "취소", DialogResult = DialogResult.Cancel };
+            var text = new Label { Text = L.T("바꾼 설정을 저장할까요?"), Left = 18, Top = 20, AutoSize = true };
+            var yes = new RoundedButton { Text = L.T("저장"), DialogResult = DialogResult.Yes, Kind = Kind.Primary };
+            var no = new RoundedButton { Text = L.T("저장 안 함"), DialogResult = DialogResult.No };
+            var stay = new RoundedButton { Text = L.T("취소"), DialogResult = DialogResult.Cancel };
             yes.SetBounds(60, 62, 96, 36); no.SetBounds(162, 62, 116, 36); stay.SetBounds(284, 62, 88, 36);
             box.Controls.AddRange(new Control[] { text, yes, no, stay });
             box.AcceptButton = yes; box.CancelButton = stay;
@@ -14197,7 +14167,7 @@ namespace KanKan
     internal sealed class SettingsDialog : Form
     {
         private static readonly string[] GroupNames = {
-            "칸·탭", "보기·스킨", "파일 작업", "검색", "미리보기", "즐겨찾기·작업 세트"
+            L.T("칸·탭"), L.T("보기·스킨"), L.T("파일 작업"), L.T("검색"), L.T("미리보기"), L.T("즐겨찾기·작업 세트")
         };
 
         private readonly FlowLayoutPanel navigation = new FlowLayoutPanel();
@@ -14221,8 +14191,8 @@ namespace KanKan
         public SettingsDialog(Action save)
         {
             this.save = save;
-            Text = "칸칸 탐색기 · 설정";
-            AccessibleName = "칸칸 탐색기 설정";
+            Text = L.T("칸칸 탐색기 · 설정");
+            AccessibleName = L.T("칸칸 탐색기 설정");
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             ShowInTaskbar = false;
@@ -14254,7 +14224,7 @@ namespace KanKan
 
             footer.Dock = DockStyle.Bottom;
             footer.Height = 55;
-            reset = ButtonFor("기본값으로 되돌리기", 180, 36);
+            reset = ButtonFor(L.T("기본값으로 되돌리기"), 180, 36);
             reset.Kind = Kind.Quiet;
             reset.Icon = "undo";
             reset.Location = new Point(16, 8);
@@ -14264,11 +14234,11 @@ namespace KanKan
                 Changed();
                 ShowWarning();
             };
-            store = ButtonFor("저장", 94, 36);
+            store = ButtonFor(L.T("저장"), 94, 36);
             store.Kind = Kind.Primary;
             store.Location = new Point(299, 8);
             store.DialogResult = DialogResult.OK;
-            cancel = ButtonFor("취소", 88, 36);
+            cancel = ButtonFor(L.T("취소"), 88, 36);
             cancel.Location = new Point(401, 8);
             cancel.DialogResult = DialogResult.Cancel;
             footer.Controls.AddRange(new Control[] { reset, store, cancel });
@@ -14334,10 +14304,13 @@ namespace KanKan
 
         public void Note(SettingsGroup group, string text)
         {
-            pages[(int)group].Controls.Add(new Label {
+            var note = new Label {
                 Text = text, Width = 441, Height = 41, TextAlign = ContentAlignment.MiddleLeft,
                 Margin = new Padding(0, 0, 0, 5)
-            });
+            };
+            // 영어는 글이 길어 두 줄에 안 들어갈 수 있어요 → 글에 맞춰 높이가 늘어나게(한국어 화면은 그대로)
+            if (L.English) { note.AutoSize = true; note.MaximumSize = new Size(441, 0); note.MinimumSize = new Size(441, 41); }
+            pages[(int)group].Controls.Add(note);
         }
 
         // 단축키처럼 창이 열린 채 바뀌는 글: 값을 다시 읽을 때마다 새로 적는다.
@@ -14366,7 +14339,15 @@ namespace KanKan
 
         private ToolTip toggleTips;
 
-        public void Choice(SettingsGroup group, string title, string[] items, Func<int> read, Action<int> apply, int initial)
+        // 고르는 줄에 마우스를 올리면 언제·어떻게 쓰는지 보여 줘요(글자는 칸 안 모든 곳)
+        private void TipFor(string tip, params Control[] where)
+        {
+            if (tip == null) return;
+            if (toggleTips == null) { toggleTips = new ToolTip { AutoPopDelay = 20000, InitialDelay = 400 }; Disposed += delegate { toggleTips.Dispose(); }; }
+            foreach (Control c in where) { toggleTips.SetToolTip(c, tip); c.AccessibleDescription = tip; }
+        }
+
+        public void Choice(SettingsGroup group, string title, string[] items, Func<int> read, Action<int> apply, int initial, string tip = null)
         {
             Hold(read, apply, title);
             var row = new Panel { Width = 441, Height = 32, Margin = new Padding(0, 0, 0, 4) };
@@ -14388,6 +14369,7 @@ namespace KanKan
                     set.Controls.Add(buttons[i]);
                 }
                 row.Controls.AddRange(new Control[] { label, set });
+                TipFor(tip, row, label, set);
                 Bind(group, delegate { int at = read(); for (int i = 0; i < buttons.Length; i++) buttons[i].Checked = i == at; }, delegate { if (read() != initial) apply(initial); });
                 return;
             }
@@ -14395,6 +14377,7 @@ namespace KanKan
             box.SetBounds(150, 3, 290, 26);
             box.Items.AddRange(items);
             row.Controls.AddRange(new Control[] { label, box });
+            TipFor(tip, row, label, box);
             Bind(group, delegate { box.SelectedIndex = read(); }, delegate { if (read() != initial) apply(initial); });
             box.SelectedIndexChanged += delegate { if (!reading && box.SelectedIndex >= 0) { apply(box.SelectedIndex); Changed(); } };
         }
@@ -14454,11 +14437,11 @@ namespace KanKan
         public readonly ToolTip Tip = new ToolTip();
         private readonly Pane[] panes = new Pane[4];
         private readonly Panel content = new ResizePanel();
-        private readonly ToolStripDropDownButton layoutPicker = new ToolStripDropDownButton("칸 배치");
+        private readonly ToolStripDropDownButton layoutPicker = new ToolStripDropDownButton(L.T("칸 배치"));
         private readonly Dictionary<int, Image> layoutDiagrams = new Dictionary<int, Image>();
         private readonly Dictionary<string, Image> toolbarGlyphs = new Dictionary<string, Image>();
         private static readonly int[] LayoutModes = { 1, 2, 21, 3, 31, 4 };
-        private static readonly string[] LayoutNames = { "1칸", "좌우 2칸", "상하 2칸", "왼쪽 큰 3칸", "위쪽 큰 3칸", "4칸" };
+        private static readonly string[] LayoutNames = { L.T("1칸"), L.T("좌우 2칸"), L.T("상하 2칸"), L.T("왼쪽 큰 3칸"), L.T("위쪽 큰 3칸"), L.T("4칸") };
         private readonly TreeView tree = new TreeView();
         private readonly Panel sidebar = new ResizePanel();
         private readonly PreviewPanel preview = new PreviewPanel();
@@ -14477,21 +14460,21 @@ namespace KanKan
         private Form previewFloat;
         private PreviewPanel.DockGuide previewGuide;
         private string previewSeen;
-        private readonly ToolStripMenuItem rowsToggle = new ToolStripMenuItem("줄 구분 보기 (F8)");
-        private readonly ToolStripMenuItem previewToggle = new ToolStripMenuItem("파일 미리보기 (F7)");
-        private readonly ToolStripMenuItem newTabToggle = new ToolStripMenuItem("다른 폴더는 자동으로 새 탭에 열기");
+        private readonly ToolStripMenuItem rowsToggle = new ToolStripMenuItem(L.T("줄 구분 보기 (F8)"));
+        private readonly ToolStripMenuItem previewToggle = new ToolStripMenuItem(L.T("파일 미리보기 (F7)"));
+        private readonly ToolStripMenuItem newTabToggle = new ToolStripMenuItem(L.T("다른 폴더는 자동으로 새 탭에 열기"));
         private bool showTree = true, showPreview = true, showRows = true, showWelcome = false;   // 12/7 사용자: 아래 '처음 시작하기' 띠는 기본으로 안 보임(설정에서 켤 수 있음)
         private readonly Panel welcome = new Panel();
         private ToolStripButton treeButton, previewButton, rowsButton;
         public bool OpenFoldersInNewTabs { get { return newTabToggle.Checked; } }
-        private readonly ToolStripDropDownButton lookButton = new ToolStripDropDownButton("보기 방식");
-        private static readonly string[] LookNames = { "줄 구분 목록", "자세히 보기", "간단한 목록", "작은 아이콘", "보통 아이콘", "큰 아이콘", "아주 큰 아이콘", "타일", "콘텐츠", "줄 없는 목록", "Windows 기본 보기 (가상 폴더·시스템 연동)" };
+        private readonly ToolStripDropDownButton lookButton = new ToolStripDropDownButton(L.T("보기 방식"));
+        private static readonly string[] LookNames = { L.T("줄 구분 목록"), L.T("자세히 보기"), L.T("간단한 목록"), L.T("작은 아이콘"), L.T("보통 아이콘"), L.T("큰 아이콘"), L.T("아주 큰 아이콘"), L.T("타일"), L.T("콘텐츠"), L.T("줄 없는 목록"), L.T("Windows 기본 보기 (가상 폴더·시스템 연동)") };
         private readonly Splitter treeSplit = new Splitter();
         private readonly ToolStripStatusLabel status = new ToolStripStatusLabel();
-        private readonly ToolStripMenuItem favMenu = new ToolStripMenuItem("즐겨찾기(&F)");
-        private readonly ToolStripMenuItem recentMenu = new ToolStripMenuItem("최근 폴더(&R)");
-        private readonly ToolStripMenuItem setMenu = new ToolStripMenuItem("작업 세트(&S)");
-        private readonly ToolStripMenuItem treeToggle = new ToolStripMenuItem("왼쪽 폴더 나무 보이기 (F9)");
+        private readonly ToolStripMenuItem favMenu = new ToolStripMenuItem(L.T("즐겨찾기(&F)"));
+        private readonly ToolStripMenuItem recentMenu = new ToolStripMenuItem(L.T("최근 폴더(&R)"));
+        private readonly ToolStripMenuItem setMenu = new ToolStripMenuItem(L.T("작업 세트(&S)"));
+        private readonly ToolStripMenuItem treeToggle = new ToolStripMenuItem(L.T("왼쪽 폴더 나무 보이기 (F9)"));
         private List<string[]> favorites;
         private bool favoriteStyles = true, favoriteGroups = true, showDashboard = true, restoreTabViews = true;
         private string savedSplitSizes;
@@ -14504,8 +14487,8 @@ namespace KanKan
         private SkinSettings skin;
         private PcFileIndex pcIndex;
         private SearchWindow searchWindow;
-        private readonly ToolStripMenuItem extensionToggle = new ToolStripMenuItem("파일 확장자 표시");
-        private readonly ToolStripMenuItem scrollBarToggle = new ToolStripMenuItem("스크롤 막대 보이기");
+        private readonly ToolStripMenuItem extensionToggle = new ToolStripMenuItem(L.T("파일 확장자 표시"));
+        private readonly ToolStripMenuItem scrollBarToggle = new ToolStripMenuItem(L.T("스크롤 막대 보이기"));
         public bool ShowExtensions { get { return extensionToggle.Checked; } }
         private readonly string skinPath = Path.Combine(Store.Dir, "appearance.txt");
 
@@ -14608,7 +14591,7 @@ namespace KanKan
 
         public MainForm()
         {
-            Text = "칸칸 탐색기 " + AppVersion.Label;
+            Text = L.T("칸칸 탐색기 ") + AppVersion.Label;
             // 12/7: 숨길 드라이브가 바뀌면(카드·디스크 넣음/뺌 · 설정) 왼쪽 나무도 다시 그림. 판별은 뒤에서.
             Action treeAgain = delegate { try { if (IsHandleCreated && !IsDisposed) BeginInvoke((MethodInvoker)FillTree); } catch (InvalidOperationException) { } };
             Action drivesChanged = delegate { DriveFilter.RefreshInBackground(); treeAgain(); };
@@ -14670,7 +14653,7 @@ namespace KanKan
                 {
                     BrowserHost h = panes[i].Current;
                     if (h == null || h == from || !BrowserFolderCatch.IsFileSystemPath(h.ParsingName)) continue;
-                    targets.Add(new BrowserHost.PaneTarget((i + 1) + "번 칸 — " + h.Title, h.ParsingName, h));
+                    targets.Add(new BrowserHost.PaneTarget(L.F("{0}번 칸 — {1}", (i + 1), h.Title), h.ParsingName, h));
                 }
                 return targets;
             };
@@ -14730,7 +14713,7 @@ namespace KanKan
             previewSideSplit.Dock = DockStyle.Bottom;
             previewSideSplit.Height = GripSize;
             previewSideSplit.Paint += (s, e) => SafePaint.Guard("손잡이", delegate { PaintGrip(previewSideSplit, e.Graphics); });
-            Tip.SetToolTip(previewSideSplit, "끌어서 높이 바꾸기");
+            Tip.SetToolTip(previewSideSplit, L.T("끌어서 높이 바꾸기"));
             previewSideSplit.MinSize = 140;
             previewSideSplit.MinExtra = 100;
             previewSideSplit.SplitterMoved += delegate { previewSideHeight = preview.Height; };
@@ -14858,9 +14841,9 @@ namespace KanKan
         // "2개 이동" → "2개 이동했어요" · "2개 휴지통으로" → "2개 휴지통으로 보냈어요"
         internal static string DoneText(string label)
         {
-            if (label.EndsWith("으로") || label.EndsWith("로")) return label + " 보냈어요";
-            if (label == "이름 바꾸기") return "이름을 바꿨어요";
-            return label + "했어요";
+            if (label.EndsWith("으로") || label.EndsWith("로")) return L.F("{0} 보냈어요", label);
+            if (label == "이름 바꾸기") return L.T("이름을 바꿨어요");
+            return L.F("{0}했어요", label);
         }
 
         private void PaintUndoBar()
@@ -14875,8 +14858,8 @@ namespace KanKan
             {
                 undoBar = new Panel { Dock = DockStyle.Bottom, Height = 36, Padding = new Padding(12, 4, 8, 4), Visible = false };
                 undoText = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
-                undoButton = new RoundedButton { Text = "되돌리기", Width = 104, Dock = DockStyle.Right, AccessibleName = "방금 한 작업 되돌리기" };
-                var closeButton = new RoundedButton { Text = "✕", Width = 28, Dock = DockStyle.Right, AccessibleName = "알림 닫기", Kind = Kind.Quiet, Icon = "close", IconOnly = true };
+                undoButton = new RoundedButton { Text = L.T("되돌리기"), Width = 104, Dock = DockStyle.Right, AccessibleName = L.T("방금 한 작업 되돌리기") };
+                var closeButton = new RoundedButton { Text = "✕", Width = 28, Dock = DockStyle.Right, AccessibleName = L.T("알림 닫기"), Kind = Kind.Quiet, Icon = "close", IconOnly = true };
                 undoButton.Click += delegate
                 {
                     long id = barUndoId;
@@ -14889,9 +14872,9 @@ namespace KanKan
                     undoTimer.Start();
                 };
                 closeButton.Click += delegate { undoTimer.Stop(); undoBar.Visible = false; };
-                movedButton = new RoundedButton { Text = "→ 옮긴 곳 열기", Width = (int)(150 * Math.Max(1f, ExplorerTheme.Zoom)), Dock = DockStyle.Right, AccessibleName = "→ 옮긴 곳 열기", Visible = false, Kind = Kind.Quiet, Icon = "forward" };
+                movedButton = new RoundedButton { Text = L.T("→ 옮긴 곳 열기"), Width = (int)(150 * Math.Max(1f, ExplorerTheme.Zoom)), Dock = DockStyle.Right, AccessibleName = L.T("→ 옮긴 곳 열기"), Visible = false, Kind = Kind.Quiet, Icon = "forward" };
                 movedButton.Click += delegate { undoTimer.Stop(); undoBar.Visible = false; OpenMovedPlace(); };
-                Tip.SetToolTip(movedButton, HelpTable.TipOf("→ 옮긴 곳 열기"));
+                Tip.SetToolTip(movedButton, HelpTable.TipOf(L.T("→ 옮긴 곳 열기")));
                 undoBar.Controls.Add(undoText);
                 undoBar.Controls.Add(movedButton);
                 undoBar.Controls.Add(undoButton);
@@ -14910,43 +14893,43 @@ namespace KanKan
             ms.BackColor = ExplorerTheme.Surface;
             ms.ForeColor = ExplorerTheme.Text;
             ms.Padding = new Padding(6, 3, 0, 3);
-            ToolStripMenuItem file = new ToolStripMenuItem("파일(&F)");
-            file.DropDownItems.Add(Item("새 탭", Keys.Control | Keys.T, delegate { Active.NewTab(Active.CurrentPath, true); }));
-            file.DropDownItems.Add(Item("탭 닫기", Keys.Control | Keys.W, delegate { Active.CloseTab(Active.Tabs.SelectedIndex); }));
-            var reopen = ShortcutItem("닫은 탭 되살리기", Shortcuts.ReopenTab, delegate { Active.ReopenClosed(); });
+            ToolStripMenuItem file = new ToolStripMenuItem(L.T("파일(&F)"));
+            file.DropDownItems.Add(Item(L.T("새 탭"), Keys.Control | Keys.T, delegate { Active.NewTab(Active.CurrentPath, true); }));
+            file.DropDownItems.Add(Item(L.T("탭 닫기"), Keys.Control | Keys.W, delegate { Active.CloseTab(Active.Tabs.SelectedIndex); }));
+            var reopen = ShortcutItem(L.T("닫은 탭 되살리기"), Shortcuts.ReopenTab, delegate { Active.ReopenClosed(); });
             file.DropDownItems.Add(reopen);
             file.DropDownOpening += delegate { reopen.Visible = ReopenTabs; reopen.Enabled = Pane.ClosedTabs.Count > 0; };
-            file.DropDownItems.Add(ShortcutItem("폴더 경로 복사", Shortcuts.CopyPath, delegate { CopyPath(); }));
-            var reopenFiles = ShortcutItem("방금 연 파일 다시 열기", Shortcuts.Reopen, null);
-            reopenFiles.DropDownItems.Add("(비어 있음)");
+            file.DropDownItems.Add(ShortcutItem(L.T("폴더 경로 복사"), Shortcuts.CopyPath, delegate { CopyPath(); }));
+            var reopenFiles = ShortcutItem(L.T("방금 연 파일 다시 열기"), Shortcuts.Reopen, null);
+            reopenFiles.DropDownItems.Add(L.T("(비어 있음)"));
             reopenFiles.DropDownOpening += delegate { FillReopenMenu(reopenFiles.DropDownItems); };
             file.DropDownItems.Add(reopenFiles);
-            var movedPlace = Item("→ 옮긴 곳 열기", Keys.None, delegate { OpenMovedPlace(); });
+            var movedPlace = Item(L.T("→ 옮긴 곳 열기"), Keys.None, delegate { OpenMovedPlace(); });
             file.DropDownOpening += delegate { movedPlace.Enabled = LastMove.Value != null; };
             file.DropDownItems.Add(movedPlace);
             file.DropDownItems.Add(new ToolStripSeparator());
-            file.DropDownItems.Add(Item("휴지통 열기", Keys.None, delegate { Active.Current.Go(Places.RecycleBin); }));
-            file.DropDownItems.Add(Item("즐겨찾기·작업 세트 설정…", Keys.None, delegate { ShowSettings(SettingsGroup.Favorites); }));
+            file.DropDownItems.Add(Item(L.T("휴지통 열기"), Keys.None, delegate { Active.Current.Go(Places.RecycleBin); }));
+            file.DropDownItems.Add(Item(L.T("즐겨찾기·작업 세트 설정…"), Keys.None, delegate { ShowSettings(SettingsGroup.Favorites); }));
             file.DropDownItems.Add(new ToolStripSeparator());
-            file.DropDownItems.Add(ShortcutItem("PC 전체에서 파일 검색", Shortcuts.Search, delegate { ShowPcSearch(); }));
-            file.DropDownItems.Add(Item("문서 안의 글자로 찾기…", Keys.None, delegate { ShowContentSearch(); }));
-            var folderConnection = Item("모든 폴더를 칸칸 탐색기로 열기", Keys.None, delegate { ShowSettings(SettingsGroup.Panes); });
+            file.DropDownItems.Add(ShortcutItem(L.T("PC 전체에서 파일 검색"), Shortcuts.Search, delegate { ShowPcSearch(); }));
+            file.DropDownItems.Add(Item(L.T("문서 안의 글자로 찾기…"), Keys.None, delegate { ShowContentSearch(); }));
+            var folderConnection = Item(L.T("모든 폴더를 칸칸 탐색기로 열기"), Keys.None, delegate { ShowSettings(SettingsGroup.Panes); });
             file.DropDownItems.Add(folderConnection);
             file.DropDownOpening += delegate { RefreshFolderConnectionItem(folderConnection); };
             RefreshFolderConnectionItem(folderConnection);
-            file.DropDownItems.Add(Item("끝내기", Keys.Alt | Keys.F4, delegate { Close(); }));
+            file.DropDownItems.Add(Item(L.T("끝내기"), Keys.Alt | Keys.F4, delegate { Close(); }));
 
-            ToolStripMenuItem view = new ToolStripMenuItem("보기(&V)");
+            ToolStripMenuItem view = new ToolStripMenuItem(L.T("보기(&V)"));
             treeToggle.Click += delegate { ShowSettings(SettingsGroup.Appearance); };
             view.DropDownItems.Add(treeToggle);
             rowsToggle.Click += delegate { ShowSettings(SettingsGroup.Appearance); };
             previewToggle.Click += delegate { ShowSettings(SettingsGroup.Preview); };
             view.DropDownItems.Add(rowsToggle);
             view.DropDownItems.Add(previewToggle);
-            var todayItem = ShortcutItem("오늘 판", Shortcuts.Today, delegate { ToggleToday(); });
+            var todayItem = ShortcutItem(L.T("오늘 판"), Shortcuts.Today, delegate { ToggleToday(); });
             view.DropDownOpening += delegate { todayItem.Checked = TodayOpen; };
             view.DropDownItems.Add(todayItem);
-            view.DropDownItems.Add(Item("모양 설정… (보기 방식·표시 열·스킨)", Keys.None, delegate { ShowSettings(SettingsGroup.Appearance); }));
+            view.DropDownItems.Add(Item(L.T("모양 설정… (보기 방식·표시 열·스킨)"), Keys.None, delegate { ShowSettings(SettingsGroup.Appearance); }));
             extensionToggle.Checked = true;
             extensionToggle.Click += delegate { ShowSettings(SettingsGroup.Appearance); };
             view.DropDownItems.Add(extensionToggle);
@@ -14955,39 +14938,39 @@ namespace KanKan
             view.DropDownItems.Add(scrollBarToggle);
             newTabToggle.Click += delegate { ShowSettings(SettingsGroup.Panes); };
             view.DropDownItems.Add(newTabToggle);
-            view.DropDownItems.Add(Item("이 폴더에서 이름 찾기", Keys.Control | Keys.F, delegate { FocusFileFilter(); }));
-            var refreshItem = Item("목록 새로 고침", Keys.F5, delegate { if (Active.Current != null) Active.Current.RefreshView(); });
+            view.DropDownItems.Add(Item(L.T("이 폴더에서 이름 찾기"), Keys.Control | Keys.F, delegate { FocusFileFilter(); }));
+            var refreshItem = Item(L.T("목록 새로 고침"), Keys.F5, delegate { if (Active.Current != null) Active.Current.RefreshView(); });
             refreshItem.ShortcutKeyDisplayString = RefreshKeyText;
             view.DropDownOpening += delegate { refreshItem.ShortcutKeyDisplayString = RefreshKeyText; };
             view.DropDownItems.Add(refreshItem);
-            view.DropDownItems.Add(Item("다음 칸에 열기", Keys.None, delegate { MirrorToNext(); }));
-            view.DropDownItems.Add(Item("두 칸 폴더 맞바꾸기 (지금 칸 ↔ 다음 칸)", Keys.None, delegate { SwapWithNext(); }));
-            view.DropDownItems.Add(ShortcutItem("두 폴더 비교 / 해제 (지금 칸 ↔ 다음 칸)", Shortcuts.Compare, delegate { ToggleCompare(); }));
+            view.DropDownItems.Add(Item(L.T("다음 칸에 열기"), Keys.None, delegate { MirrorToNext(); }));
+            view.DropDownItems.Add(Item(L.T("두 칸 폴더 맞바꾸기 (지금 칸 ↔ 다음 칸)"), Keys.None, delegate { SwapWithNext(); }));
+            view.DropDownItems.Add(ShortcutItem(L.T("두 폴더 비교 / 해제 (지금 칸 ↔ 다음 칸)"), Shortcuts.Compare, delegate { ToggleCompare(); }));
 
             favMenu.DropDownOpening += delegate { FillFavMenu(); };
             FillFavMenu();
             recentMenu.DropDownOpening += delegate { FillRecentMenu(); };
-            recentMenu.DropDownItems.Add("(비어 있음)");
+            recentMenu.DropDownItems.Add(L.T("(비어 있음)"));
             setMenu.DropDownOpening += delegate { FillSetMenu(); };
-            setMenu.DropDownItems.Add("(비어 있음)");
+            setMenu.DropDownItems.Add(L.T("(비어 있음)"));
 
-            ToolStripMenuItem help = new ToolStripMenuItem("도움말(&H)");
-            help.DropDownItems.Add(Item("사용법과 단축키", Keys.F1, delegate { ShowHelp(); }));
-            help.DropDownItems.Add(Item("첫 사용 안내 다시 보기", Keys.None, delegate { ShowWelcomeGuide(false); }));
-            help.DropDownItems.Add(Item("바뀐 내용 · " + AppVersion.Label, Keys.None, delegate { using (var dialog = new ChangesDialog(Font, Screen.FromControl(this).WorkingArea)) dialog.ShowDialog(this); }));
+            ToolStripMenuItem help = new ToolStripMenuItem(L.T("도움말(&H)"));
+            help.DropDownItems.Add(Item(L.T("사용법과 단축키"), Keys.F1, delegate { ShowHelp(); }));
+            help.DropDownItems.Add(Item(L.T("첫 사용 안내 다시 보기"), Keys.None, delegate { ShowWelcomeGuide(false); }));
+            help.DropDownItems.Add(Item(L.T("바뀐 내용 · ") + AppVersion.Label, Keys.None, delegate { using (var dialog = new ChangesDialog(Font, Screen.FromControl(this).WorkingArea)) dialog.ShowDialog(this); }));
 
-            var tools = new ToolStripMenuItem("도구");
-            var findOpen = Item("다른 앱에서 연 파일 찾기…", Keys.None, delegate { FindOpenFiles(); });
+            var tools = new ToolStripMenuItem(L.T("도구"));
+            var findOpen = Item(L.T("다른 앱에서 연 파일 찾기…"), Keys.None, delegate { FindOpenFiles(); });
             tools.DropDownItems.Add(findOpen);
-            tools.DropDownItems.Add(Item("깨진 바로가기 찾기…", Keys.None, delegate { ShowBrokenLinks(); }));
+            tools.DropDownItems.Add(Item(L.T("깨진 바로가기 찾기…"), Keys.None, delegate { ShowBrokenLinks(); }));
             tools.DropDownOpening += delegate { findOpen.Visible = OpenFileFind; };
-            tools.DropDownItems.Add(Item("인쇄 목록 (여러 파일 한꺼번에 인쇄)…", Keys.None, delegate { PrintListForm.ShowFor(this); }));
-            tools.DropDownItems.Add(Item("메모장 열기", Keys.None, delegate { OpenWindowsTool("notepad.exe", "메모장"); }));
-            tools.DropDownItems.Add(Item("계산기 열기", Keys.None, delegate { OpenWindowsTool("calc.exe", "계산기"); }));
-            tools.DropDownItems.Add(ShortcutItem("글꼴 크게 미리보기…", Shortcuts.Font, delegate { ShowFontPreview(null); }));
-            ms.Items.Add(file); ms.Items.Add(view); ms.Items.Add(favMenu); ms.Items.Add(recentMenu); ms.Items.Add(setMenu); ms.Items.Add(Item("설정", Keys.None, delegate { ShowSettings(SettingsGroup.Panes); })); ms.Items.Add(tools); ms.Items.Add(help);
+            tools.DropDownItems.Add(Item(L.T("인쇄 목록 (여러 파일 한꺼번에 인쇄)…"), Keys.None, delegate { PrintListForm.ShowFor(this); }));
+            tools.DropDownItems.Add(Item(L.T("메모장 열기"), Keys.None, delegate { OpenWindowsTool("notepad.exe", L.T("메모장")); }));
+            tools.DropDownItems.Add(Item(L.T("계산기 열기"), Keys.None, delegate { OpenWindowsTool("calc.exe", L.T("계산기")); }));
+            tools.DropDownItems.Add(ShortcutItem(L.T("글꼴 크게 미리보기…"), Shortcuts.Font, delegate { ShowFontPreview(null); }));
+            ms.Items.Add(file); ms.Items.Add(view); ms.Items.Add(favMenu); ms.Items.Add(recentMenu); ms.Items.Add(setMenu); ms.Items.Add(Item(L.T("설정"), Keys.None, delegate { ShowSettings(SettingsGroup.Panes); })); ms.Items.Add(tools); ms.Items.Add(help);
             foreach (ToolStripMenuItem top in new[] { file, view, tools, help }) HelpTable.Tips(top.DropDownItems);
-            HelpTable.Tip(ms.Items.Cast<ToolStripItem>().First(i => i.Text == "설정"));
+            HelpTable.Tip(ms.Items.Cast<ToolStripItem>().First(i => L.Ko(i.Text) == "설정"));
             ms.ShowItemToolTips = true;    // 툴팁이 있는 위 줄 항목은 '설정'뿐
             return ms;
         }
@@ -15018,44 +15001,44 @@ namespace KanKan
             ts.ForeColor = ExplorerTheme.Text;
             if (!SystemInformation.HighContrast)
                 ts.Renderer = new ExplorerMenuRenderer();
-            lookButton.ToolTipText = HelpTable.TipOf("보기 방식");
+            lookButton.ToolTipText = HelpTable.TipOf(L.T("보기 방식"));
             lookButton.DropDown = new SafeDropDown();
             BuildLookChoices(lookButton.DropDownItems);
             lookButton.DropDownOpening += delegate { UpdateLookChoices(lookButton.DropDownItems); };
-            lookButton.Image = ToolbarGlyph("보기");
+            lookButton.Image = ToolbarGlyph(L.T("보기"));
             lookButton.ImageScaling = ToolStripItemImageScaling.None;
             // 윗줄은 꼭 필요한 것만: 칸 배치 · 보기 · 전체 검색 + 내가 꺼내 둔 버튼 + 더보기
             layoutPicker.ImageScaling = ToolStripItemImageScaling.None;
-            layoutPicker.ToolTipText = HelpTable.TipOf("칸 배치");
+            layoutPicker.ToolTipText = HelpTable.TipOf(L.T("칸 배치"));
             layoutPicker.DropDown = new SafeDropDown();
             BuildLayoutChoices(layoutPicker.DropDown);
             layoutPicker.DropDownOpening += delegate { RefreshLayoutChoices(layoutPicker.DropDownItems); };
             ts.Items.Add(layoutPicker);
             ts.Items.Add(lookButton);
-            searchButton = Btn("전체 검색", delegate { ShowPcSearch(); });
+            searchButton = Btn(L.T("전체 검색"), delegate { ShowPcSearch(); });
             ts.Items.Add(searchButton);
             ts.Items.Add(new ToolStripSeparator());
-            treeButton = Btn("폴더 목록", delegate { ToggleTree(); });
-            previewButton = Btn("미리보기", delegate { TogglePreview(); });
-            rowsButton = Btn("줄 구분", delegate { ToggleFileRows(); });
+            treeButton = Btn(L.T("폴더 목록"), delegate { ToggleTree(); });
+            previewButton = Btn(L.T("미리보기"), delegate { TogglePreview(); });
+            rowsButton = Btn(L.T("줄 구분"), delegate { ToggleFileRows(); });
             optionalButtons.Clear();
-            optionalButtons.Add(Btn("사용법", delegate { ShowHelp(); }));
-            optionalButtons.Add(Btn("바탕화면", delegate { GoActive(Places.Desktop); }));
-            optionalButtons.Add(Btn("다운로드", delegate { GoActive(Places.Downloads); }));
-            optionalButtons.Add(Btn("내 PC", delegate { GoActive(Places.ThisPC); }));
+            optionalButtons.Add(Btn(L.T("사용법"), delegate { ShowHelp(); }));
+            optionalButtons.Add(Btn(L.T("바탕화면"), delegate { GoActive(Places.Desktop); }));
+            optionalButtons.Add(Btn(L.T("다운로드"), delegate { GoActive(Places.Downloads); }));
+            optionalButtons.Add(Btn(L.T("내 PC"), delegate { GoActive(Places.ThisPC); }));
             optionalButtons.Add(TrashButton());
-            optionalButtons.Add(Btn("즐겨찾기 추가", delegate { AddFavorite(); }));
-            optionalButtons.Add(Btn("다음 칸에 열기", delegate { MirrorToNext(); }));
+            optionalButtons.Add(Btn(L.T("즐겨찾기 추가"), delegate { AddFavorite(); }));
+            optionalButtons.Add(Btn(L.T("다음 칸에 열기"), delegate { MirrorToNext(); }));
             optionalButtons.Add(treeButton);
             optionalButtons.Add(previewButton);
             optionalButtons.Add(rowsButton);
-            optionalButtons.Add(Btn("메모장", delegate { OpenWindowsTool("notepad.exe", "메모장"); }));
-            optionalButtons.Add(Btn("계산기", delegate { OpenWindowsTool("calc.exe", "계산기"); }));
-            optionalButtons.Add(Btn("스킨", delegate { ShowSettings(SettingsGroup.Appearance); }));
+            optionalButtons.Add(Btn(L.T("메모장"), delegate { OpenWindowsTool("notepad.exe", L.T("메모장")); }));
+            optionalButtons.Add(Btn(L.T("계산기"), delegate { OpenWindowsTool("calc.exe", L.T("계산기")); }));
+            optionalButtons.Add(Btn(L.T("스킨"), delegate { ShowSettings(SettingsGroup.Appearance); }));
             foreach (ToolStripButton b in optionalButtons) ts.Items.Add(b);
 
-            moreButton = new ToolStripDropDownButton("더보기");
-            moreButton.ToolTipText = HelpTable.TipOf("더보기");
+            moreButton = new ToolStripDropDownButton(L.T("더보기"));
+            moreButton.ToolTipText = HelpTable.TipOf(L.T("더보기"));
             moreButton.DropDown = new SafeDropDown();
             moreButton.Alignment = ToolStripItemAlignment.Right;
             moreButton.Padding = new Padding(8, 3, 8, 3);
@@ -15068,7 +15051,7 @@ namespace KanKan
                 moreButton.DropDownItems.Add(item);
             }
             moreButton.DropDownItems.Add(new ToolStripSeparator());
-            moreButton.DropDownItems.Add(new ToolStripMenuItem("윗줄에 보일 버튼 고르기…", null, delegate { ShowSettings(SettingsGroup.Appearance); }));
+            moreButton.DropDownItems.Add(new ToolStripMenuItem(L.T("윗줄에 보일 버튼 고르기…"), null, delegate { ShowSettings(SettingsGroup.Appearance); }));
             HelpTable.Tip(moreButton.DropDownItems[moreButton.DropDownItems.Count - 1]);
             moreButton.DropDownOpening += delegate
             {
@@ -15081,13 +15064,13 @@ namespace KanKan
                 }
             };
             ts.Items.Add(moreButton);
-            todayButton = Btn("오늘 판", delegate { ToggleToday(); });
+            todayButton = Btn(L.T("오늘 판"), delegate { ToggleToday(); });
             todayButton.Alignment = ToolStripItemAlignment.Right;
             ts.Items.Add(todayButton);
             SyncTodayButton();
             ApplyToolbarPins();
             // 단추의 AllowDrop만으로는 Windows에 '놓을 수 있음' 등록이 안 됨 → 줄에서 받아, 휴지통 단추 위일 때만 넘긴다
-            ToolStripButton trash = optionalButtons.First(b => b.Text == "휴지통");
+            ToolStripButton trash = optionalButtons.First(b => L.Ko(b.Text) == "휴지통");
             Func<DragEventArgs, bool> onTrash = e => trash.Available && ts.GetItemAt(ts.PointToClient(new Point(e.X, e.Y))) == trash;
             DragEventHandler over = (s, e) =>
             {
@@ -15105,13 +15088,14 @@ namespace KanKan
         // ───── 윗줄 버튼 고르기 (화면 꾸미기) ─────
         private readonly List<ToolStripButton> optionalButtons = new List<ToolStripButton>();
         private ToolStripDropDownButton moreButton;
-        private string toolbarPins = "사용법|폴더 목록|미리보기|휴지통";
-        private string uiZoom = "보통";
+        private string toolbarPins = L.T("사용법|폴더 목록|미리보기|휴지통");
+        private string uiZoom = L.T("보통");
 
-        private bool IsPinned(string name) { return Array.IndexOf(toolbarPins.Split('|'), name) >= 0; }
+        private bool IsPinned(string name) { return Array.IndexOf(toolbarPins.Split('|'), L.Ko(name)) >= 0; }
 
         private void SetPinned(string name, bool on)
         {
+            name = L.Ko(name);   // 어느 언어로 켜도 같은 이름으로 저장
             var list = new List<string>(toolbarPins.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries));
             list.Remove(name);
             if (on) list.Add(name);
@@ -15123,7 +15107,7 @@ namespace KanKan
         // 윗줄 휴지통(12/7): 누르면 열기 · 파일을 끌어 놓으면 오늘 판 휴지통 칸과 같은 방식(한 번 묻고 휴지통)
         private ToolStripButton TrashButton()
         {
-            ToolStripButton b = Btn("휴지통", delegate { OpenRecycleBin(); });
+            ToolStripButton b = Btn(L.T("휴지통"), delegate { OpenRecycleBin(); });
             b.Alignment = ToolStripItemAlignment.Right;   // 12/8: 창 오른쪽 위 끝
             return b;   // 끌어 놓기는 도구 줄이 받음(BuildToolbar)
         }
@@ -15185,7 +15169,7 @@ namespace KanKan
         {
             int i = Array.IndexOf(LayoutModes, layoutMode);
             if (i < 0) i = LayoutModes.Length - 1;
-            layoutPicker.Text = "칸 배치: " + LayoutNames[i];
+            layoutPicker.Text = L.T("칸 배치: ") + LayoutNames[i];
             layoutPicker.AccessibleName = layoutPicker.Text;
             layoutPicker.Image = LayoutDiagram(LayoutModes[i]);
             RefreshLayoutChoices(layoutPicker.DropDownItems);
@@ -15215,6 +15199,7 @@ namespace KanKan
 
         private Image ToolbarGlyph(string name)
         {
+            name = L.Ko(name);   // 그림은 한국어 이름표로 고름
             Image known;
             if (toolbarGlyphs.TryGetValue(name, out known)) return known;
             var bitmap = new Bitmap(16, 16);
@@ -15446,7 +15431,7 @@ namespace KanKan
             tree.BeginUpdate();
             tree.Nodes.Clear();
             favoriteRows.Clear();
-            TreeNode fav = new TreeNode("★ 즐겨찾기");
+            TreeNode fav = new TreeNode(L.T("★ 즐겨찾기"));
             fav.ImageKey = fav.SelectedImageKey = "folder";
             fav.ToolTipText = TreeZoomHint;
             var groups = new Dictionary<string, TreeNode>(StringComparer.CurrentCultureIgnoreCase);
@@ -15470,17 +15455,17 @@ namespace KanKan
             frequentShown = String.Join("|", frequent);
             if (frequent.Count > 0)
             {
-                TreeNode often = new TreeNode("↗ 자주 가는 폴더") { ImageKey = "folder", SelectedImageKey = "folder" };
+                TreeNode often = new TreeNode(L.T("↗ 자주 가는 폴더")) { ImageKey = "folder", SelectedImageKey = "folder" };
                 foreach (string path in frequent) often.Nodes.Add(FolderNode(Places.ShortName(path), path, TreeIcon(path, path)));
                 tree.Nodes.Add(often);
                 often.Expand();
             }
             tree.Nodes.Add(fav);
-            tree.Nodes.Add(FolderNode("바탕화면", Places.Desktop, TreeIcon(Places.Desktop, Places.Desktop)));
-            tree.Nodes.Add(FolderNode("다운로드", Places.Downloads, TreeIcon(Places.Downloads, Places.Downloads)));
-            tree.Nodes.Add(FolderNode("문서", Places.Documents, TreeIcon(Places.Documents, Places.Documents)));
-            tree.Nodes.Add(FolderNode("사진", Places.Pictures, TreeIcon(Places.Pictures, Places.Pictures)));
-            TreeNode pc = new TreeNode("내 PC");
+            tree.Nodes.Add(FolderNode(L.T("바탕화면"), Places.Desktop, TreeIcon(Places.Desktop, Places.Desktop)));
+            tree.Nodes.Add(FolderNode(L.T("다운로드"), Places.Downloads, TreeIcon(Places.Downloads, Places.Downloads)));
+            tree.Nodes.Add(FolderNode(L.T("문서"), Places.Documents, TreeIcon(Places.Documents, Places.Documents)));
+            tree.Nodes.Add(FolderNode(L.T("사진"), Places.Pictures, TreeIcon(Places.Pictures, Places.Pictures)));
+            TreeNode pc = new TreeNode(L.T("내 PC"));
             pc.Tag = Places.ThisPC; pc.ImageKey = pc.SelectedImageKey = TreeIcon(Places.ThisPC, Places.ThisPC);
             pc.ToolTipText = TreeZoomHint;
             foreach (DriveInfo d in DriveInfo.GetDrives())
@@ -15620,7 +15605,7 @@ namespace KanKan
                     previewHost.Dock = previewSplit.Dock = side;
                     bool flat = side == DockStyle.Top || side == DockStyle.Bottom;
                     if (flat) previewSplit.Height = GripSize; else previewSplit.Width = 5;
-                    Tip.SetToolTip(previewSplit, flat ? "끌어서 높이 바꾸기" : "끌어서 너비 바꾸기");
+                    Tip.SetToolTip(previewSplit, flat ? L.T("끌어서 높이 바꾸기") : L.T("끌어서 너비 바꾸기"));
                     int room = side == DockStyle.Bottom ? content.Height + previewHost.Height : content.Width + previewHost.Width;
                     int size = Math.Max(140, room > 400 ? Math.Min(previewDockSize, room - 200) : previewDockSize);   // 창이 아직 안 그려졌으면(room 0) 저장된 크기 그대로
                     if (side == DockStyle.Bottom) previewHost.Height = size; else previewHost.Width = size;
@@ -15641,7 +15626,7 @@ namespace KanKan
                 previewFloatBounds = new Rectangle(Right - 420, Top + 120, 380, 320);
             var form = new Form
             {
-                Text = "파일 미리보기 · Ctrl+끌기로 다시 붙이기",
+                Text = L.T("파일 미리보기 · Ctrl+끌기로 다시 붙이기"),
                 FormBorderStyle = FormBorderStyle.SizableToolWindow,
                 ShowInTaskbar = false,
                 StartPosition = FormStartPosition.Manual,
@@ -15714,7 +15699,7 @@ namespace KanKan
             bool grid = Active.Look == FolderLook.Grid;
             rowsToggle.Checked = grid;
             if (rowsButton != null) rowsButton.Checked = grid;
-            lookButton.Text = "보기: " + LookNames[(int)Active.Look];
+            lookButton.Text = L.T("보기: ") + LookNames[(int)Active.Look];
         }
 
         internal void ShowStatus(string text) { try { status.Text = text; } catch { } }
@@ -15724,7 +15709,7 @@ namespace KanKan
             if (Active.Current == null) return;
             if (!BrowserHost.IsSkinnedList(Active.Look)) { Active.ChangeLook(FolderLook.Grid); PaneChanged(Active); }
             if (Active.Current.RowsVisible) Active.Current.FocusFileFilter();
-            else status.Text = "이 위치는 Windows 기본 목록으로 열려 있어요.";
+            else status.Text = L.T("이 위치는 Windows 기본 목록으로 열려 있어요.");
         }
 
         // ── 칸 나누기 ──
@@ -15824,16 +15809,16 @@ namespace KanKan
             if (p != Active || p.Current == null) { TodayFoldersMaybeChanged(); return; }
             SyncFileRows();
             TodayFoldersMaybeChanged();
-            status.Text = "선택한 칸 " + (p.Index + 1) + "  |  " + p.Current.DisplayPath;
+            status.Text = L.F("선택한 칸 {0}  |  {1}", p.Index + 1, p.Current.DisplayPath);
             QueueDownloadOrigin();
-            Text = p.Current.Title + " - 칸칸 탐색기 " + AppVersion.Label;
+            Text = p.Current.Title + " - " + L.T("칸칸 탐색기 ") + AppVersion.Label;
         }
 
         private void GoActive(string path)
         {
             if (Active.Current == null) Active.NewTab(path, true);
             else if (!Active.Current.Go(path))
-                MessageBox.Show(this, "이 폴더를 열 수 없어요:\n" + path, "칸칸 탐색기", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, L.F("이 폴더를 열 수 없어요:\n{0}", path), L.T("칸칸 탐색기"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             if (Active.Current != null) Active.Current.FocusView();
         }
 
@@ -15858,9 +15843,8 @@ namespace KanKan
             Pane next = panes[(Active.Index + 1) % PaneCount];
             string target = next.CurrentPath;
             if (String.IsNullOrEmpty(target) || !Directory.Exists(target)) return false;
-            string what = paths.Length == 1 ? "'" + Path.GetFileName(paths[0].TrimEnd('\\')) + "'" : paths.Length + "개";
-            if (MessageBox.Show(this, what + "을(를) 옆 칸(" + (next.Index + 1) + "번 · " + Places.ShortName(target) + ")으로 " +
-                (move ? "옮길까요?" : "복사할까요?"), move ? "옆 칸으로 이동 (F6)" : "옆 칸으로 복사 (F5)",
+            string what = paths.Length == 1 ? "'" + Path.GetFileName(paths[0].TrimEnd('\\')) + "'" : L.F("{0}개", paths.Length);
+            if (MessageBox.Show(this, L.F("{0}을(를) 옆 칸({1}번 · {2})으로 {3}", what, (next.Index + 1), Places.ShortName(target), (move ? L.T("옮길까요?") : L.T("복사할까요?"))), move ? L.T("옆 칸으로 이동 (F6)") : L.T("옆 칸으로 복사 (F5)"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return true;
             FileOps.Run(this, move ? FileOps.Move : FileOps.Copy, paths, target);
             return true;
@@ -15888,7 +15872,7 @@ namespace KanKan
         internal void ToggleCompare()
         {
             if (compareBar.Active) { compareBar.Clear(); return; }
-            if (PaneCount < 2) { status.Text = "칸 배치를 두 칸 이상으로 바꾸고, 두 칸에 비교할 폴더를 열어 주세요."; return; }
+            if (PaneCount < 2) { status.Text = L.T("칸 배치를 두 칸 이상으로 바꾸고, 두 칸에 비교할 폴더를 열어 주세요."); return; }
             int i = Active.Index, j = (i + 1) % PaneCount;
             Pane a = panes[Math.Min(i, j)], b = panes[Math.Max(i, j)];
             Controls.SetChildIndex(compareBar, Controls.GetChildIndex(sidebar) + 1);   // 메뉴·윗줄 버튼 바로 아래
@@ -15903,17 +15887,17 @@ namespace KanKan
             var sets = new List<KeyValuePair<string, List<ToolStripItem>>>();
             Action<string, IEnumerable<ToolStripItem>> add = (name, items) => sets.Add(new KeyValuePair<string, List<ToolStripItem>>(name, items.ToList()));
             var ms = Controls.OfType<MenuStrip>().First();
-            add("위 메뉴", ms.Items.Cast<ToolStripItem>().Where(i => i.Text != "파일(&F)" && i.Text != "보기(&V)" && i.Text != "도구" && i.Text != "도움말(&H)" && i != favMenu && i != setMenu));
+            add(L.T("위 메뉴"), ms.Items.Cast<ToolStripItem>().Where(i => L.Ko(i.Text) != "파일(&F)" && L.Ko(i.Text) != "보기(&V)" && L.Ko(i.Text) != "도구" && L.Ko(i.Text) != "도움말(&H)" && i != favMenu && i != setMenu));
             foreach (ToolStripMenuItem top in ms.Items.OfType<ToolStripMenuItem>())
                 if (top != favMenu && top != recentMenu && top != setMenu && top.HasDropDownItems) add(top.Text, top.DropDownItems.Cast<ToolStripItem>());
             FillFavMenu(); FillSetMenu();
-            add("즐겨찾기", favMenu.DropDownItems.Cast<ToolStripItem>().Take(2));
-            add("작업 세트", setMenu.DropDownItems.Cast<ToolStripItem>().Take(6));
-            add("윗줄", moreButton.Owner.Items.Cast<ToolStripItem>());
-            add("더보기", moreButton.DropDownItems.Cast<ToolStripItem>());
-            add("파일 오른쪽 클릭", Active.Current.TestFileMenu.Items.Cast<ToolStripItem>());
-            add("탭 오른쪽 클릭", Active.BuildTabMenu(0).Items.Cast<ToolStripItem>());
-            add("칸 번호 오른쪽 클릭", Active.BuildPaneMenu().Items.Cast<ToolStripItem>());
+            add(L.T("즐겨찾기"), favMenu.DropDownItems.Cast<ToolStripItem>().Take(2));
+            add(L.T("작업 세트"), setMenu.DropDownItems.Cast<ToolStripItem>().Take(6));
+            add(L.T("윗줄"), moreButton.Owner.Items.Cast<ToolStripItem>());
+            add(L.T("더보기"), moreButton.DropDownItems.Cast<ToolStripItem>());
+            add(L.T("파일 오른쪽 클릭"), Active.Current.TestFileMenu.Items.Cast<ToolStripItem>());
+            add(L.T("탭 오른쪽 클릭"), Active.BuildTabMenu(0).Items.Cast<ToolStripItem>());
+            add(L.T("칸 번호 오른쪽 클릭"), Active.BuildPaneMenu().Items.Cast<ToolStripItem>());
             return sets;
         }
 
@@ -15934,7 +15918,7 @@ namespace KanKan
         {
             if (Active.Current == null) return;
             string p = Active.Current.DisplayPath;
-            try { Clipboard.SetText(p); status.Text = "  경로를 복사했어요: " + p; } catch { }
+            try { Clipboard.SetText(p); status.Text = L.F("  경로를 복사했어요: {0}", p); } catch { }
         }
 
         // ── 즐겨찾기 ──
@@ -15942,28 +15926,28 @@ namespace KanKan
         {
             BrowserHost h = Active.Current;
             if (h == null) return;
-            string name = InputBox.Show(this, "즐겨찾기 이름을 정해 주세요.\n(" + h.DisplayPath + ")", "즐겨찾기 추가", h.Title);
+            string name = InputBox.Show(this, L.F("즐겨찾기 이름을 정해 주세요.\n({0})", h.DisplayPath), L.T("즐겨찾기 추가"), h.Title);
             if (name == null || name.Trim() == "") return;
             var existing = favorites.FirstOrDefault(f => String.Equals(f[1], h.ParsingName, StringComparison.OrdinalIgnoreCase));
             if (existing != null) existing[0] = FavoriteStyle.Clean(name);
             else favorites.Add(new[] { FavoriteStyle.Clean(name), h.ParsingName });
             Store.WritePairs("favorites.txt", favorites);
             FillTree();
-            status.Text = "  즐겨찾기에 넣었어요: " + name.Trim();
+            status.Text = L.F("  즐겨찾기에 넣었어요: {0}", name.Trim());
         }
 
         internal bool IsFavorite(string path) { return favorites.Any(f => String.Equals(f[1], path, StringComparison.OrdinalIgnoreCase)); }
 
         internal void AddFavoritePath(string path)
         {
-            string name = InputBox.Show(this, "즐겨찾기 이름을 정해 주세요.\n(" + path + ")", "즐겨찾기 추가", Places.ShortName(path));
+            string name = InputBox.Show(this, L.F("즐겨찾기 이름을 정해 주세요.\n({0})", path), L.T("즐겨찾기 추가"), Places.ShortName(path));
             if (name == null || name.Trim() == "") return;
             var existing = favorites.FirstOrDefault(f => String.Equals(f[1], path, StringComparison.OrdinalIgnoreCase));
             if (existing != null) existing[0] = FavoriteStyle.Clean(name);
             else favorites.Add(new[] { FavoriteStyle.Clean(name), path });
             Store.WritePairs("favorites.txt", favorites);
             FillTree();
-            status.Text = "  즐겨찾기에 넣었어요: " + name.Trim();
+            status.Text = L.F("  즐겨찾기에 넣었어요: {0}", name.Trim());
         }
 
         private void RemoveFavoritePath(string path)
@@ -15971,26 +15955,26 @@ namespace KanKan
             if (favorites.RemoveAll(f => String.Equals(f[1], path, StringComparison.OrdinalIgnoreCase)) == 0) return;
             Store.WritePairs("favorites.txt", favorites);
             FillTree();
-            status.Text = "  즐겨찾기에서 뺐어요: " + Places.ShortName(path);
+            status.Text = L.F("  즐겨찾기에서 뺐어요: {0}", Places.ShortName(path));
         }
 
         // ── 12/7 오늘 판 '휴지통' 칸 ──
         internal void OpenRecycleBin() { GoActive(Places.RecycleBin); }
 
-        internal static Action<IWin32Window, string> TrashNotice = (owner, text) => MessageBox.Show(owner, text, "휴지통", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        internal static Action<IWin32Window, string> TrashNotice = (owner, text) => MessageBox.Show(owner, text, L.T("휴지통"), MessageBoxButtons.OK, MessageBoxIcon.Information);
 
         // 휴지통 단추·오늘 판 휴지통에 끌어 놓은 파일: 한 번 묻고 휴지통으로. 휴지통이 없는 곳이면 안 지우고 알림만(12/8)
         internal void RecycleDropped(string[] paths)
         {
             paths = (paths ?? new string[0]).Where(p => !String.IsNullOrEmpty(p) && !p.StartsWith("::") && (File.Exists(p) || Directory.Exists(p))).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            if (paths.Length == 0) { status.Text = "  휴지통으로 보낼 파일을 찾지 못했어요."; return; }
+            if (paths.Length == 0) { status.Text = L.T("  휴지통으로 보낼 파일을 찾지 못했어요."); return; }
             if (paths.Any(p => { try { return Path.GetPathRoot(p).TrimEnd('\\').Equals(p.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase); } catch (ArgumentException) { return true; } }))
-            { TrashNotice(this, "드라이브 전체는 휴지통으로 보낼 수 없어요."); return; }
+            { TrashNotice(this, L.T("드라이브 전체는 휴지통으로 보낼 수 없어요.")); return; }
             int noBin = paths.Count(FileOps.NoRecycleBin);
             if (noBin > 0)
             {
-                status.Text = "  휴지통이 없는 곳이라 지우지 않았어요.";
-                TrashNotice(this, "USB·네트워크처럼 휴지통이 없는 곳의 항목이 " + noBin + "개 있어서 아무것도 지우지 않았어요.\n꼭 지우려면 그 폴더에서 골라 Delete 키를 쓰세요.");
+                status.Text = L.T("  휴지통이 없는 곳이라 지우지 않았어요.");
+                TrashNotice(this, L.F("USB·네트워크처럼 휴지통이 없는 곳의 항목이 {0}개 있어서 아무것도 지우지 않았어요.\n꼭 지우려면 그 폴더에서 골라 Delete 키를 쓰세요.", noBin));
                 return;
             }
             if (!FileRows.TrashConfirm(this, paths.Length)) return;
@@ -16000,7 +15984,7 @@ namespace KanKan
             int gone = CountGone(paths, out unknown);
             status.Text = "  " + DeleteResultText(paths.Length, gone, FileOps.LastRecycled, false, unknown);
             if (FileOps.LastRecycleBlocked)
-                TrashNotice(this, "휴지통에 넣을 수 없어서 멈췄어요(휴지통이 꺼져 있거나 너무 큰 파일 등).\n영구 삭제는 하지 않았어요. 휴지통으로 간 것: " + gone + "개 · 남은 것: " + (paths.Length - gone) + "개");
+                TrashNotice(this, L.F("휴지통에 넣을 수 없어서 멈췄어요(휴지통이 꺼져 있거나 너무 큰 파일 등).\n영구 삭제는 하지 않았어요. 휴지통으로 간 것: {0}개 · 남은 것: {1}개", gone, (paths.Length - gone)));
         }
 
         // 고침2(재검토 🟡): '둘 다 없음'만으로 지워졌다고 세면 끊긴 공유 폴더·권한이 끊긴 곳도 지운 것으로 셈 →
@@ -16023,18 +16007,18 @@ namespace KanKan
         // unknown = 지워졌는지 확인하지 못한 수(항목이 있던 폴더가 안 보임: 끊긴 공유·권한 끊김)
         internal static string DeleteResultText(int total, int gone, int recycled, bool network, int unknown = 0)
         {
-            string unsure = unknown > 0 ? " " + unknown + "개는 지워졌는지 확인하지 못했어요(연결을 확인한 뒤 폴더를 다시 열어 보세요)." : "";
+            string unsure = unknown > 0 ? L.F(" {0}개는 지워졌는지 확인하지 못했어요(연결을 확인한 뒤 폴더를 다시 열어 보세요).", unknown) : "";
             if (gone <= 0)
-                return unknown > 0 ? "지워졌다고 확인된 파일이 없어요." + unsure
-                    : "지우지 못했어요(취소했거나 Windows가 막았어요). 파일은 그대로예요.";
+                return unknown > 0 ? L.F("지워졌다고 확인된 파일이 없어요.{0}", unsure)
+                    : L.T("지우지 못했어요(취소했거나 Windows가 막았어요). 파일은 그대로예요.");
             int left = total - gone - unknown;
-            string rest = (left > 0 ? " (" + left + "개는 그대로)" : "") + unsure;
+            string rest = (left > 0 ? L.F(" ({0}개는 그대로)", left) : "") + unsure;
             if (recycled < 0)
-                return network ? gone + "개가 지워진 것을 확인했어요(휴지통 아님 · 공유 폴더는 되살릴 수 없어요)." + rest
-                    : gone + "개가 지워진 것을 확인했어요(휴지통에 들어갔는지는 확인 못 했어요 · 휴지통을 열어 보세요)." + rest;
-            if (recycled >= gone) return gone + "개를 휴지통으로 보냈어요." + rest;
-            if (recycled == 0) return gone + "개가 지워진 것을 확인했어요(휴지통 아님 · " + (network ? "공유 폴더는" : "이곳은 휴지통을 못 써서") + " 되살릴 수 없어요)." + rest;
-            return gone + "개 중 " + recycled + "개만 휴지통으로 보냈고, " + (gone - recycled) + "개는 영구 삭제됐어요(휴지통 아님)." + rest;
+                return network ? L.F("{0}개가 지워진 것을 확인했어요(휴지통 아님 · 공유 폴더는 되살릴 수 없어요).{1}", gone, rest)
+                    : L.F("{0}개가 지워진 것을 확인했어요(휴지통에 들어갔는지는 확인 못 했어요 · 휴지통을 열어 보세요).{1}", gone, rest);
+            if (recycled >= gone) return L.F("{0}개를 휴지통으로 보냈어요.{1}", gone, rest);
+            if (recycled == 0) return L.F("{0}개가 지워진 것을 확인했어요(휴지통 아님 · {1} 되살릴 수 없어요).{2}", gone, (network ? L.T("공유 폴더는") : L.T("이곳은 휴지통을 못 써서")), rest);
+            return L.F("{0}개 중 {1}개만 휴지통으로 보냈고, {2}개는 영구 삭제됐어요(휴지통 아님).{3}", gone, recycled, (gone - recycled), rest);
         }
 
         // ── 12/7 왼쪽 폴더 나무 오른쪽 클릭 메뉴(예전엔 아무것도 안 떴음) ──
@@ -16054,34 +16038,34 @@ namespace KanKan
                         AddBundleItems(m.Items, node.Text);
                         m.Items.Add(new ToolStripSeparator());
                     }
-                    m.Items.Add("지금 폴더를 즐겨찾기에 추가 (Ctrl+D)", null, delegate { AddFavorite(); });
-                    m.Items.Add("즐겨찾기 정리 (이름 바꾸기·순서·지우기)…", null, delegate { ManageFavorites(); });
+                    m.Items.Add(L.T("지금 폴더를 즐겨찾기에 추가 (Ctrl+D)"), null, delegate { AddFavorite(); });
+                    m.Items.Add(L.T("즐겨찾기 정리 (이름 바꾸기·순서·지우기)…"), null, delegate { ManageFavorites(); });
                 }
                 else return;
             }
             else
             {
                 bool real = !p.StartsWith("::");
-                m.Items.Add("열기", null, delegate { Active.OpenFolder(p, false); });
-                m.Items.Add("새 탭에서 열기", null, delegate { Active.NewTab(p, true); });
+                m.Items.Add(L.T("열기"), null, delegate { Active.OpenFolder(p, false); });
+                m.Items.Add(L.T("새 탭에서 열기"), null, delegate { Active.NewTab(p, true); });
                 if (PaneCount > 1)
                 {
-                    var other = new ToolStripMenuItem("다른 칸에서 열기");
+                    var other = new ToolStripMenuItem(L.T("다른 칸에서 열기"));
                     for (int i = 0; i < PaneCount; i++)
                     {
                         if (i == Active.Index) continue;
                         Pane target = panes[i];
-                        other.DropDownItems.Add((i + 1) + "번 칸", null, delegate { SetActive(target, false); target.OpenFolder(p, false); });
+                        other.DropDownItems.Add(L.F("{0}번 칸", i + 1), null, delegate { SetActive(target, false); target.OpenFolder(p, false); });
                     }
                     m.Items.Add(other);
                 }
                 m.Items.Add(new ToolStripSeparator());
-                ToolStripItem copyPath = m.Items.Add("경로 복사", null, delegate
+                ToolStripItem copyPath = m.Items.Add(L.T("경로 복사"), null, delegate
                 {
-                    try { Clipboard.SetText(p); status.Text = "  경로를 복사했어요: " + p; } catch (ExternalException) { }
+                    try { Clipboard.SetText(p); status.Text = L.F("  경로를 복사했어요: {0}", p); } catch (ExternalException) { }
                 });
-                ToolStripItem paste = m.Items.Add("여기에 붙여넣기", null, delegate { PasteInto(p); });
-                ToolStripItem newFolder = m.Items.Add("새 폴더 만들기", null, delegate { NewFolderIn(p); });
+                ToolStripItem paste = m.Items.Add(L.T("여기에 붙여넣기"), null, delegate { PasteInto(p); });
+                ToolStripItem newFolder = m.Items.Add(L.T("새 폴더 만들기"), null, delegate { NewFolderIn(p); });
                 copyPath.Enabled = real;
                 bool hasFiles = false;
                 try { hasFiles = Clipboard.ContainsFileDropList(); } catch (ExternalException) { }
@@ -16089,19 +16073,19 @@ namespace KanKan
                 newFolder.Enabled = real && Directory.Exists(p) && !ProtectedFolders.IsBlocked(p);
                 m.Items.Add(new ToolStripSeparator());
                 bool isFav = favorites.Any(f => String.Equals(f[1], p, StringComparison.OrdinalIgnoreCase));
-                if (isFav || favNode) m.Items.Add("즐겨찾기에서 빼기", null, delegate
+                if (isFav || favNode) m.Items.Add(L.T("즐겨찾기에서 빼기"), null, delegate
                 {
                     string[] row;
-                    if (favNode && favoriteRows.TryGetValue(node, out row) && favorites.Remove(row)) { FavoritesChanged(); status.Text = "  즐겨찾기에서 뺐어요: " + Places.ShortName(p); }
+                    if (favNode && favoriteRows.TryGetValue(node, out row) && favorites.Remove(row)) { FavoritesChanged(); status.Text = L.F("  즐겨찾기에서 뺐어요: {0}", Places.ShortName(p)); }
                     else RemoveFavoritePath(p);
                 });
-                else m.Items.Add("즐겨찾기에 추가", null, delegate { AddFavoritePath(p); }).Enabled = real;
-                if (favNode) m.Items.Add("즐겨찾기 정리…", null, delegate { ManageFavorites(); });
-                m.Items.Add("폴더 크기 보기", null, delegate { using (var dlg = new FolderSizeDialog(p)) dlg.ShowDialog(this); }).Enabled = real && Directory.Exists(p);
+                else m.Items.Add(L.T("즐겨찾기에 추가"), null, delegate { AddFavoritePath(p); }).Enabled = real;
+                if (favNode) m.Items.Add(L.T("즐겨찾기 정리…"), null, delegate { ManageFavorites(); });
+                m.Items.Add(L.T("폴더 크기 보기"), null, delegate { using (var dlg = new FolderSizeDialog(p)) dlg.ShowDialog(this); }).Enabled = real && Directory.Exists(p);
                 m.Items.Add(new ToolStripSeparator());
-                m.Items.Add("속성", null, delegate
+                m.Items.Add(L.T("속성"), null, delegate
                 {
-                    if (!Native.ShowProperties(this, new[] { p })) MessageBox.Show(this, "이 항목은 속성 창을 열 수 없어요.", "속성", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    if (!Native.ShowProperties(this, new[] { p })) MessageBox.Show(this, L.T("이 항목은 속성 창을 열 수 없어요."), L.T("속성"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 });
             }
             HelpTable.Tips(m.Items);
@@ -16168,9 +16152,9 @@ namespace KanKan
 #if KANKAN_TESTS
                 if (TestTreeNotice != null) { TestTreeNotice(text); return; }
 #endif
-                MessageBox.Show(this, text, "여기에 붙여넣기", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, text, L.T("여기에 붙여넣기"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
-            if (treePasteBusy) { status.Text = "  앞서 누른 붙여넣기를 아직 하고 있어요"; return; }
+            if (treePasteBusy) { status.Text = L.T("  앞서 누른 붙여넣기를 아직 하고 있어요"); return; }
             treePasteBusy = true;
             bool decided = false;
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -16183,13 +16167,13 @@ namespace KanKan
                 treePasteBusy = false;
                 if (IsDisposed) return;
                 if (result >= 0 && clock.ElapsedMilliseconds > 1500) result = -1;
-                if (result < 0) { notice("대상 폴더가 응답하지 않아요.\n연결(USB·공유 폴더)을 확인한 뒤 다시 해 주세요. 아무것도 옮기지 않았어요."); return; }
-                if (result == 0) { notice("대상 폴더를 찾을 수 없어요. 아무것도 옮기지 않았어요."); return; }
+                if (result < 0) { notice(L.T("대상 폴더가 응답하지 않아요.\n연결(USB·공유 폴더)을 확인한 뒤 다시 해 주세요. 아무것도 옮기지 않았어요.")); return; }
+                if (result == 0) { notice(L.T("대상 폴더를 찾을 수 없어요. 아무것도 옮기지 않았어요.")); return; }
                 // 고침2(재검토 🔴2): 기다리는 사이 다른 것을 복사·잘라냈으면 먼저 요청한 파일을 옮기지 않고 안내만
-                if (clipSeq != 0 && ClipboardSequence() != clipSeq) { notice("기다리는 사이 복사해 둔 내용이 바뀌었어요.\n아무것도 옮기지 않았어요. 필요하면 다시 복사한 뒤 붙여넣어 주세요."); return; }
+                if (clipSeq != 0 && ClipboardSequence() != clipSeq) { notice(L.T("기다리는 사이 복사해 둔 내용이 바뀌었어요.\n아무것도 옮기지 않았어요. 필요하면 다시 복사한 뒤 붙여넣어 주세요.")); return; }
                 // 파일 작업(대상 목록 읽기 포함)은 뒤 스레드에서. 끝날 때까지 다른 붙여넣기는 막음.
                 treePasteBusy = true;
-                string working = "  " + (cut ? "옮기는 중…" : "복사하는 중…");
+                string working = "  " + (cut ? L.T("옮기는 중…") : L.T("복사하는 중…"));
                 status.Text = working;
                 FileOps.RunAsync(this, cut ? FileOps.Move : FileOps.Copy, files, folder, ok =>
                 {
@@ -16221,26 +16205,26 @@ namespace KanKan
 
         internal void NewFolderIn(string parent)
         {
-            string name = InputBox.Show(this, "새 폴더 이름을 정해 주세요.\n(" + parent + ")", "새 폴더 만들기", "새 폴더");
+            string name = InputBox.Show(this, L.F("새 폴더 이름을 정해 주세요.\n({0})", parent), L.T("새 폴더 만들기"), L.T("새 폴더"));
             if (name == null || name.Trim() == "") return;
             name = name.Trim();
-            if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) { MessageBox.Show(this, "폴더 이름에 쓸 수 없는 글자가 있어요. (\\ / : * ? \" < > |)", "새 폴더 만들기"); return; }
+            if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) { MessageBox.Show(this, L.T("폴더 이름에 쓸 수 없는 글자가 있어요. (\\ / : * ? \" < > |)"), L.T("새 폴더 만들기")); return; }
             string path = Path.Combine(parent, name);
             for (int n = 2; Directory.Exists(path) || File.Exists(path); n++) path = Path.Combine(parent, name + " (" + n + ")");
-            try { Directory.CreateDirectory(path); status.Text = "  새 폴더를 만들었어요: " + Path.GetFileName(path); }
-            catch (IOException ex) { MessageBox.Show(this, "폴더를 만들지 못했어요.\n" + ex.Message, "새 폴더 만들기"); }
-            catch (UnauthorizedAccessException ex) { MessageBox.Show(this, "폴더를 만들지 못했어요.\n" + ex.Message, "새 폴더 만들기"); }
+            try { Directory.CreateDirectory(path); status.Text = L.F("  새 폴더를 만들었어요: {0}", Path.GetFileName(path)); }
+            catch (IOException ex) { MessageBox.Show(this, L.F("폴더를 만들지 못했어요.\n{0}", ex.Message), L.T("새 폴더 만들기")); }
+            catch (UnauthorizedAccessException ex) { MessageBox.Show(this, L.F("폴더를 만들지 못했어요.\n{0}", ex.Message), L.T("새 폴더 만들기")); }
         }
 
         private void FillFavMenu()
         {
             favMenu.DropDownItems.Clear();
-            favMenu.DropDownItems.Add(Item("지금 폴더 추가", Keys.Control | Keys.D, delegate { AddFavorite(); }));
-            favMenu.DropDownItems.Add(Item("즐겨찾기 정리 (이름 바꾸기·순서·지우기)", Keys.None, delegate { ManageFavorites(); }));
+            favMenu.DropDownItems.Add(Item(L.T("지금 폴더 추가"), Keys.Control | Keys.D, delegate { AddFavorite(); }));
+            favMenu.DropDownItems.Add(Item(L.T("즐겨찾기 정리 (이름 바꾸기·순서·지우기)"), Keys.None, delegate { ManageFavorites(); }));
             HelpTable.Tips(favMenu.DropDownItems);
             favMenu.DropDownItems.Add(BundleMenu());   // 하위 줄마다 설명이 따로라 Tips 뒤에 넣는다
             favMenu.DropDownItems.Add(new ToolStripSeparator());
-            if (favorites.Count == 0) favMenu.DropDownItems.Add(new ToolStripMenuItem("(아직 없어요)") { Enabled = false });
+            if (favorites.Count == 0) favMenu.DropDownItems.Add(new ToolStripMenuItem(L.T("(아직 없어요)")) { Enabled = false });
             var groups = new Dictionary<string, ToolStripMenuItem>(StringComparer.CurrentCultureIgnoreCase);
             foreach (string[] f in favorites)
             {
@@ -16253,7 +16237,7 @@ namespace KanKan
                     {
                         parent = new ToolStripMenuItem(group.Replace("&", "&&")); groups.Add(group, parent); target.Add(parent);
                         string bundle = group;
-                        var all = new ToolStripMenuItem("이 묶음 모두 열기", null, delegate { OpenBundle(bundle, false); });
+                        var all = new ToolStripMenuItem(L.T("이 묶음 모두 열기"), null, delegate { OpenBundle(bundle, false); });
                         HelpTable.Tip(all);
                         parent.DropDownItems.Add(all);
                         parent.DropDownItems.Add(new ToolStripSeparator());
@@ -16263,7 +16247,7 @@ namespace KanKan
                 string path = f[1];
                 ToolStripMenuItem it = new ToolStripMenuItem(FavoriteStyle.Caption(f, favoriteStyles).Replace("&", "&&"), null, delegate { OpenPlace(path); });
                 it.ForeColor = FavoriteStyle.TextColor(f, favoriteStyles);
-                it.ToolTipText = path + "\nCtrl+클릭: 새 탭으로";
+                it.ToolTipText = L.F("{0}\nCtrl+클릭: 새 탭으로", path);
                 target.Add(it);
             }
         }
@@ -16289,7 +16273,7 @@ namespace KanKan
         private void FillRecentMenu()
         {
             recentMenu.DropDownItems.Clear();
-            if (recent.Count == 0) recentMenu.DropDownItems.Add(new ToolStripMenuItem("(아직 없어요)") { Enabled = false });
+            if (recent.Count == 0) recentMenu.DropDownItems.Add(new ToolStripMenuItem(L.T("(아직 없어요)")) { Enabled = false });
             foreach (string[] r in recent)
             {
                 string path = r[1];
@@ -16301,21 +16285,21 @@ namespace KanKan
         private void FillSetMenu()
         {
             setMenu.DropDownItems.Clear();
-            setMenu.DropDownItems.Add(Item("지금 화면을 작업 세트로 저장", Keys.None, delegate { SaveSetAs(); }));
-            ToolStripMenuItem rename = new ToolStripMenuItem("작업 세트 이름 바꾸기");
+            setMenu.DropDownItems.Add(Item(L.T("지금 화면을 작업 세트로 저장"), Keys.None, delegate { SaveSetAs(); }));
+            ToolStripMenuItem rename = new ToolStripMenuItem(L.T("작업 세트 이름 바꾸기"));
             setMenu.DropDownItems.Add(rename);
-            ToolStripMenuItem del = new ToolStripMenuItem("작업 세트 지우기");
+            ToolStripMenuItem del = new ToolStripMenuItem(L.T("작업 세트 지우기"));
             setMenu.DropDownItems.Add(del);
-            var export = new ToolStripMenuItem("작업 세트 내보내기");
+            var export = new ToolStripMenuItem(L.T("작업 세트 내보내기"));
             setMenu.DropDownItems.Add(export);
-            setMenu.DropDownItems.Add(Item("작업 세트 가져오기", Keys.None, delegate { ImportSet(); }));
-            setMenu.DropDownItems.Add(Item("직전 작업 세트 불러오기로 되돌리기", Keys.None, delegate { LoadWorkSet(PreviousWorkSet); }));
+            setMenu.DropDownItems.Add(Item(L.T("작업 세트 가져오기"), Keys.None, delegate { ImportSet(); }));
+            setMenu.DropDownItems.Add(Item(L.T("직전 작업 세트 불러오기로 되돌리기"), Keys.None, delegate { LoadWorkSet(PreviousWorkSet); }));
             setMenu.DropDownItems[setMenu.DropDownItems.Count - 1].Enabled = File.Exists(PreviousWorkSet);
             HelpTable.Tips(setMenu.DropDownItems);
             setMenu.DropDownItems.Add(new ToolStripSeparator());
             string[] files = Directory.GetFiles(Store.SetsDir, "*.txt");
             Array.Sort(files);
-            if (files.Length == 0) setMenu.DropDownItems.Add(new ToolStripMenuItem("(아직 없어요)") { Enabled = false });
+            if (files.Length == 0) setMenu.DropDownItems.Add(new ToolStripMenuItem(L.T("(아직 없어요)")) { Enabled = false });
             foreach (string f in files)
             {
                 string file = f;
@@ -16325,7 +16309,7 @@ namespace KanKan
                 rename.DropDownItems.Add(new ToolStripMenuItem(shown, null, delegate { RenameSet(file, name); }));
                 del.DropDownItems.Add(new ToolStripMenuItem(shown, null, delegate
                 {
-                    if (MessageBox.Show(this, "'" + name + "' 작업 세트를 지울까요?\n(폴더나 파일은 안 지워져요)", "칸칸 탐색기", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                    if (MessageBox.Show(this, L.F("'{0}' 작업 세트를 지울까요?\n(폴더나 파일은 안 지워져요)", name), L.T("칸칸 탐색기"), MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
                         try { File.Delete(file); } catch { }
                 }));
             }
@@ -16335,7 +16319,7 @@ namespace KanKan
         private void RenameSet(string file, string currentName)
         {
             const string title = "작업 세트 이름 바꾸기";
-            string name = InputBox.Show(this, "새 작업 세트 이름을 입력하세요.", title, currentName);
+            string name = InputBox.Show(this, L.T("새 작업 세트 이름을 입력하세요."), title, currentName);
             if (name == null) return;
             foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
             name = name.Trim();
@@ -16346,41 +16330,41 @@ namespace KanKan
             {
                 if (!String.Equals(file, target, StringComparison.OrdinalIgnoreCase) && File.Exists(target))
                 {
-                    if (MessageBox.Show(this, "'" + name + "' 작업 세트가 이미 있어요. 덮어쓸까요?", title,
+                    if (MessageBox.Show(this, L.F("'{0}' 작업 세트가 이미 있어요. 덮어쓸까요?", name), title,
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                         return;
                     File.Replace(file, target, null);
                 }
                 else File.Move(file, target);
-                status.Text = "  작업 세트 이름을 바꿨어요: " + name;
+                status.Text = L.F("  작업 세트 이름을 바꿨어요: {0}", name);
             }
             catch (Exception ex)
             {
                 Program.Log("작업 세트 이름 바꾸기 실패: " + ex.Message);
-                MessageBox.Show(this, "작업 세트 이름을 바꾸지 못했어요.\n" + ex.Message, title,
+                MessageBox.Show(this, L.F("작업 세트 이름을 바꾸지 못했어요.\n{0}", ex.Message), title,
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
         private void SaveSetAs(IWin32Window owner = null)
         {
-            try { SaveNamedWorkSet(owner ?? this, "작업 " + DateTime.Now.ToString("MM-dd"), CurrentWorkSet()); }
+            try { SaveNamedWorkSet(owner ?? this, L.F("작업 {0}", DateTime.Now.ToString("MM-dd")), CurrentWorkSet()); }
             catch (Exception ex) { ShowWorkSetError(ex); }
         }
 
         private void SaveNamedWorkSet(IWin32Window owner, string suggested, List<string> lines)
         {
-            string name = InputBox.Show(owner, "작업 세트 이름을 정해 주세요.\n불러올 때 탭, 칸 크기, 창 위치, 모양과 단축키가 돌아와요.", "작업 세트 저장", suggested);
+            string name = InputBox.Show(owner, L.T("작업 세트 이름을 정해 주세요.\n불러올 때 탭, 칸 크기, 창 위치, 모양과 단축키가 돌아와요."), L.T("작업 세트 저장"), suggested);
             if (name == null) return;
             foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
             name = name.Trim().TrimEnd('.');
             if (name.Length == 0) return;
             string target = Path.Combine(Store.SetsDir, name + ".txt");
             bool exists = File.Exists(target);
-            if (exists && MessageBox.Show(owner, "같은 이름의 작업 세트를 바꿀까요?", "작업 세트 저장",
+            if (exists && MessageBox.Show(owner, L.T("같은 이름의 작업 세트를 바꿀까요?"), L.T("작업 세트 저장"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             WorkSetFiles.Write(target, lines, exists);
-            status.Text = "  작업 세트를 저장했어요: " + name;
+            status.Text = L.F("  작업 세트를 저장했어요: {0}", name);
         }
 
         private string PreviousWorkSet { get { return Path.Combine(Store.Dir, "previous-work-set.layout"); } }
@@ -16398,12 +16382,12 @@ namespace KanKan
             {
                 var set = WorkSetFiles.Read(file, false);
                 using (var picker = new SaveFileDialog { Filter = WorkSetFiles.Extension, DefaultExt = "kankan-layout",
-                    FileName = Path.GetFileNameWithoutExtension(file), Title = "작업 세트 내보내기 · 로컬 탭의 폴더 주소가 들어가요" })
+                    FileName = Path.GetFileNameWithoutExtension(file), Title = L.T("작업 세트 내보내기 · 로컬 탭의 폴더 주소가 들어가요") })
                 {
                     if (picker.ShowDialog(this) != DialogResult.OK) return;
                     WorkSetFiles.Write(picker.FileName, WorkSetFiles.Lines(set, true), true);
                 }
-                status.Text = "  작업 세트를 파일로 저장했어요.";
+                status.Text = L.T("  작업 세트를 파일로 저장했어요.");
             }
             catch (Exception ex) { ShowWorkSetError(ex); }
         }
@@ -16412,7 +16396,7 @@ namespace KanKan
         {
             try
             {
-                using (var picker = new OpenFileDialog { Filter = WorkSetFiles.Extension, Title = "작업 세트 가져오기" })
+                using (var picker = new OpenFileDialog { Filter = WorkSetFiles.Extension, Title = L.T("작업 세트 가져오기") })
                 {
                     if (picker.ShowDialog(this) != DialogResult.OK) return;
                     var set = WorkSetFiles.Read(picker.FileName, true);
@@ -16424,14 +16408,14 @@ namespace KanKan
 
         private void ShowWorkSetError(Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "작업 세트", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, ex.Message, L.T("작업 세트"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         private void LoadWorkSet(string file)
         {
             if (loadingWorkSet || (checkingWorkSetPaths != null && !checkingWorkSetPaths.IsCompleted))
             {
-                status.Text = "  폴더 주소 확인 중이에요. 잠시 뒤 다시 골라 주세요.";
+                status.Text = L.T("  폴더 주소 확인 중이에요. 잠시 뒤 다시 골라 주세요.");
                 return;
             }
 
@@ -16455,7 +16439,7 @@ namespace KanKan
             });
             checkingWorkSetPaths = check;
 
-            status.Text = "  작업 세트의 폴더 주소를 확인하고 있어요.";
+            status.Text = L.T("  작업 세트의 폴더 주소를 확인하고 있어요.");
             var timer = new Timer { Interval = 40 };
             FormClosedEventHandler closed = delegate
             {
@@ -16474,10 +16458,10 @@ namespace KanKan
                     if (!finished || (check.Status == System.Threading.Tasks.TaskStatus.RanToCompletion && check.Result >= 2500))
                     {
                         System.Threading.Interlocked.Exchange(ref stop, 1);
-                        status.Text = "  느린 폴더가 있어 세트를 열지 않았어요. 주소를 확인한 뒤 다시 골라 주세요.";
+                        status.Text = L.T("  느린 폴더가 있어 세트를 열지 않았어요. 주소를 확인한 뒤 다시 골라 주세요.");
                         return;
                     }
-                    if (check.IsFaulted) throw new IOException("작업 세트의 폴더 주소를 확인할 수 없어요.", check.Exception);
+                    if (check.IsFaulted) throw new IOException(L.T("작업 세트의 폴더 주소를 확인할 수 없어요."), check.Exception);
                     FinishLoadWorkSet(next, new HashSet<string>(approved.Keys, StringComparer.OrdinalIgnoreCase));
                 }
                 catch (Exception ex) { ShowWorkSetError(ex); }
@@ -16494,8 +16478,8 @@ namespace KanKan
             {
                 int missing = ApplyWorkSet(next, available);
                 WorkSetFiles.Commit(Path.Combine(Store.Dir, "session.txt"), SessionLines(true), skinPath, skin.Lines(), PreviousWorkSet, previous);
-                status.Text = missing == 0 ? "  작업 세트를 불러왔어요."
-                    : "  작업 세트를 불러왔어요. 열 수 없는 폴더 탭 " + missing + "개는 건너뛰었어요.";
+                status.Text = missing == 0 ? L.T("  작업 세트를 불러왔어요.")
+                    : L.F("  작업 세트를 불러왔어요. 열 수 없는 폴더 탭 {0}개는 건너뛰었어요.", missing);
             }
             catch
             {
@@ -16693,13 +16677,13 @@ namespace KanKan
                 // 겹치던 윗줄 버튼 정리(12/2): 한 번만, 겹치는 버튼은 윗줄에서 내리고 '더보기'에 남김 (기능·단축키는 그대로)
                 if (!kv.ContainsKey("toolbarDedup1"))
                 {
-                    var hide = new HashSet<string>(new[] { "줄 구분", "스킨", "즐겨찾기 추가", "메모장", "계산기", "휴지통" });
+                    var hide = new HashSet<string>(new[] { L.T("줄 구분"), L.T("스킨"), L.T("즐겨찾기 추가"), L.T("메모장"), L.T("계산기"), L.T("휴지통") });
                     var keep = new List<string>();
                     foreach (string n in preference.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries)) if (!hide.Contains(n)) keep.Add(n);
                     preference = string.Join("|", keep.ToArray());
                 }
                 // 휴지통 단추를 윗줄에 한 번만 꺼냄(12/7 사용자) · 그 뒤에 끄면 꺼진 채로
-                if (!kv.ContainsKey("trashPin1") && Array.IndexOf(preference.Split('|'), "휴지통") < 0) preference += "|휴지통";
+                if (!kv.ContainsKey("trashPin1") && Array.IndexOf(preference.Split('|'), "휴지통") < 0) preference += L.T("|휴지통");
                 toolbarPins = preference; ApplyToolbarPins();
             }
             if (kv.TryGetValue("restoreTabViews", out preference)) restoreTabViews = preference != "0";
@@ -16816,7 +16800,7 @@ namespace KanKan
             try { missing = ApplySessionCore(kv, first); }
             finally { loadingSession = false; }
             RefreshDuplicateTabs();
-            if (missing > 0) status.Text = "  작업 세트: 폴더 " + missing + "개 없음 · 해당 탭을 건너뛰었어요.";
+            if (missing > 0) status.Text = L.F("  작업 세트: 폴더 {0}개 없음 · 해당 탭을 건너뛰었어요.", missing);
         }
 
         private int ApplySessionCore(Dictionary<string, string> kv, bool first, HashSet<string> available = null)
@@ -17030,7 +17014,7 @@ namespace KanKan
                         {
                             string issue;
                             string[] paths = host.SelectedPathsLight(true, out issue);
-                            if (paths == null) MessageBox.Show(this, issue, "공유 폴더에서 지우기");
+                            if (paths == null) MessageBox.Show(this, issue, L.T("공유 폴더에서 지우기"));
                             else FileOps.Run(this, FileOps.Delete, paths, null, true);
                         }
                         catch (Exception ex) { Program.Log("공유 폴더 지우기 오류: " + ex.Message); }
@@ -17092,7 +17076,7 @@ namespace KanKan
         internal void OpenFromBrowser(string folder, string select)
         {
             if (String.IsNullOrEmpty(folder)) return;
-            if (SlowPath.IsDriveOrUnc(folder) && !SlowGuard.IsSystemPath(folder)) { OpenExternalFolder(folder, select); status.Text = "브라우저에서 연 폴더를 여는 중이에요"; return; }
+            if (SlowPath.IsDriveOrUnc(folder) && !SlowGuard.IsSystemPath(folder)) { OpenExternalFolder(folder, select); status.Text = L.T("브라우저에서 연 폴더를 여는 중이에요"); return; }
             if (!Directory.Exists(folder)) return;
             if (select != null && File.Exists(select)) Active.NewTab(folder, true, new TabViewState(select, new[] { select }, 0));
             else Active.OpenFolder(folder, true);
@@ -17100,7 +17084,7 @@ namespace KanKan
             // Windows는 다른 프로그램(브라우저)을 쓰는 중엔 앞으로 못 오게 막음 → 잠깐 '맨 위' 했다 풀어서 브라우저 위에 보이게
             TopMost = true; TopMost = false;
             Activate();
-            status.Text = "브라우저에서 연 폴더를 여기서 열었어요 (설정 > 칸에서 끌 수 있어요)";
+            status.Text = L.T("브라우저에서 연 폴더를 여기서 열었어요 (설정 > 칸에서 끌 수 있어요)");
         }
 
         public void OpenExternalFolder(string path) { OpenExternalFolder(path, null); }
@@ -17123,7 +17107,7 @@ namespace KanKan
             if (WindowState == FormWindowState.Minimized) WindowState = wasMaximized ? FormWindowState.Maximized : FormWindowState.Normal;
             TopMost = true; TopMost = false;   // 다른 프로그램(브라우저) 위로 보이게
             Activate();
-            if (select != null) status.Text = "방금 받은 파일을 골라 두었어요: " + Path.GetFileName(select);
+            if (select != null) status.Text = L.F("방금 받은 파일을 골라 두었어요: {0}", Path.GetFileName(select));
         }
 
         internal void ShowSettings(SettingsGroup group)
@@ -17138,52 +17122,52 @@ namespace KanKan
             {
                 dialog.Stayed += delegate { afterClose = null; };
                 var panesGroup = SettingsGroup.Panes;
-                dialog.Choice(panesGroup, "칸 배치", LayoutNames, () => Array.IndexOf(LayoutModes, layoutMode),
+                dialog.Choice(panesGroup, L.T("칸 배치"), LayoutNames, () => Array.IndexOf(LayoutModes, layoutMode),
                     value => ApplyLayout(LayoutModes[value]), Array.IndexOf(LayoutModes, 4));
-                dialog.Toggle(panesGroup, "주소에 경로 버튼 표시 (F4로 주소 입력)", () => ShowBreadcrumbs, value =>
+                dialog.Toggle(panesGroup, L.T("주소에 경로 버튼 표시 (F4로 주소 입력)"), () => ShowBreadcrumbs, value =>
                 {
                     ShowBreadcrumbs = value;
                     foreach (Pane pane in panes) pane.UpdateAddress();
                 }, true);
-                dialog.Toggle(panesGroup, "여러 칸에 열린 같은 폴더 표시 (↔)", () => showDuplicateTabs,
+                dialog.Toggle(panesGroup, L.T("여러 칸에 열린 같은 폴더 표시 (↔)"), () => showDuplicateTabs,
                     value => { showDuplicateTabs = value; RefreshDuplicateTabs(); }, true);
-                dialog.ActionRow(panesGroup, "선택한 칸 이름 바꾸기", () => Active.RenamePane(dialog),
-                    () => String.IsNullOrEmpty(Active.PaneName) ? (Active.Index + 1) + "번 칸" : Active.PaneName,
+                dialog.ActionRow(panesGroup, L.T("선택한 칸 이름 바꾸기"), () => Active.RenamePane(dialog),
+                    () => String.IsNullOrEmpty(Active.PaneName) ? L.F("{0}번 칸", Active.Index + 1) : Active.PaneName,
                     () => { foreach (Pane pane in panes) pane.SetPaneName(""); });
-                dialog.Choice(panesGroup, "이 탭의 색", TabDragStrip.ColorNames,
+                dialog.Choice(panesGroup, L.T("이 탭의 색"), TabDragStrip.ColorNames,
                     () => TabDragStrip.ColorIndex(at.Tabs.SelectedTab), value => at.SetTabColor(at.Tabs.SelectedIndex, value), 0);
-                dialog.Toggle(panesGroup, "다른 폴더는 자동으로 새 탭에 열기", () => OpenFoldersInNewTabs,
+                dialog.Toggle(panesGroup, L.T("다른 폴더는 자동으로 새 탭에 열기"), () => OpenFoldersInNewTabs,
                     value => newTabToggle.Checked = value, false);
-                dialog.Toggle(panesGroup, "엣지·크롬에서 '폴더에서 보기' 하면 칸칸에서 열기", () => BrowserFolderCatch.Enabled,
+                dialog.Toggle(panesGroup, L.T("엣지·크롬에서 '폴더에서 보기' 하면 칸칸에서 열기"), () => BrowserFolderCatch.Enabled,
                     value => BrowserFolderCatch.Enabled = value, BrowserFolderCatch.DefaultEnabled);
-                dialog.ActionRow(panesGroup, "Windows 폴더 열기 연결", () => ShowFolderConnection(false, dialog),
+                dialog.ActionRow(panesGroup, L.T("Windows 폴더 열기 연결"), () => ShowFolderConnection(false, dialog),
                     () => FolderConnectionText(FolderConnection.GetState()), () => RestoreFolderConnectionDefault(dialog));
 
                 var appearance = SettingsGroup.Appearance;
-                dialog.Toggle(appearance, "폴더마다 보기·정렬·열 너비 기억", () => rememberFolderViews, SetRememberFolderViews, false);
-                dialog.Choice(appearance, "정렬 기준 기억", new[] { "칸마다 따로", "모든 칸 같게" },
+                dialog.Toggle(appearance, L.T("폴더마다 보기·정렬·열 너비 기억"), () => rememberFolderViews, SetRememberFolderViews, false);
+                dialog.Choice(appearance, L.T("정렬 기준 기억"), new[] { L.T("칸마다 따로"), L.T("모든 칸 같게") },
                     () => SharedSort ? 1 : 0, value => { SetSharedSort(value == 1); if (value == 1 && sharedWas) ShareOrder(orderWas); }, 0);
-                dialog.Toggle(appearance, "Ctrl+휠로 목록 글자 크기 조절", () => ListWheelZoom, value => ListWheelZoom = value, true);
-                dialog.ActionRow(appearance, "선택한 칸 목록 글자 크기 초기화", () => { Active.SetListZoom(0); SaveSession(); },
+                dialog.Toggle(appearance, L.T("Ctrl+휠로 목록 글자 크기 조절"), () => ListWheelZoom, value => ListWheelZoom = value, true);
+                dialog.ActionRow(appearance, L.T("선택한 칸 목록 글자 크기 초기화"), () => { Active.SetListZoom(0); SaveSession(); },
                     () => Math.Max(7f, Control.DefaultFont.SizeInPoints + Active.ListZoom).ToString("0.##") + "pt",
                     () => { foreach (Pane pane in panes) pane.SetListZoom(0); });
-                dialog.Choice(appearance, "선택한 칸 보기 방식", LookNames, () => (int)at.Look,
+                dialog.Choice(appearance, L.T("선택한 칸 보기 방식"), LookNames, () => (int)at.Look,
                     value => { at.ChangeLook((FolderLook)value); PaneChanged(at); }, (int)FolderLook.Grid);
-                dialog.Toggle(appearance, "파일 확장자 표시", () => ShowExtensions,
+                dialog.Toggle(appearance, L.T("파일 확장자 표시"), () => ShowExtensions,
                     value => { extensionToggle.Checked = value; ApplyExtensionVisibility(); }, true);
-                dialog.Toggle(appearance, "스크롤 막대 보이기", () => FileRows.ShowBars, value =>
+                dialog.Toggle(appearance, L.T("스크롤 막대 보이기"), () => FileRows.ShowBars, value =>
                 {
                     scrollBarToggle.Checked = value;
                     FileRows.SetShowBars(value);
                 }, true);
-                dialog.Toggle(appearance, "왼쪽 폴더 나무 보이기", () => showTree, value => { if (value != showTree) ToggleTree(); }, true);
-                dialog.Toggle(appearance, "첫 사용 안내 표시", () => showWelcome, SetWelcomeVisible, true);
-                dialog.ActionRow(appearance, "표시 열 및 순서 편집", () => { if (ShowColumnChooser(dialog)) dialog.Keep("열"); },
-                    () => FileColumns.Active.Length + "개 표시", () => ApplyFileColumns(FileColumns.DefaultOrder()));
-                dialog.Choice(appearance, "스킨", SkinSettings.Presets, () => skin.Preset,
+                dialog.Toggle(appearance, L.T("왼쪽 폴더 나무 보이기"), () => showTree, value => { if (value != showTree) ToggleTree(); }, true);
+                dialog.Toggle(appearance, L.T("첫 사용 안내 표시"), () => showWelcome, SetWelcomeVisible, true);
+                dialog.ActionRow(appearance, L.T("표시 열 및 순서 편집"), () => { if (ShowColumnChooser(dialog)) dialog.Keep(L.T("열")); },
+                    () => L.F("{0}개 표시", FileColumns.Active.Length), () => ApplyFileColumns(FileColumns.DefaultOrder()));
+                dialog.Choice(appearance, L.T("스킨"), SkinSettings.Presets, () => skin.Preset,
                     value => look(new SkinSettings { Preset = value }), 0);
                 string[] fonts = SkinSettings.FontLabels.Concat(InstalledSkinFonts.Names).ToArray();
-                dialog.Choice(appearance, "글꼴", fonts, () => skin.FontFamilyName == null ? skin.Font :
+                dialog.Choice(appearance, L.T("글꼴"), fonts, () => skin.FontFamilyName == null ? skin.Font :
                     SkinSettings.FontLabels.Length + Array.IndexOf(InstalledSkinFonts.Names, skin.FontFamilyName),
                     value =>
                     {
@@ -17191,123 +17175,124 @@ namespace KanKan
                         skin.FontFamilyName = value < SkinSettings.FontLabels.Length ? null : fonts[value];
                         look(skin);
                     }, 0);
-                dialog.Choice(appearance, "배경", SkinSettings.BackgroundLabels, () => skin.Background,
+                dialog.Choice(appearance, L.T("배경"), SkinSettings.BackgroundLabels, () => skin.Background,
                     value => { skin.Background = value; look(skin); }, 0);
-                dialog.Choice(appearance, "안내 배너 색", SkinSettings.ColorLabels, () => skin.Banner,
+                dialog.Choice(appearance, L.T("안내 배너 색"), SkinSettings.ColorLabels, () => skin.Banner,
                     value => { skin.Banner = value; look(skin); }, 0);
-                dialog.Choice(appearance, "선택한 탭 색", SkinSettings.ColorLabels, () => skin.Tab,
+                dialog.Choice(appearance, L.T("선택한 탭 색"), SkinSettings.ColorLabels, () => skin.Tab,
                     value => { skin.Tab = value; look(skin); }, 0);
-                dialog.ActionRow(appearance, "스킨 조합 미리보기…", () => { if (ShowSkinSettings(dialog)) dialog.Keep("스킨", "글꼴", "배경", "안내 배너 색", "선택한 탭 색"); });
-                dialog.Choice(appearance, "글자 크기 (다시 켜면 적용)", PhoneUi.Look.SizeNames,
+                dialog.ActionRow(appearance, L.T("스킨 조합 미리보기…"), () => { if (ShowSkinSettings(dialog)) dialog.Keep(L.T("스킨"), L.T("글꼴"), L.T("배경"), L.T("안내 배너 색"), L.T("선택한 탭 색")); });
+                dialog.Choice(appearance, L.T("글자 크기 (다시 켜면 적용)"), PhoneUi.Look.SizeNames,
                     () => Math.Max(0, Array.IndexOf(PhoneUi.Look.SizeNames, uiZoom)),
                     value => { uiZoom = PhoneUi.Look.SizeNames[value]; SaveSession(); }, 0);
-                dialog.Note(appearance, "윗줄에 꺼내 둘 버튼을 골라요. 안 고른 버튼은 오른쪽 '더보기' 안에 있어요.");
+                dialog.Choice(appearance, L.T("언어"), new[] { L.T("자동 (PC 언어)"), L.T("한국어"), "English" },
+                    () => Math.Max(0, Array.IndexOf(L.Modes, L.Saved)), value => L.SaveSetting(L.Modes[value]), 0,
+                    L.T("화면에 쓰는 말을 골라요. 바꾸면 칸칸을 껐다 켠 뒤부터 적용돼요. '자동'은 PC 표시 언어가 한국어면 한국어, 아니면 영어로 보여요. 되돌리려면 '한국어'나 '자동'을 고르세요."));
+                dialog.Note(appearance, L.T("윗줄에 꺼내 둘 버튼을 골라요. 안 고른 버튼은 오른쪽 '더보기' 안에 있어요."));
                 foreach (ToolStripButton optional in optionalButtons)
                 {
                     string name = optional.Text;
-                    dialog.Toggle(appearance, "윗줄에 보이기 · " + name, () => IsPinned(name), value => SetPinned(name, value),
-                        name == "사용법" || name == "폴더 목록" || name == "미리보기");
+                    dialog.Toggle(appearance, L.T("윗줄에 보이기 · ") + name, () => IsPinned(name), value => SetPinned(name, value),
+                        L.Ko(name) == "사용법" || L.Ko(name) == "폴더 목록" || L.Ko(name) == "미리보기");
                 }
 
-                dialog.Toggle(SettingsGroup.Files, "오른쪽 메뉴에 경로·이름 복사 표시", () => QuickPathCopy, value => QuickPathCopy = value, true);
-                dialog.Toggle(SettingsGroup.Files, "오른쪽 메뉴에 새로 만들기 표시", () => QuickCreate, value => QuickCreate = value, true);
-                dialog.Toggle(SettingsGroup.Files, "오른쪽 메뉴에 다른 프로그램으로 열기 표시", () => QuickOpenWith, value => QuickOpenWith = value, true);
-                dialog.Toggle(SettingsGroup.Files, "오른쪽 메뉴에 이미지 빠른 편집 표시", () => QuickImageEdit, value => QuickImageEdit = value, true);
-                dialog.Toggle(SettingsGroup.Appearance, "다른 앱이 바꾼 파일 줄을 잠깐 강조", () => FlashExternalChanges,
+                dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 경로·이름 복사 표시"), () => QuickPathCopy, value => QuickPathCopy = value, true);
+                dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 새로 만들기 표시"), () => QuickCreate, value => QuickCreate = value, true);
+                dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 다른 프로그램으로 열기 표시"), () => QuickOpenWith, value => QuickOpenWith = value, true);
+                dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 이미지 빠른 편집 표시"), () => QuickImageEdit, value => QuickImageEdit = value, true);
+                dialog.Toggle(SettingsGroup.Appearance, L.T("다른 앱이 바꾼 파일 줄을 잠깐 강조"), () => FlashExternalChanges,
                     value => FlashExternalChanges = value, true);
-                dialog.Toggle(SettingsGroup.Files, "오른쪽 메뉴에 파일 사용 프로그램 확인 표시", () => ShowLockCheck,
+                dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 파일 사용 프로그램 확인 표시"), () => ShowLockCheck,
                     value => ShowLockCheck = value, true);
-                dialog.Toggle(SettingsGroup.Files, "오른쪽 메뉴에 색 태그·메모 표시", () => FileTagMenu, value => FileTagMenu = value, true);
-                dialog.Toggle(SettingsGroup.Files, "이름 찾기 줄에 태그 거르기 버튼 표시", () => FileNotes.ShowTagFilter,
+                dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 색 태그·메모 표시"), () => FileTagMenu, value => FileTagMenu = value, true);
+                dialog.Toggle(SettingsGroup.Files, L.T("이름 찾기 줄에 태그 거르기 버튼 표시"), () => FileNotes.ShowTagFilter,
                     FileNotes.SetShowTagFilter, true);
-                dialog.Toggle(SettingsGroup.Files, "방금 연 파일 기록하기 (이 PC에만 · 10개까지)", () => recentWanted ?? RecentOpened.Enabled,
+                dialog.Toggle(SettingsGroup.Files, L.T("방금 연 파일 기록하기 (이 PC에만 · 10개까지)"), () => recentWanted ?? RecentOpened.Enabled,
                     on => recentWanted = on, true);
-                dialog.ActionRow(SettingsGroup.Files, "방금 연 파일 기록 지우기", () => RecentOpened.Clear(),
-                    () => RecentOpened.LastEraseFailed ? "⚠ 다 지우지 못했어요: " + RecentOpened.LastEraseError : RecentOpened.List().Count + "개 남음");
-                dialog.LiveText(SettingsGroup.Files, () => "닫아 버린 파일을 다시 열 때 써요(" + (Shortcuts.Text(Shortcuts.Reopen).Length > 0 ? Shortcuts.Text(Shortcuts.Reopen) + " · " : "") + "오늘 판). 기록을 끄고 [저장]하면 남은 목록도 지워요.");
-                dialog.Toggle(SettingsGroup.Files, "옮긴 뒤 '→ 옮긴 곳 열기' 버튼 잠깐 표시", () => MovedBarOn, value => MovedBarOn = value, true);
+                dialog.ActionRow(SettingsGroup.Files, L.T("방금 연 파일 기록 지우기"), () => RecentOpened.Clear(),
+                    () => RecentOpened.LastEraseFailed ? L.T("⚠ 다 지우지 못했어요: ") + RecentOpened.LastEraseError : L.F("{0}개 남음", RecentOpened.List().Count));
+                dialog.LiveText(SettingsGroup.Files, () => L.F("닫아 버린 파일을 다시 열 때 써요({0}오늘 판). 기록을 끄고 [저장]하면 남은 목록도 지워요.", Shortcuts.Text(Shortcuts.Reopen).Length > 0 ? Shortcuts.Text(Shortcuts.Reopen) + " · " : ""));
+                dialog.Toggle(SettingsGroup.Files, L.T("옮긴 뒤 '→ 옮긴 곳 열기' 버튼 잠깐 표시"), () => MovedBarOn, value => MovedBarOn = value, true);
                 TodayKeyWarning = null;
-                dialog.LiveText(appearance, () => TodayKeyWarning ?? TodayKeyHelp);
-                dialog.ActionRow(appearance, "단축키 바꾸기 (오늘 판·검색·비교 등)…",
-                    () => { using (var keys = new ShortcutDialog(() => { TodayKeyWarning = null; ShortcutsChanged(); SaveSession(); })) if (keys.ShowDialog(dialog) == DialogResult.OK) dialog.Keep("단축키"); },
-                    () => "오늘 판 " + ShortcutLabel(Shortcuts.Today),
+                dialog.LiveText(appearance, () => TodayKeyWarning ?? L.T(TodayKeyHelp));
+                dialog.ActionRow(appearance, L.T("단축키 바꾸기 (오늘 판·검색·비교 등)…"),
+                    () => { using (var keys = new ShortcutDialog(() => { TodayKeyWarning = null; ShortcutsChanged(); SaveSession(); })) if (keys.ShowDialog(dialog) == DialogResult.OK) dialog.Keep(L.T("단축키")); },
+                    () => L.F("오늘 판 {0}", ShortcutLabel(Shortcuts.Today)),
                     RestoreTodayKey);
-                dialog.Toggle(appearance, "오늘 판 효과 끄기 (미끄러짐·막대 차오름)", () => TodayEffectsOff, value => TodayEffectsOff = value, false);
-                dialog.Toggle(appearance, "움직임 효과 모두 끄기 (탭 표시·지금 칸·끝 알림·카드·거르기)", () => Fx.Off, value => Fx.Off = value, false);
+                dialog.Toggle(appearance, L.T("오늘 판 효과 끄기 (미끄러짐·막대 차오름)"), () => TodayEffectsOff, value => TodayEffectsOff = value, false);
+                dialog.Toggle(appearance, L.T("움직임 효과 모두 끄기 (탭 표시·지금 칸·끝 알림·카드·거르기)"), () => Fx.Off, value => Fx.Off = value, false);
                 dialog.Note(appearance, Fx.Guide);
-                dialog.Toggle(SettingsGroup.Files, "방금 내려받은 파일에 초록색 칠하기 (30분 동안)", () => RecentDownload.Enabled,
+                dialog.Toggle(SettingsGroup.Files, L.T("방금 내려받은 파일에 초록색 칠하기 (30분 동안)"), () => RecentDownload.Enabled,
                     RecentDownload.SetEnabled, true);
-                dialog.Note(SettingsGroup.Files, "방금 받은 파일을 바로 찾을 때 써요. 줄에 마우스를 올리면 풀리는 시각이 보여요. 복사·옮기기·압축 풀기·이름 바꾼 파일과 USB·네트워크는 안 칠해요."
+                dialog.Note(SettingsGroup.Files, L.T("방금 받은 파일을 바로 찾을 때 써요. 줄에 마우스를 올리면 풀리는 시각이 보여요. 복사·옮기기·압축 풀기·이름 바꾼 파일과 USB·네트워크는 안 칠해요.")
                 );
-                dialog.Note(SettingsGroup.Files, "색 태그와 메모는 설정 폴더(data)에만 저장돼요. 파일 자체는 바뀌지 않아요. 메모는 '열 설정'에서 메모 열로도 볼 수 있어요.");
-                dialog.Toggle(SettingsGroup.Files, "옮기기·지우기 뒤 5초 동안 '되돌리기' 알림줄 표시", () => UndoBarOn, value => UndoBarOn = value, true);
-                dialog.Toggle(SettingsGroup.Files, "폴더를 열면 경로 줄 아래에 폴더 메모 한 줄 표시", () => FileNotes.ShowFolderMemoBar,
+                dialog.Note(SettingsGroup.Files, L.T("색 태그와 메모는 설정 폴더(data)에만 저장돼요. 파일 자체는 바뀌지 않아요. 메모는 '열 설정'에서 메모 열로도 볼 수 있어요."));
+                dialog.Toggle(SettingsGroup.Files, L.T("옮기기·지우기 뒤 5초 동안 '되돌리기' 알림줄 표시"), () => UndoBarOn, value => UndoBarOn = value, true);
+                dialog.Toggle(SettingsGroup.Files, L.T("폴더를 열면 경로 줄 아래에 폴더 메모 한 줄 표시"), () => FileNotes.ShowFolderMemoBar,
                     FileNotes.SetShowFolderMemoBar, true);
-                dialog.ActionRow(SettingsGroup.Files, "못 찾은 메모·태그 정리 (이름 바뀐·옮긴 폴더)", () => MissingNotesDialog.Show(dialog),
-                    () => FileNotes.Count + "개 저장됨");
-                dialog.Toggle(SettingsGroup.Files, "zip 파일을 열면 칸칸에서 내용 보기 (골라서 풀기)", () => ZipBrowse, value => ZipBrowse = value, true);
-                dialog.Toggle(SettingsGroup.Files, "오른쪽 메뉴에 인쇄 목록에 담기 표시", () => PrintListMenu, value => PrintListMenu = value, true);
-                dialog.Choice(SettingsGroup.Files, "엑셀 인쇄 기본", BatchPrint.ModeNames.Take(2).ToArray(), () => BatchPrint.DefaultMode,
+                dialog.ActionRow(SettingsGroup.Files, L.T("못 찾은 메모·태그 정리 (이름 바뀐·옮긴 폴더)"), () => MissingNotesDialog.Show(dialog),
+                    () => L.F("{0}개 저장됨", FileNotes.Count));
+                dialog.Toggle(SettingsGroup.Files, L.T("zip 파일을 열면 칸칸에서 내용 보기 (골라서 풀기)"), () => ZipBrowse, value => ZipBrowse = value, true);
+                dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 인쇄 목록에 담기 표시"), () => PrintListMenu, value => PrintListMenu = value, true);
+                dialog.Choice(SettingsGroup.Files, L.T("엑셀 인쇄 기본"), BatchPrint.ModeNames.Take(2).ToArray(), () => BatchPrint.DefaultMode,
                     value => BatchPrint.DefaultMode = value, 0);
-                dialog.ActionRow(SettingsGroup.Files, "인쇄 목록 열기 (여러 파일 한꺼번에 인쇄)", () => { afterClose = () => PrintListForm.ShowFor(this); dialog.Close(); },
-                    () => BatchPrint.Items.Count + "개 담김");
-                dialog.Toggle(SettingsGroup.Search, "도구 메뉴에 다른 앱에서 연 파일 찾기 표시", () => OpenFileFind,
+                dialog.ActionRow(SettingsGroup.Files, L.T("인쇄 목록 열기 (여러 파일 한꺼번에 인쇄)"), () => { afterClose = () => PrintListForm.ShowFor(this); dialog.Close(); },
+                    () => L.F("{0}개 담김", BatchPrint.Items.Count));
+                dialog.Toggle(SettingsGroup.Search, L.T("도구 메뉴에 다른 앱에서 연 파일 찾기 표시"), () => OpenFileFind,
                     value => OpenFileFind = value, true);
-                dialog.Note(SettingsGroup.Search, "파일이나 폴더 이름으로 검색할 수 있어요.");
-                dialog.Choice(SettingsGroup.Search, "PC 색인 통째 다시 훑기", PcFileIndex.RescanLabels,
+                dialog.Note(SettingsGroup.Search, L.T("파일이나 폴더 이름으로 검색할 수 있어요."));
+                dialog.Choice(SettingsGroup.Search, L.T("PC 색인 통째 다시 훑기"), PcFileIndex.RescanLabels,
                     () => Math.Max(0, Array.IndexOf(PcFileIndex.RescanChoices, PcFileIndex.FullRescanMinutes)),
                     value => PcFileIndex.FullRescanMinutes = PcFileIndex.RescanChoices[value], 1);
-                dialog.Note(SettingsGroup.Search, "바뀐 파일은 그때그때 색인에 반영돼요. 통째 다시 훑기는 빠진 게 없는지 가끔 확인하는 용도예요.");
-                dialog.ActionRow(SettingsGroup.Search, "이 폴더에서 이름 찾기  (Ctrl+F)",
+                dialog.Note(SettingsGroup.Search, L.T("바뀐 파일은 그때그때 색인에 반영돼요. 통째 다시 훑기는 빠진 게 없는지 가끔 확인하는 용도예요."));
+                dialog.ActionRow(SettingsGroup.Search, L.T("이 폴더에서 이름 찾기  (Ctrl+F)"),
                     () => { afterClose = FocusFileFilter; dialog.Close(); });
-                dialog.ActionRow(SettingsGroup.Search, "PC 전체에서 파일 검색",
+                dialog.ActionRow(SettingsGroup.Search, L.T("PC 전체에서 파일 검색"),
                     () => { afterClose = ShowPcSearch; dialog.Close(); }, () => ShortcutLabel(Shortcuts.Search));
-                dialog.Toggle(SettingsGroup.Preview, "파일 미리보기 표시 (F7)", () => showPreview,
+                dialog.Toggle(SettingsGroup.Preview, L.T("파일 미리보기 표시 (F7)"), () => showPreview,
                     value => { if (value != showPreview) TogglePreview(); }, true);
-                dialog.Toggle(SettingsGroup.Preview, "Windows 문서 화면과 칸칸 문서 미리보기", () => PreviewPanel.DocumentPreview,
+                dialog.Toggle(SettingsGroup.Preview, L.T("Windows 문서 화면과 칸칸 문서 미리보기"), () => PreviewPanel.DocumentPreview,
                     value => { PreviewPanel.DocumentPreview = value; RefreshPreview(); }, true);
-                dialog.Note(SettingsGroup.Preview, "문서는 칸칸이 먼저 직접 읽어 보여 줘요(엑셀 = 첫 시트 표 그림 · 한글 = 저장된 미리보기 글 · PDF = 쪽 그림) → 휠로 확대, 확대한 뒤 끌어서 이동. 직접 못 읽는 문서는 이 PC 프로그램(Office·한글·PDF 보기)의 Windows 문서 화면을 빌려 쓰고, 미리보기 위 '원래 보기'를 눌러도 바꿀 수 있어요(그 화면은 휠 확대·끌기가 안 돼요).");
+                dialog.Note(SettingsGroup.Preview, L.T("문서는 칸칸이 먼저 직접 읽어 보여 줘요(엑셀 = 첫 시트 표 그림 · 한글 = 저장된 미리보기 글 · PDF = 쪽 그림) → 휠로 확대, 확대한 뒤 끌어서 이동. 직접 못 읽는 문서는 이 PC 프로그램(Office·한글·PDF 보기)의 Windows 문서 화면을 빌려 쓰고, 미리보기 위 '원래 보기'를 눌러도 바꿀 수 있어요(그 화면은 휠 확대·끌기가 안 돼요)."));
 
                 var favoritesGroup = SettingsGroup.Favorites;
-                dialog.Toggle(favoritesGroup, "즐겨찾기 색과 아이콘 표시", () => favoriteStyles,
+                dialog.Toggle(favoritesGroup, L.T("즐겨찾기 색과 아이콘 표시"), () => favoriteStyles,
                     value => { favoriteStyles = value; FillTree(); }, true);
-                dialog.Toggle(favoritesGroup, "즐겨찾기를 그룹으로 모아 표시", () => favoriteGroups,
+                dialog.Toggle(favoritesGroup, L.T("즐겨찾기를 그룹으로 모아 표시"), () => favoriteGroups,
                     value => { favoriteGroups = value; FillTree(); }, true);
-                dialog.Toggle(favoritesGroup, "많이 연 폴더를 즐겨찾기 위에 '자주 가는 폴더'로 추천", () => SuggestFrequent,
+                dialog.Toggle(favoritesGroup, L.T("많이 연 폴더를 즐겨찾기 위에 '자주 가는 폴더'로 추천"), () => SuggestFrequent,
                     value => { SuggestFrequent = value; FillTree(); }, true);
-                dialog.ActionRow(favoritesGroup, "자주 가는 폴더 기록 지우기", () => { visits.Clear(); FillTree(); },
-                    () => visits.Count + "곳 기록");
-                dialog.Toggle(panesGroup, "최소화하거나 안 보이는 칸은 새로 고침 쉬기 (보이면 한 번에)", () => FileRows.PauseHidden,
+                dialog.ActionRow(favoritesGroup, L.T("자주 가는 폴더 기록 지우기"), () => { visits.Clear(); FillTree(); },
+                    () => L.F("{0}곳 기록", visits.Count));
+                dialog.Toggle(panesGroup, L.T("최소화하거나 안 보이는 칸은 새로 고침 쉬기 (보이면 한 번에)"), () => FileRows.PauseHidden,
                     value => FileRows.PauseHidden = value, true);
-                dialog.Toggle(panesGroup, "내 PC에서 숨긴 드라이브도 보기 (빈 CD·카드리더·앱 임시 드라이브)", () => DriveFilter.ShowHidden,
+                dialog.Toggle(panesGroup, L.T("내 PC에서 숨긴 드라이브도 보기 (빈 CD·카드리더·앱 임시 드라이브)"), () => DriveFilter.ShowHidden,
                     value => { DriveFilter.ShowHidden = value; DriveFilter.RaiseChanged(); }, false, null,
-                    "내 PC 목록은 넣은 게 없는 CD·카드리더, 장치에 딸린 1MB 미만 가상 CD, 앱이 임시로 만든 가상 드라이브(프로그램 데이터·Windows·임시 폴더를 가리키는 것)를 숨겨요.\n"
-                    + "그런 드라이브를 직접 열어 봐야 할 때 켜세요. 끄면 다시 숨겨요. 카드·디스크를 넣으면 꺼 둔 채로도 바로 나타나요.\n"
-                    + "네트워크 드라이브와 내 폴더를 가리키는 가상 드라이브는 늘 보여요.");
-                dialog.Toggle(panesGroup, "닫은 탭 되살리기", () => ReopenTabs, value => ReopenTabs = value, true,
-                    () => "닫은 탭 되살리기 (" + ShortcutLabel(Shortcuts.ReopenTab) + ")");
-                dialog.Toggle(panesGroup, "파일이 수천 개인 폴더는 정렬을 뒤에서 (화면 안 멈춤)", () => FileRows.BackgroundSort,
+                    L.T("내 PC 목록은 넣은 게 없는 CD·카드리더, 장치에 딸린 1MB 미만 가상 CD, 앱이 임시로 만든 가상 드라이브(프로그램 데이터·Windows·임시 폴더를 가리키는 것)를 숨겨요.\n그런 드라이브를 직접 열어 봐야 할 때 켜세요. 끄면 다시 숨겨요. 카드·디스크를 넣으면 꺼 둔 채로도 바로 나타나요.\n네트워크 드라이브와 내 폴더를 가리키는 가상 드라이브는 늘 보여요."));
+                dialog.Toggle(panesGroup, L.T("닫은 탭 되살리기"), () => ReopenTabs, value => ReopenTabs = value, true,
+                    () => L.T("닫은 탭 되살리기") + " (" + ShortcutLabel(Shortcuts.ReopenTab) + ")");
+                dialog.Toggle(panesGroup, L.T("파일이 수천 개인 폴더는 정렬을 뒤에서 (화면 안 멈춤)"), () => FileRows.BackgroundSort,
                     value => FileRows.BackgroundSort = value, true);
-                dialog.Toggle(SettingsGroup.Files, "F5 옆 칸으로 복사 · F6 옆 칸으로 이동 (고른 게 없으면 F5=새로 고침)", () => SendWithF5F6,
+                dialog.Toggle(SettingsGroup.Files, L.T("F5 옆 칸으로 복사 · F6 옆 칸으로 이동 (고른 게 없으면 F5=새로 고침)"), () => SendWithF5F6,
                     value => SendWithF5F6 = value, true);
-                dialog.ActionRow(SettingsGroup.Files, "오른쪽 메뉴 순서 바꾸기…", () => { if (MenuOrderDialog.Show(dialog)) dialog.Keep("메뉴"); },
-                    () => FileRows.MenuOrder.Count > 0 ? "바꾼 순서" : "처음 순서", () => FileRows.MenuOrder = new List<string>());
-                dialog.Toggle(SettingsGroup.Preview, "파일을 빨리 넘길 땐 미리보기 건너뛰고 멈추면 표시", () => PreviewWaitStill,
+                dialog.ActionRow(SettingsGroup.Files, L.T("오른쪽 메뉴 순서 바꾸기…"), () => { if (MenuOrderDialog.Show(dialog)) dialog.Keep(L.T("메뉴")); },
+                    () => FileRows.MenuOrder.Count > 0 ? L.T("바꾼 순서") : L.T("처음 순서"), () => FileRows.MenuOrder = new List<string>());
+                dialog.Toggle(SettingsGroup.Preview, L.T("파일을 빨리 넘길 땐 미리보기 건너뛰고 멈추면 표시"), () => PreviewWaitStill,
                     value => PreviewWaitStill = value, true);
-                dialog.Toggle(SettingsGroup.Preview, "원드라이브 '온라인 전용' 파일은 썸네일 때문에 내려받지 않기", () => ShellThumbs.CloudSafe,
+                dialog.Toggle(SettingsGroup.Preview, L.T("원드라이브 '온라인 전용' 파일은 썸네일 때문에 내려받지 않기"), () => ShellThumbs.CloudSafe,
                     value => ShellThumbs.CloudSafe = value, true);
-                dialog.Toggle(SettingsGroup.Files, "이름 바꾸기(F2) 때 확장자 빼고 이름만 선택", () => FileRows.RenameNameOnly,
+                dialog.Toggle(SettingsGroup.Files, L.T("이름 바꾸기(F2) 때 확장자 빼고 이름만 선택"), () => FileRows.RenameNameOnly,
                     value => FileRows.RenameNameOnly = value, true);
-                dialog.Toggle(favoritesGroup, "앱을 열면 시작 화면 표시", () => showDashboard,
+                dialog.Toggle(favoritesGroup, L.T("앱을 열면 시작 화면 표시"), () => showDashboard,
                     value => showDashboard = value, true);
-                dialog.ActionRow(favoritesGroup, "시작 화면 열기", () => { afterClose = ShowDashboard; dialog.Close(); });
-                dialog.Toggle(panesGroup, "다음 실행 때 탭의 스크롤·선택 복원", () => restoreTabViews,
+                dialog.ActionRow(favoritesGroup, L.T("시작 화면 열기"), () => { afterClose = ShowDashboard; dialog.Close(); });
+                dialog.Toggle(panesGroup, L.T("다음 실행 때 탭의 스크롤·선택 복원"), () => restoreTabViews,
                     value => restoreTabViews = value, true);
-                dialog.Note(favoritesGroup, "즐겨찾기와 작업 세트는 각 메뉴에서 바로 열 수 있어요.");
-                dialog.ActionRow(favoritesGroup, "즐겨찾기 정리", () => ManageFavorites(dialog), () => favorites.Count + "개");
-                dialog.ActionRow(favoritesGroup, "지금 화면을 작업 세트로 저장", () => SaveSetAs(dialog),
-                    () => Directory.GetFiles(Store.SetsDir, "*.txt").Length + "개 저장됨");
-                dialog.ActionRow(favoritesGroup, "설정 폴더 열기", OpenDataFolder);
+                dialog.Note(favoritesGroup, L.T("즐겨찾기와 작업 세트는 각 메뉴에서 바로 열 수 있어요."));
+                dialog.ActionRow(favoritesGroup, L.T("즐겨찾기 정리"), () => ManageFavorites(dialog), () => L.Count(favorites.Count));
+                dialog.ActionRow(favoritesGroup, L.T("지금 화면을 작업 세트로 저장"), () => SaveSetAs(dialog),
+                    () => L.F("{0}개 저장됨", Directory.GetFiles(Store.SetsDir, "*.txt").Length));
+                dialog.ActionRow(favoritesGroup, L.T("설정 폴더 열기"), OpenDataFolder);
                 // 단추(ActionRow)·'기본값으로 되돌리기'로 바뀌는 것
                 foreach (Pane pane in panes)
                 {
@@ -17316,10 +17301,10 @@ namespace KanKan
                     dialog.Hold(() => one.ListZoom, one.SetListZoom);
                 }
                 dialog.Hold(() => String.Join(",", FileColumns.Active.Select(i => i.ToString()).ToArray()),
-                    v => ApplyFileColumns(v.Split(',').Select(int.Parse).ToArray()), "열");
+                    v => ApplyFileColumns(v.Split(',').Select(int.Parse).ToArray()), L.T("열"));
                 dialog.Hold(() => String.Join("\n", FileRows.MenuOrder.ToArray()),
-                    v => FileRows.MenuOrder = v.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).ToList(), "메뉴");
-                dialog.Hold(Shortcuts.Snapshot, v => { Shortcuts.Restore(v); TodayKeyWarning = null; ShortcutsChanged(); }, "단축키");
+                    v => FileRows.MenuOrder = v.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).ToList(), L.T("메뉴"));
+                dialog.Hold(Shortcuts.Snapshot, v => { Shortcuts.Restore(v); TodayKeyWarning = null; ShortcutsChanged(); }, L.T("단축키"));
                 dialog.SelectGroup(group);
                 bool stored = false;
                 pendingSettings = dialog;   // 열려 있는 동안 SaveSession 은 쉼
@@ -17339,7 +17324,7 @@ namespace KanKan
         private void FindOpenFiles()
         {
             string folder;
-            using (var picker = new FolderBrowserDialog { Description = "다른 앱이 사용 중인 파일을 찾을 폴더를 고르세요.",
+            using (var picker = new FolderBrowserDialog { Description = L.T("다른 앱이 사용 중인 파일을 찾을 폴더를 고르세요."),
                 SelectedPath = Directory.Exists(Active.CurrentPath) ? Active.CurrentPath : "", ShowNewFolderButton = false })
             {
                 if (picker.ShowDialog(this) != DialogResult.OK) return;
@@ -17356,7 +17341,7 @@ namespace KanKan
 
         private static string FolderConnectionText(FolderConnectionState state)
         {
-            return state == FolderConnectionState.On ? "켜짐" : state == FolderConnectionState.Partial ? "일부만 연결됨" : "꺼짐";
+            return state == FolderConnectionState.On ? L.T("켜짐") : state == FolderConnectionState.Partial ? L.T("일부만 연결됨") : L.T("꺼짐");
         }
 
         private void RestoreFolderConnectionDefault(IWin32Window owner)
@@ -17368,8 +17353,8 @@ namespace KanKan
         {
             FolderConnectionState current = FolderConnection.GetState();
             item.Checked = current == FolderConnectionState.On;
-            item.Text = "모든 폴더를 칸칸 탐색기로 열기 · " +
-                (current == FolderConnectionState.On ? "켜짐" : current == FolderConnectionState.Partial ? "일부만 연결됨" : "꺼짐") + "…";
+            item.Text = L.T("모든 폴더를 칸칸 탐색기로 열기 · ") +
+                (current == FolderConnectionState.On ? L.T("켜짐") : current == FolderConnectionState.Partial ? L.T("일부만 연결됨") : L.T("꺼짐")) + "…";
         }
 
         // 고침1(12/7 검토 🔴2): 이름만(notepad.exe)으로 실행하면 Windows가 작업 폴더 등에서 같은 이름 파일을 먼저 고를 수 있음
@@ -17409,36 +17394,35 @@ namespace KanKan
                 catch (InvalidOperationException ex) { last = ex.Message; }
             }
             char end = name[name.Length - 1];
-            string particle = end >= 0xAC00 && end <= 0xD7A3 ? ((end - 0xAC00) % 28 != 0 ? "을" : "를") : "을(를)";
-            MessageBox.Show(this, name + particle + " 찾지 못했어요.\n" + (last != null ? "(" + last + ")\n" : "")
-                + "\nWindows 폴더와 앱 목록에서 찾아봤는데 없거나 열리지 않았어요.\nWindows 설정 > 앱 > 설치된 앱(또는 선택적 기능)에서 '" + name + "'이 깔려 있는지 확인해 주세요.",
-                name + " 열기 실패", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            string particle = L.English ? "" : end >= 0xAC00 && end <= 0xD7A3 ? ((end - 0xAC00) % 28 != 0 ? "을" : "를") : "을(를)";
+            MessageBox.Show(this, L.F("{0}{1} 찾지 못했어요.\n{2}\nWindows 폴더와 앱 목록에서 찾아봤는데 없거나 열리지 않았어요.\nWindows 설정 > 앱 > 설치된 앱(또는 선택적 기능)에서 '{3}'이 깔려 있는지 확인해 주세요.", name, particle, last != null ? "(" + last + ")\n" : "", name),
+                L.F("{0} 열기 실패", name), MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void ShowFolderConnection(bool restoreDefault, IWin32Window owner)
         {
             FolderConnectionState current = FolderConnection.GetState();
             string message = restoreDefault || current == FolderConnectionState.On
-                ? "Windows의 기본 폴더 열기를 이전 설정으로 되돌릴까요?"
-                : "바탕화면 등에서 폴더나 드라이브(C:, D:)를 더블클릭하면 칸칸 탐색기에서 열리게 할까요?\n\n이미 열린 Windows 탐색기 창 안의 이동과 Win+E는 그대로예요. 같은 메뉴에서 언제든 원래대로 되돌릴 수 있어요.";
+                ? L.T("Windows의 기본 폴더 열기를 이전 설정으로 되돌릴까요?")
+                : L.T("바탕화면 등에서 폴더나 드라이브(C:, D:)를 더블클릭하면 칸칸 탐색기에서 열리게 할까요?\n\n이미 열린 Windows 탐색기 창 안의 이동과 Win+E는 그대로예요. 같은 메뉴에서 언제든 원래대로 되돌릴 수 있어요.");
             bool enable = !restoreDefault && current != FolderConnectionState.On;
             if (!restoreDefault && current == FolderConnectionState.Partial)
             {
-                DialogResult action = MessageBox.Show(owner, "폴더나 드라이브 중 일부만 연결돼 있어요.\n\n예: 모두 연결\n아니요: 모두 해제\n취소: 그대로 두기",
-                    "Windows 폴더 열기 연결", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                DialogResult action = MessageBox.Show(owner, L.T("폴더나 드라이브 중 일부만 연결돼 있어요.\n\n예: 모두 연결\n아니요: 모두 해제\n취소: 그대로 두기"),
+                    L.T("Windows 폴더 열기 연결"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                 if (action == DialogResult.Cancel) return;
                 enable = action == DialogResult.Yes;
             }
-            else if (MessageBox.Show(owner, message, "Windows 폴더 열기 연결", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            else if (MessageBox.Show(owner, message, L.T("Windows 폴더 열기 연결"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             try
             {
                 if (restoreDefault) FolderConnection.RestoreOwnedLinks();
                 else FolderConnection.SetEnabled(enable);
-                status.Text = enable ? "기본 폴더 열기에 칸칸 탐색기를 연결했어요." : "이전 Windows 폴더 열기 설정을 복원했어요.";
+                status.Text = enable ? L.T("기본 폴더 열기에 칸칸 탐색기를 연결했어요.") : L.T("이전 Windows 폴더 열기 설정을 복원했어요.");
             }
             catch (Exception ex)
             {
-                MessageBox.Show(owner, ex.Message, "폴더 열기 연결 실패", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(owner, ex.Message, L.T("폴더 열기 연결 실패"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -17698,7 +17682,7 @@ namespace KanKan
                 var oldDiagrams = new List<Image>(layoutDiagrams.Values);
                 var oldGlyphs = new List<Image>(toolbarGlyphs.Values);
                 toolbarGlyphs.Clear();
-                lookButton.Image = ToolbarGlyph("보기");
+                lookButton.Image = ToolbarGlyph(L.T("보기"));
                 foreach (ToolStrip strip in Controls.OfType<ToolStrip>())
                     foreach (ToolStripButton button in strip.Items.OfType<ToolStripButton>())
                         if (button.Image != null) button.Image = ToolbarGlyph(HelpTable.Clean(button.Text));
@@ -17784,9 +17768,9 @@ namespace KanKan
             welcome.Padding = new Padding(10, 5, 8, 5);
             welcome.BackColor = ExplorerTheme.Banner;
             welcome.ForeColor = ExplorerTheme.Text;
-            var heading = new Label { Text = "ⓘ  처음 시작하기", Dock = DockStyle.Top, Height = 20, Font = new Font(Font, FontStyle.Bold) };
-            var steps = new Label { Text = "쓸 칸을 클릭하고 폴더를 더블클릭하세요.  + 탭으로 폴더를 더 열 수 있어요.", Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
-            var close = new RoundedButton { Text = "숨기기", Dock = DockStyle.Right, Width = 68, AccessibleName = "첫 사용 안내 숨기기" };
+            var heading = new Label { Text = L.T("ⓘ  처음 시작하기"), Dock = DockStyle.Top, Height = 20, Font = new Font(Font, FontStyle.Bold) };
+            var steps = new Label { Text = L.T("쓸 칸을 클릭하고 폴더를 더블클릭하세요.  + 탭으로 폴더를 더 열 수 있어요."), Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
+            var close = new RoundedButton { Text = L.T("숨기기"), Dock = DockStyle.Right, Width = 68, AccessibleName = L.T("첫 사용 안내 숨기기") };
             close.Click += delegate { SetWelcomeVisible(false); };
             var textArea = new Panel { Dock = DockStyle.Fill };
             textArea.Controls.Add(steps);
@@ -17840,8 +17824,8 @@ namespace KanKan
                 f.Font = new Font("Malgun Gothic", 9.5f);
                 Label l = new Label { UseMnemonic = false }; l.Text = prompt; l.SetBounds(12, 10, 416, 48);
                 TextBox t = new TextBox(); t.Text = value ?? ""; t.SetBounds(12, 64, 416, 26);
-                Button ok = new RoundedButton(); ok.Text = "확인"; ok.DialogResult = DialogResult.OK; ok.SetBounds(156, 102, 272, 36);
-                Button no = new RoundedButton(); no.Text = "취소"; no.DialogResult = DialogResult.Cancel; no.SetBounds(12, 102, 136, 36);
+                Button ok = new RoundedButton(); ok.Text = L.T("확인"); ok.DialogResult = DialogResult.OK; ok.SetBounds(156, 102, 272, 36);
+                Button no = new RoundedButton(); no.Text = L.T("취소"); no.DialogResult = DialogResult.Cancel; no.SetBounds(12, 102, 136, 36);
                 f.Controls.AddRange(new Control[] { l, t, ok, no });
                 f.AcceptButton = ok; f.CancelButton = no;
                 MainForm.ApplySkinTo(f);
@@ -17880,9 +17864,9 @@ namespace KanKan
 
     internal static class FavoriteStyle
     {
-        internal static readonly string[] IconNames = { "폴더", "별", "마름모", "원", "책갈피" };
+        internal static readonly string[] IconNames = { L.T("폴더"), L.T("별"), L.T("마름모"), L.T("원"), L.T("책갈피") };
         internal static readonly string[] Symbols = { "", "★ ", "◆ ", "● ", "▣ " };
-        internal static readonly string[] ColorNames = { "기본", "빨강", "주황", "초록", "파랑", "회색" };
+        internal static readonly string[] ColorNames = { L.T("기본"), L.T("빨강"), L.T("주황"), L.T("초록"), L.T("파랑"), L.T("회색") };
         private static readonly Color[] Colors = { Color.Empty, Color.FromArgb(0xE5, 0x53, 0x4B), Color.SaddleBrown, Color.FromArgb(0x3F, 0xB6, 0x8B), Color.DarkBlue, Color.FromArgb(0x8A, 0x94, 0xA3) };
 
         internal static string Clean(string text)
@@ -17926,7 +17910,7 @@ namespace KanKan
 
         internal StartDashboard(IEnumerable<string[]> favorites, IEnumerable<string[]> recent, bool useStyle, Action<string> open, Action<bool> showChanged = null)
         {
-            Text = "칸칸 탐색기 · 시작";
+            Text = L.T("칸칸 탐색기 · 시작");
             StartPosition = FormStartPosition.CenterParent;
             AutoScaleMode = AutoScaleMode.Dpi;
             ShowInTaskbar = false;
@@ -17936,29 +17920,29 @@ namespace KanKan
             ClientSize = new Size(720, 580);
             KeyPreview = true;
 
-            AddSection(0, "★ 즐겨찾기", favorites.Take(9).Select(a => new[] { FavoriteStyle.Caption(a, useStyle), a[1] }), open, "",
-                "아직 없어요 · 폴더 위 ☆를 누르면 여기에 생겨요");
-            AddSection(1, "최근 폴더", recent.Take(12).Select(a => new[] { Places.ShortName(a[1]), a[1] }), open, "folder", "아직 없어요");
+            AddSection(0, L.T("★ 즐겨찾기"), favorites.Take(9).Select(a => new[] { FavoriteStyle.Caption(a, useStyle), a[1] }), open, "",
+                L.T("아직 없어요 · 폴더 위 ☆를 누르면 여기에 생겨요"));
+            AddSection(1, L.T("최근 폴더"), recent.Take(12).Select(a => new[] { Places.ShortName(a[1]), a[1] }), open, "folder", L.T("아직 없어요"));
 
             var diskLines = new List<string>();
             foreach (DriveInfo disk in DriveInfo.GetDrives())
                 try
                 {
                     if (disk.DriveType == DriveType.Fixed && disk.IsReady)
-                        diskLines.Add(disk.Name + " " + PreviewPanel.FormatSize(disk.AvailableFreeSpace) + " 남음");
+                        diskLines.Add(L.F("{0} {1} 남음", disk.Name, PreviewPanel.FormatSize(disk.AvailableFreeSpace)));
                 }
                 catch (IOException) { } catch (UnauthorizedAccessException) { }
-            var disks = new Label { Text = "디스크 여유 공간   " + String.Join("   ·   ", diskLines), Dock = DockStyle.Bottom, Height = 30,
+            var disks = new Label { Text = L.T("디스크 여유 공간   ") + String.Join("   ·   ", diskLines), Dock = DockStyle.Bottom, Height = 30,
                 AutoEllipsis = true, Padding = new Padding(18, 6, 12, 0) };
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(16, 8, 16, 8) };
-            var close = new RoundedButton { Text = "닫기", Width = 88, Dock = DockStyle.Right, DialogResult = DialogResult.Cancel };
+            var close = new RoundedButton { Text = L.T("닫기"), Width = 88, Dock = DockStyle.Right, DialogResult = DialogResult.Cancel };
             close.Click += delegate { Close(); };
             bottom.Controls.Add(close);
             if (showChanged != null)
             {
                 // 다음부터 이 화면을 켤지 바로 고른다(설정 > 즐겨찾기 '앱을 열면 시작 화면 표시'와 같은 값).
-                var again = new CheckBox { Text = "앱을 열 때 이 화면 보기", Checked = true, AutoSize = true, Dock = DockStyle.Left,
-                    AccessibleName = "앱을 열 때 시작 화면 보기" };
+                var again = new CheckBox { Text = L.T("앱을 열 때 이 화면 보기"), Checked = true, AutoSize = true, Dock = DockStyle.Left,
+                    AccessibleName = L.T("앱을 열 때 시작 화면 보기") };
                 again.CheckedChanged += delegate { showChanged(again.Checked); };
                 bottom.Controls.Add(again);
             }
@@ -18095,22 +18079,22 @@ namespace KanKan
         {
             Result = new List<string[]>();
             foreach (string[] f in favs) Result.Add(Enumerable.Range(0, 5).Select(i => FavoriteStyle.At(f, i)).ToArray());
-            Text = "즐겨찾기 정리"; StartPosition = FormStartPosition.CenterParent;
+            Text = L.T("즐겨찾기 정리"); StartPosition = FormStartPosition.CenterParent;
             ClientSize = new Size(560, 380); Font = new Font("Malgun Gothic", 9.5f);
             MinimizeBox = false;
             list.SetBounds(12, 12, 420, 356);
             list.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             Controls.Add(list);
             int y = 12;
-            AddBtn("이름 바꾸기", ref y, delegate { Rename(); });
-            AddBtn("위로", ref y, delegate { MoveItem(-1); });
-            AddBtn("아래로", ref y, delegate { MoveItem(1); });
-            AddBtn("지우기", ref y, delegate { Remove(); });
-            AddBtn("그룹 지정", ref y, delegate { SetGroup(); });
-            AddBtn("색·아이콘", ref y, delegate { SetStyle(); });
+            AddBtn(L.T("이름 바꾸기"), ref y, delegate { Rename(); });
+            AddBtn(L.T("위로"), ref y, delegate { MoveItem(-1); });
+            AddBtn(L.T("아래로"), ref y, delegate { MoveItem(1); });
+            AddBtn(L.T("지우기"), ref y, delegate { Remove(); });
+            AddBtn(L.T("그룹 지정"), ref y, delegate { SetGroup(); });
+            AddBtn(L.T("색·아이콘"), ref y, delegate { SetStyle(); });
             y += 40;
-            Button ok = AddBtn("저장", ref y, null); ok.DialogResult = DialogResult.OK;
-            Button no = AddBtn("취소", ref y, null); no.DialogResult = DialogResult.Cancel;
+            Button ok = AddBtn(L.T("저장"), ref y, null); ok.DialogResult = DialogResult.OK;
+            Button no = AddBtn(L.T("취소"), ref y, null); no.DialogResult = DialogResult.Cancel;
             AcceptButton = ok; CancelButton = no;
             MainForm.ApplySkinTo(this);
             Refill(0);
@@ -18118,7 +18102,7 @@ namespace KanKan
 
         private Button AddBtn(string text, ref int y, EventHandler click)
         {
-            var b = new RoundedButton { Text = text, Kind = text == "지우기" ? Kind.Danger : Kind.Auto }; b.SetBounds(444, y, 104, 36);
+            var b = new RoundedButton { Text = text, Kind = L.Ko(text) == "지우기" ? Kind.Danger : Kind.Auto }; b.SetBounds(444, y, 104, 36);
             b.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             if (click != null) b.Click += click;
             Controls.Add(b); y += 40; return b;
@@ -18135,7 +18119,7 @@ namespace KanKan
         private void Rename()
         {
             int i = list.SelectedIndex; if (i < 0) return;
-            string n = InputBox.Show(this, "새 이름", "이름 바꾸기", Result[i][0]);
+            string n = InputBox.Show(this, L.T("새 이름"), L.T("이름 바꾸기"), Result[i][0]);
             if (n != null && n.Trim() != "") { Result[i][0] = FavoriteStyle.Clean(n); Refill(i); }
         }
 
@@ -18143,7 +18127,7 @@ namespace KanKan
         {
             int i = list.SelectedIndex;
             if (i < 0) return;
-            string value = InputBox.Show(this, "그룹 이름을 입력하세요. 비워 두면 그룹에서 빼요.", "즐겨찾기 그룹", Result[i][2]);
+            string value = InputBox.Show(this, L.T("그룹 이름을 입력하세요. 비워 두면 그룹에서 빼요."), L.T("즐겨찾기 그룹"), Result[i][2]);
             if (value != null) { Result[i][2] = FavoriteStyle.Clean(value); Refill(i); }
         }
 
@@ -18151,15 +18135,15 @@ namespace KanKan
         {
             int i = list.SelectedIndex;
             if (i < 0) return;
-            using (var dialog = new Form { Text = "즐겨찾기 색과 아이콘", ClientSize = new Size(330, 148),
+            using (var dialog = new Form { Text = L.T("즐겨찾기 색과 아이콘"), ClientSize = new Size(330, 148),
                 FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
                 ShowInTaskbar = false, MinimizeBox = false, MaximizeBox = false })
             {
                 string[] favorite = Result[i];
-                ComboBox color = StyleChoice(dialog, "색", FavoriteStyle.ColorNames, FavoriteStyle.Index(favorite, 3, FavoriteStyle.ColorNames.Length), 14);
-                ComboBox icon = StyleChoice(dialog, "아이콘", FavoriteStyle.IconNames, FavoriteStyle.Index(favorite, 4, FavoriteStyle.IconNames.Length), 53);
-                var ok = new RoundedButton { Text = "적용", DialogResult = DialogResult.OK };
-                var cancel = new RoundedButton { Text = "취소", DialogResult = DialogResult.Cancel };
+                ComboBox color = StyleChoice(dialog, L.T("색"), FavoriteStyle.ColorNames, FavoriteStyle.Index(favorite, 3, FavoriteStyle.ColorNames.Length), 14);
+                ComboBox icon = StyleChoice(dialog, L.T("아이콘"), FavoriteStyle.IconNames, FavoriteStyle.Index(favorite, 4, FavoriteStyle.IconNames.Length), 53);
+                var ok = new RoundedButton { Text = L.T("적용"), DialogResult = DialogResult.OK };
+                var cancel = new RoundedButton { Text = L.T("취소"), DialogResult = DialogResult.Cancel };
                 cancel.SetBounds(16, 100, 97, 36);
                 ok.SetBounds(121, 100, 193, 36);
                 dialog.Controls.AddRange(new Control[] { ok, cancel });
@@ -18222,7 +18206,7 @@ namespace KanKan
         private const int CacheVersion = 1;
         private const int QueueLimit = 16384;
         internal static readonly int[] RescanChoices = { 30, 180, 360 };
-        internal static readonly string[] RescanLabels = { "30분마다", "3시간마다", "6시간마다" };
+        internal static readonly string[] RescanLabels = { L.T("30분마다"), L.T("3시간마다"), L.T("6시간마다") };
         internal static int FullRescanMinutes = 180;
         private const FileAttributes Excluded = FileAttributes.Hidden | FileAttributes.System;
         private readonly string cachePath;
@@ -18244,7 +18228,7 @@ namespace KanKan
             get
             {
                 int total = driveTotal;
-                return total == 0 ? "" : string.Format("드라이브 {0}/{1} · ", driveNumber, total);
+                return total == 0 ? "" : string.Format(L.T("드라이브 {0}/{1} · "), driveNumber, total);
             }
         }
         public bool Indexing { get { return indexing; } }
@@ -18786,7 +18770,7 @@ namespace KanKan
             this.index = index;
             this.openFolder = openFolder;
             this.previewWaitStill = previewWaitStill;
-            Text = "PC 전체 파일 검색";
+            Text = L.T("PC 전체 파일 검색");
             StartPosition = FormStartPosition.CenterParent;
             AutoScaleMode = AutoScaleMode.Dpi;
             Size = LastSize.Width > 0 ? LastSize : new Size(960, 620);
@@ -18804,24 +18788,24 @@ namespace KanKan
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             Controls.Add(layout);
-            queryLabel = new Label { Text = "파일 또는 폴더 이름", AutoSize = true };
+            queryLabel = new Label { Text = L.T("파일 또는 폴더 이름"), AutoSize = true };
             layout.Controls.Add(queryLabel, 0, 0);
             query.BackColor = ExplorerTheme.Field;
             query.ForeColor = ForeColor;
-            query.AccessibleName = "파일 또는 폴더 이름";
+            query.AccessibleName = L.T("파일 또는 폴더 이름");
             var queryBox = new RoundedFilter(query) { Dock = DockStyle.Top, Height = Font.Height + 16, Margin = new Padding(0, 4, 0, 10) };
             layout.Controls.Add(queryBox, 0, 1);
             // 정렬·종류·기간(11/30 사용자 '날짜순 이름순 이런 거 고칠 수 있게') · 이름 칸 제목을 눌러도 정렬
             var opts = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, 8) };
             BuildContentControls(opts);
-            sortBox = OptBox(opts, "정렬", SortNames, sortMode);
-            kindBox = OptBox(opts, "종류", KindNames, kindMode);
-            periodBox = OptBox(opts, "바뀐 날", PeriodNames, periodMode);
+            sortBox = OptBox(opts, L.T("정렬"), SortNames, sortMode);
+            kindBox = OptBox(opts, L.T("종류"), KindNames, kindMode);
+            periodBox = OptBox(opts, L.T("바뀐 날"), PeriodNames, periodMode);
             sortBox.SelectedIndexChanged += delegate { sortMode = sortBox.SelectedIndex; ApplySort(); };
             kindBox.SelectedIndexChanged += delegate { kindMode = kindBox.SelectedIndex; FilterChanged(); };
             periodBox.SelectedIndexChanged += delegate { periodMode = periodBox.SelectedIndex; FilterChanged(); };
-            previewToggle = new PillToggle { Text = "미리보기 (F7)", AutoSize = true, Checked = PreviewOn, Font = Font,
-                                             MinimumSize = new Size(0, sortBox.Height), Margin = new Padding(0, 0, 0, 6), AccessibleName = "미리보기 켜기/끄기 (F7)" };
+            previewToggle = new PillToggle { Text = L.T("미리보기 (F7)"), AutoSize = true, Checked = PreviewOn, Font = Font,
+                                             MinimumSize = new Size(0, sortBox.Height), Margin = new Padding(0, 0, 0, 6), AccessibleName = L.T("미리보기 켜기/끄기 (F7)") };
             previewToggle.FlatAppearance.BorderColor = ExplorerTheme.Divider;
             previewToggle.CheckedChanged += delegate { if (previewToggle.Checked != PreviewOn) TogglePreview(); };
             opts.Controls.Add(previewToggle);
@@ -18856,11 +18840,11 @@ namespace KanKan
             grid.CellPainting += (s, e) => SafePaint.Guard("검색 표", delegate { PaintCell(s, e); });
             grid.CellMouseEnter += delegate(object s, DataGridViewCellEventArgs e) { SetHot(e.RowIndex); };
             grid.MouseLeave += delegate { SetHot(-1); };
-            AddColumn("이름", 230, false);
-            AddColumn("경로", 150, true);
-            AddColumn("크기", 85, false);
-            AddColumn("수정 날짜", 140, false);
-            AddColumn("찾은 글", 320, false);
+            AddColumn(L.T("이름"), 230, false);
+            AddColumn(L.T("경로"), 150, true);
+            AddColumn(L.T("크기"), 85, false);
+            AddColumn(L.T("수정 날짜"), 140, false);
+            AddColumn(L.T("찾은 글"), 320, false);
             grid.Columns[4].Visible = false;
             grid.Columns[4].DisplayIndex = 1;
             split.Dock = DockStyle.Fill;
@@ -18939,14 +18923,14 @@ namespace KanKan
                 catch (ExternalException) { }
             };
             var menu = MainForm.CreateSkinMenu();
-            menu.Items.Add("복사 (Ctrl+C)", null, delegate { CopySelected(false); });
-            menu.Items.Add("잘라내기 (Ctrl+X)", null, delegate { CopySelected(true); });
-            menu.Items.Add("경로 복사", null, delegate { CopyPaths(); });
+            menu.Items.Add(L.T("복사 (Ctrl+C)"), null, delegate { CopySelected(false); });
+            menu.Items.Add(L.T("잘라내기 (Ctrl+X)"), null, delegate { CopySelected(true); });
+            menu.Items.Add(L.T("경로 복사"), null, delegate { CopyPaths(); });
             menu.Items.Add(new ToolStripSeparator());
             grid.KeyDown += delegate { menuRow = -1; };   // 키보드로 연 메뉴는 지금 줄
-            menu.Items.Add("들어 있는 폴더를 칸에서 열기", null, delegate { Open(menuRow >= 0 ? menuRow : SelectedRow(), true); });
+            menu.Items.Add(L.T("들어 있는 폴더를 칸에서 열기"), null, delegate { Open(menuRow >= 0 ? menuRow : SelectedRow(), true); });
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("속성", null, delegate { Native.ShowProperties(this, SelectedPaths()); });   // 12/7
+            menu.Items.Add(L.T("속성"), null, delegate { Native.ShowProperties(this, SelectedPaths()); });   // 12/7
             menu.Opening += delegate(object sender, System.ComponentModel.CancelEventArgs e)
             {
                 var mouse = grid.PointToClient(Cursor.Position);
@@ -19126,7 +19110,7 @@ namespace KanKan
             if (paths.Length == 0) return;
             try { Clipboard.SetText(String.Join(Environment.NewLine, paths)); }
             catch (ExternalException) { return; }
-            ShowNotice(string.Format("{0:N0}개 경로를 복사했습니다", paths.Length));
+            ShowNotice(string.Format(L.T("{0:N0}개 경로를 복사했습니다"), paths.Length));
         }
 
         private void ShowNotice(string message)
@@ -19210,13 +19194,13 @@ namespace KanKan
         }
 
         // ── 정렬·종류·기간 (창을 닫았다 열어도 칸칸이 켜져 있는 동안 기억) ──
-        static readonly string[] SortNames = { "찾은 순", "이름 ㄱ→ㅎ", "이름 ㅎ→ㄱ", "날짜 최신 먼저", "날짜 오래된 먼저", "크기 큰 것 먼저", "크기 작은 것 먼저", "경로 ㄱ→ㅎ", "경로 ㅎ→ㄱ" };
-        static readonly string[] KindNames = { "전체", "폴더만", "파일만", "문서(한글·워드·글)", "엑셀", "PDF", "파워포인트", "사진", "도면(CAD)", "동영상", "압축" };
+        static readonly string[] SortNames = { L.T("찾은 순"), L.T("이름 ㄱ→ㅎ"), L.T("이름 ㅎ→ㄱ"), L.T("날짜 최신 먼저"), L.T("날짜 오래된 먼저"), L.T("크기 큰 것 먼저"), L.T("크기 작은 것 먼저"), L.T("경로 ㄱ→ㅎ"), L.T("경로 ㅎ→ㄱ") };
+        static readonly string[] KindNames = { L.T("전체"), L.T("폴더만"), L.T("파일만"), L.T("문서(한글·워드·글)"), L.T("엑셀"), "PDF", L.T("파워포인트"), L.T("사진"), L.T("도면(CAD)"), L.T("동영상"), L.T("압축") };
         static readonly string[][] KindExts = { null, null, null,
             new[] { ".hwp", ".hwpx", ".doc", ".docx", ".txt", ".rtf", ".odt" }, new[] { ".xls", ".xlsx", ".xlsm", ".xlsb", ".csv", ".cell" }, new[] { ".pdf" },
             new[] { ".ppt", ".pptx", ".show" }, new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic", ".tif", ".tiff" },
             new[] { ".dwg", ".dxf", ".dwf" }, new[] { ".mp4", ".avi", ".mkv", ".mov", ".wmv" }, new[] { ".zip", ".7z", ".rar", ".alz", ".egg" } };
-        static readonly string[] PeriodNames = { "언제든", "오늘", "7일 안", "30일 안", "1년 안" };
+        static readonly string[] PeriodNames = { L.T("언제든"), L.T("오늘"), L.T("7일 안"), L.T("30일 안"), L.T("1년 안") };
         static int sortMode, kindMode, periodMode;
         private ComboBox sortBox, kindBox, periodBox;
         private List<SearchEntry> foundOrder = new List<SearchEntry>();
@@ -19288,7 +19272,7 @@ namespace KanKan
                 case 8: list.Sort((a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(b.Path, a.Path)); break;
             }
             results = list;
-            string[] titles = { "이름", "경로", "크기", "수정 날짜" };
+            string[] titles = { L.T("이름"), L.T("경로"), L.T("크기"), L.T("수정 날짜") };
             int[][] pairs = { new[] { 1, 2 }, new[] { 7, 8 }, new[] { 5, 6 }, new[] { 3, 4 } };
             for (int c = 0; c < titles.Length && c < grid.Columns.Count; c++)
                 grid.Columns[c].HeaderText = titles[c] + (sortMode == pairs[c][0] ? (c == 3 ? " ▼" : " ▲") : sortMode == pairs[c][1] ? (c == 3 ? " ▲" : " ▼") : "");
@@ -19351,13 +19335,13 @@ namespace KanKan
             if (ContentMode) { UpdateContentStatus(); return; }
             progress.Visible = scan != null ? !scan.Done : index.Indexing;
             if (progress.Visible) progress.Invalidate();
-            string message = query.Text.Trim().Length == 0 && !HasFilter ? "이름의 일부를 입력하세요. (종류·바뀐 날만 골라도 찾아요)" :
-                searched == null ? "검색 중…" :
-                total > ResultLimit ? string.Format("{0:N0}개 중 {1:N0}개 표시 · 이름을 더 입력하면 좁힐 수 있어요", total, ResultLimit) :
-                string.Format("검색 결과 {0:N0}개", total);
+            string message = query.Text.Trim().Length == 0 && !HasFilter ? L.T("이름의 일부를 입력하세요. (종류·바뀐 날만 골라도 찾아요)") :
+                searched == null ? L.T("검색 중…") :
+                total > ResultLimit ? string.Format(L.T("{0:N0}개 중 {1:N0}개 표시 · 이름을 더 입력하면 좁힐 수 있어요"), total, ResultLimit) :
+                string.Format(L.T("검색 결과 {0:N0}개"), total);
             if (notice != null && DateTime.UtcNow < noticeUntil) message = notice + " · " + message;
             if (scan != null) { status.Text = ScanStatus(message); return; }
-            status.Text = index.Indexing ? string.Format("PC 색인 만드는 중 · {0}{1:N0}개 확인 · {2}", index.DriveProgress, index.Count, message) : message;
+            status.Text = index.Indexing ? string.Format(L.T("PC 색인 만드는 중 · {0}{1:N0}개 확인 · {2}"), index.DriveProgress, index.Count, message) : message;
         }
 
         private void CellValue(object sender, DataGridViewCellValueEventArgs e)
@@ -19396,7 +19380,7 @@ namespace KanKan
             {
                 if (!(ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException ||
                     ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception)) throw;
-                MessageBox.Show(this, "항목을 열 수 없어요.\n" + item.Path, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, L.F("항목을 열 수 없어요.\n{0}", item.Path), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
     }
@@ -19589,7 +19573,7 @@ namespace KanKan
                 hidden.Remove(hwnd);
                 try { Call(win, "Quit"); } catch { }
                 if (IsWindow(hwnd)) PostMessage(hwnd, 0x0010, IntPtr.Zero, IntPtr.Zero);   // 안 닫혔으면 닫기(WM_CLOSE)
-                Program.Log("브라우저 폴더 → 칸칸: " + (testBrowser ? "시험" : lastApp) + " (파일 고름)");
+                Program.Log("브라우저 폴더 → 칸칸: " + (testBrowser ? L.T("시험") : lastApp) + " (파일 고름)");
             };
             t.Start();
         }
@@ -19826,7 +19810,7 @@ namespace KanKan
             Application.ThreadException += delegate (object s, System.Threading.ThreadExceptionEventArgs e)
             {
                 Log("오류: " + e.Exception);
-                MessageBox.Show("문제가 생겼지만 계속 쓸 수 있어요.\n(기록: data\\error.log)\n\n" + e.Exception.Message, "칸칸 탐색기");
+                MessageBox.Show(L.F("문제가 생겼지만 계속 쓸 수 있어요.\n(기록: data\\error.log)\n\n{0}", e.Exception.Message), L.T("칸칸 탐색기"));
             };
             // 12/1: 엣지가 드라이브 맨 위 폴더를 "D:\" 로 넘기면 D:" 로 들어와 경로를 버리고 칸칸이 하나 더 떴음 → 바로잡아 읽음
             string folder, select;

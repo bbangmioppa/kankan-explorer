@@ -27,7 +27,7 @@ namespace KanKan
         internal static string CreateShortcut(string target, string folder)
         {
             string name = Path.GetFileName(target.TrimEnd('\\', '/'));
-            string link = ZipWork.FreeName(folder, name + " - 바로 가기", ".lnk");
+            string link = ZipWork.FreeName(folder, L.F("{0} - 바로 가기", name), ".lnk");
             object shell = new ShellLink();
             try
             {

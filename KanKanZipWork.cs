@@ -38,7 +38,7 @@ namespace KanKan
         {
             string path = (sources.Length == 1 ? sources[0] : folder).TrimEnd('\\', '/');
             string name = sources.Length == 1 && !Directory.Exists(path) ? Path.GetFileNameWithoutExtension(path) : Path.GetFileName(path);
-            return String.IsNullOrEmpty(name) || name.IndexOf(':') >= 0 ? "압축 파일" : name;
+            return String.IsNullOrEmpty(name) || name.IndexOf(':') >= 0 ? L.T("압축 파일") : name;
         }
 
         private sealed class Item { public string Path, Name; }
@@ -80,7 +80,7 @@ namespace KanKan
                     current = source;
                     string name = Path.GetFileName(source.TrimEnd('\\', '/'));
                     if (File.Exists(source)) { items.Add(new Item { Path = source, Name = name }); total += new FileInfo(source).Length; continue; }
-                    if (!Directory.Exists(source)) { result.Error = "'" + name + "'을(를) 찾지 못했어요."; return result; }
+                    if (!Directory.Exists(source)) { result.Error = L.F("'{0}'을(를) 찾지 못했어요.", name); return result; }
                     var stack = new Stack<KeyValuePair<DirectoryInfo, string>>();
                     stack.Push(new KeyValuePair<DirectoryInfo, string>(new DirectoryInfo(source), name + "/"));
                     while (stack.Count > 0)
@@ -143,7 +143,7 @@ namespace KanKan
             }
             catch (Exception ex)
             {
-                result.Error = "압축 파일을 만들지 않았어요.\n" + (current.Length > 0 ? "'" + Path.GetFileName(current.TrimEnd('\\')) + "' · " : "") + ex.Message;
+                result.Error = L.F("압축 파일을 만들지 않았어요.\n{0}{1}", (current.Length > 0 ? "'" + Path.GetFileName(current.TrimEnd('\\')) + "' · " : ""), ex.Message);
             }
             finally { if (temp != null) Cleanup(() => { if (File.Exists(temp)) File.Delete(temp); }); }
             return result;
@@ -176,7 +176,7 @@ namespace KanKan
             {
                 if (cancelled()) { result.Cancelled = true; break; }
                 string error = ExtractOne(zip, parent, cancelled, progress, result);
-                if (error != null) { result.Error = "'" + Path.GetFileName(zip) + "' 을(를) 풀지 않았어요.\n" + error; break; }
+                if (error != null) { result.Error = L.F("'{0}' 을(를) 풀지 않았어요.\n{1}", Path.GetFileName(zip), error); break; }
             }
             return result;
         }
@@ -188,9 +188,9 @@ namespace KanKan
             {
                 ZipListing listing = ZipPeek.Read(zipPath, cancelled);
                 if (listing.Problem != null) return listing.Problem;
-                if (listing.Capped) return "안에 든 파일이 너무 많아요. 다른 압축 프로그램으로 풀어 주세요.";
+                if (listing.Capped) return L.T("안에 든 파일이 너무 많아요. 다른 압축 프로그램으로 풀어 주세요.");
                 var locked = new HashSet<string>(listing.Entries.Where(e => e.Encrypted).Select(e => e.Name), StringComparer.Ordinal);
-                if (listing.Files > 0 && locked.Count >= listing.Files) return "암호가 걸린 압축이에요. 압축 프로그램에서 암호를 넣고 풀어 주세요.";
+                if (listing.Files > 0 && locked.Count >= listing.Files) return L.T("암호가 걸린 압축이에요. 압축 프로그램에서 암호를 넣고 풀어 주세요.");
                 string zone = null;
                 try { zone = RecentDownload.ReadZone(zipPath); } catch (Exception) { }
                 temp = Path.Combine(parent, "~kk" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".tmp");
@@ -237,13 +237,13 @@ namespace KanKan
                             }
                         }
                         if (cancelled()) break;
-                        if (wrote != entry.Length) return "압축 파일이 깨졌어요(" + Path.GetFileName(destination) + ").";
+                        if (wrote != entry.Length) return L.F("압축 파일이 깨졌어요({0}).", Path.GetFileName(destination));
                         try { File.SetLastWriteTime(destination, entry.LastWriteTime.LocalDateTime); } catch (Exception) { }
                         MarkZone(destination, zone, zipPath);
                     }
                 if (cancelled()) { result.Cancelled = true; return null; }
                 string baseName = Path.GetFileNameWithoutExtension(zipPath).TrimEnd(' ', '.');
-                if (baseName.Length == 0) baseName = "압축 풀기";
+                if (baseName.Length == 0) baseName = L.T("압축 풀기");
                 string final = null;
                 for (int tries = 0; ; tries++)
                 {
@@ -257,7 +257,7 @@ namespace KanKan
                 return null;
             }
             catch (OperationCanceledException) { result.Cancelled = true; return null; }
-            catch (InvalidDataException) { return "압축 파일이 깨졌거나 칸칸이 못 푸는 방식이에요."; }
+            catch (InvalidDataException) { return L.T("압축 파일이 깨졌거나 칸칸이 못 푸는 방식이에요."); }
             catch (Exception ex) { return ex.Message; }
             finally { if (temp != null) Cleanup(() => { if (Directory.Exists(temp)) Directory.Delete(temp, true); }); }
         }
@@ -294,7 +294,7 @@ namespace KanKan
     {
         private readonly Label line = new Label { UseMnemonic = false, AutoEllipsis = true };
         private readonly ProgressBar bar = new ProgressBar { Maximum = 1000 };
-        private readonly RoundedButton stop = new RoundedButton { Text = "취소" };
+        private readonly RoundedButton stop = new RoundedButton { Text = L.T("취소") };
         private volatile bool cancel;
         private Thread work;
         private int shown = Environment.TickCount - 1000;
@@ -313,7 +313,7 @@ namespace KanKan
             line.SetBounds(14, 12, 392, 22);
             bar.SetBounds(14, 40, 392, 18);
             stop.SetBounds(310, 70, 96, 36);
-            line.Text = "준비 중…";
+            line.Text = L.T("준비 중…");
             Controls.AddRange(new Control[] { line, bar, stop });
             CancelButton = stop;
             stop.Click += delegate { Stop(); };
@@ -327,7 +327,7 @@ namespace KanKan
             MainForm.ApplySkinTo(this);
         }
 
-        private void Stop() { cancel = true; stop.Enabled = false; line.Text = "멈추는 중…"; }
+        private void Stop() { cancel = true; stop.Enabled = false; line.Text = L.T("멈추는 중…"); }
 
         internal static ZipProgressForm Start(Form owner, string title, Func<Func<bool>, Action<long, long, string>, ZipResult> job, Action<ZipResult> done)
         {

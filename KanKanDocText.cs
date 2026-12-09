@@ -401,14 +401,14 @@ namespace KanKan
         internal string Skipped()
         {
             var parts = new List<string>();
-            if (Locked > 0) parts.Add("암호 " + Locked);
-            if (NoText > 0) parts.Add("글자 없는 PDF(스캔) " + NoText);
-            if (Unreadable > 0) parts.Add("못 읽음 " + Unreadable);
-            if (TooBig > 0) parts.Add("60MB 넘음 " + TooBig);
-            if (Online > 0) parts.Add("온라인 전용 " + Online);
-            if (OtherFormat > 0) parts.Add("옛 형식·PPT 등 " + OtherFormat);
-            if (Partial > 0) parts.Add("앞부분만 " + Partial);
-            if (FoldersFailed > 0) parts.Add("못 연 폴더 " + FoldersFailed);
+            if (Locked > 0) parts.Add(L.F("암호 {0}", Locked));
+            if (NoText > 0) parts.Add(L.F("글자 없는 PDF(스캔) {0}", NoText));
+            if (Unreadable > 0) parts.Add(L.F("못 읽음 {0}", Unreadable));
+            if (TooBig > 0) parts.Add(L.F("60MB 넘음 {0}", TooBig));
+            if (Online > 0) parts.Add(L.F("온라인 전용 {0}", Online));
+            if (OtherFormat > 0) parts.Add(L.F("옛 형식·PPT 등 {0}", OtherFormat));
+            if (Partial > 0) parts.Add(L.F("앞부분만 {0}", Partial));
+            if (FoldersFailed > 0) parts.Add(L.F("못 연 폴더 {0}", FoldersFailed));
             return String.Join(" · ", parts.ToArray());
         }
     }

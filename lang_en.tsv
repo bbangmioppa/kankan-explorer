@@ -1,0 +1,1855 @@
+# 칸칸 영어 사전: 한국어 원문<TAB>English  (줄바꿈 \n · 탭 \t · 역슬래시 \\). 짝이 없으면 한국어로 보여요. 이 파일을 data\lang\en.tsv 로 복사해 글자를 고치면 그쪽이 먼저 쓰여요.
+닫기	Close
+공유 폴더 삭제 안내 닫기	Close shared folder deletion notice
+{0}번 칸	Pane {0}
+이 드라이브가 응답하지 않아요\n	This drive isn't responding\n
+응답 없는 다른 드라이브들 때문에 아직 못 열었어요\n	Couldn't open yet because other drives aren't responding\n
+다시 시도	Retry
+드라이브	Drive
+열기	Open
+새 탭에서 열기	Open in new tab
+경로 복사	Copy path
+속성	Properties
+용량을 읽지 못했어요	Couldn't read capacity
+{0} 남음 / 전체 {1} ({2}% 사용)	{0} free of {1} ({2}% used)
+{0} 속성	{0} Properties
+이름	Name
+수정한 날짜	Date modified
+종류	Type
+크기	Size
+만든 날짜	Date created
+확장자	Extension
+경로	Path
+메모	Note
+목록 열 설정	List column settings
+체크한 열만 표시돼요. 위로·아래로 순서를 바꿀 수 있어요.	Only checked columns are shown. You can move them up or down to reorder.
+위로	Move up
+아래로	Move down
+기본값	Default
+취소	Cancel
+저장	Save
+다른 앱에서 연 파일 찾기	Find files open in other apps
+파일 이름	File name
+폴더	Folder
+사용 중인 프로그램	Used by
+들어 있는 폴더 열기	Open containing folder
+새 폴더	New folder
+새 텍스트 문서	New Text Document
+새 Excel 통합 문서	New Excel Workbook
+지우기	Clear
+검색어 지우기	Clear search
+이름 찾기	Find by name
+열 설정	Columns
+파일 목록 열 설정	File list column settings
+열 설정: 목록에 보일 날짜·종류·크기 칸을 고를 때	Column settings: choose which columns (date, type, size) to show in the list
+태그	Tags
+색 태그로 거르기	Filter by color tag
+모든 파일	All files
+{0}만 보기	Show only {0}
+다른 프로그램으로 열기…	Open with…
+폴더를 새 탭으로 열기	Open folder in new tab
+터미널에서 열기	Open in Terminal
+잘라내기 (Ctrl+X)	Cut (Ctrl+X)
+복사 (Ctrl+C)	Copy (Ctrl+C)
+붙여넣기 (Ctrl+V)	Paste (Ctrl+V)
+경로·이름 복사	Copy path / name
+전체 경로	Full path
+파일 이름만	File name only
+폴더 경로	Folder path
+되돌리기	Undo
+압축하기 (zip)	Compress (ZIP)
+압축 풀기 (새 폴더에)	Extract to new folder
+압축 파일 내용 보기 · 골라서 풀기…	View archive / extract selected…
+이름 바꾸기 (F2)	Rename (F2)
+이름 한꺼번에 바꾸기…	Batch rename…
+휴지통으로 보내기 (Delete)	Move to Recycle Bin (Delete)
+새로 만들기	New
+바로 가기…	Shortcut…
+오늘 날짜 폴더	Today's date folder
+바로 가기 만들기	Create shortcut
+새로 고침	Refresh
+즐겨찾기에 추가	Add to Favorites
+색 태그	Color tag
+메모 쓰기…	Write note…
+메모 지우기	Delete note
+이미지 빠른 편집 · 다른 파일로 저장	Quick image edit (save as new file)
+오른쪽으로 90도 회전	Rotate 90° right
+왼쪽으로 90도 회전	Rotate 90° left
+크기 바꾸기…	Resize…
+PNG로 변환	Convert to PNG
+JPG로 변환	Convert to JPG
+인쇄 목록에 담기	Add to print list
+폴더 크기 보기	Show folder size
+사진 찍은 날짜로 정리…	Organize by date taken…
+이 파일을 사용 중인 프로그램…	Programs using this file…
+속성 (Alt+Enter)	Properties (Alt+Enter)
+Windows 메뉴 더 보기…	More Windows options…
+「{0}」 안에 붙여넣기	Paste into "{0}"
+이 폴더 메모 고치기…	Edit folder note…
+이 폴더 메모 쓰기…	Add folder note…
+폴더 메모 지우기	Delete folder note
+지금 폴더에 새 {0} 파일을 만들고 이름을 바로 정해요.	Create a new {0} file in the current folder and name it right away.
+Excel 파일 (.xlsx)	Excel file (.xlsx)
+지금 폴더에 빈 Excel 파일을 만들고 이름을 바로 정해요.	Create a blank Excel file in the current folder and name it right away.
+지금 폴더에 새 폴더를 만들고 이름을 바로 정해요.	Create a new folder in the current folder and name it right away.
+파일이나 폴더로 바로 가는 아이콘을 지금 폴더에 만들어요.	Create a shortcut here that points to a file or folder.
+오늘 날짜(예: 2026-12-08) 이름의 폴더를 만들어요.	Create a folder named with today's date (e.g., 2026-12-08).
+바로 가기가 가리킬 파일·폴더의 전체 경로를 붙여 넣으세요.	Paste the full path of the file or folder this shortcut points to.
+압축하기	Compress
+압축 파일을 만들었어요	Archive created
+압축 풀기	Extract
+압축을 풀었어요	Files extracted
+에 붙일 한 줄 메모 (비우면 지워요)\n파일·폴더는 바뀌지 않고 설정 폴더(data)에만 저장돼요.	: one-line note (leave blank to clear)\nFiles and folders aren't modified; notes are saved only in the settings folder (data).
+파일을 불러오는 중…	Loading files…
+ / 전체 {0}개	 / {0} total
+{0} 태그만	{0} tag only
+가로 x 세로를 픽셀로 입력하세요. 새 파일로 저장돼요.	Enter width x height in pixels. Saved as a new file.
+이미지 크기 바꾸기	Resize image
+새 파일 또는 폴더 이름을 입력하세요.	Enter a new file or folder name.
+이름 바꾸기	Rename
+못 찾은 메모·태그 정리	Clean up missing notes and tags
+이름이 바뀌었거나 옮겨져 찾을 수 없는 폴더·파일의 메모예요. 새 자리를 알려 주면 다시 붙이고, 필요 없으면 지워요.	Notes for folders or files that can't be found because they were renamed or moved. Choose the new location to reattach, or delete if no longer needed.
+예전 위치	Previous location
+체크한 것 지우기	Delete checked
+새 자리 고르기…	Choose new location…
+(못 찾은 메모가 없어요)	(No missing notes)
+오른쪽 메뉴 순서 바꾸기	Reorder context menu
+▲ 위로	▲ Move up
+▼ 아래로	▼ Move down
+처음 순서	Default order
+구분선 자리는 그대로 두고\n항목 순서만 바뀌어요.	Lines stay put.\nOnly items move.
+첫 시트만	First sheet only
+모든 시트	All sheets
+시트 골라서	Select sheets
+칸칸 탐색기 · 인쇄 목록	KanKan Explorer · Print List
+프린터	Printer
+  엑셀 기본	  Excel default
+엑셀 시트 고르기…	Choose Excel sheet…
+파일 더 담기…	Add more files…
+목록에서 빼기	Remove from list
+모두 비우기	Clear all
+순서	Order
+엑셀 시트	Excel sheet
+상태	Status
+한꺼번에 인쇄	Print all
+인쇄 목록에 담을 파일	Files to add to print list
+시트 이름을 읽지 못했어요 (엑셀 없음?)	Couldn't read sheet names (Excel not installed?)
+확인	OK
+태그 없음	No tag
+빨강	Red
+주황	Orange
+노랑	Yellow
+초록	Green
+파랑	Blue
+회색	Gray
+{0} · 압축 파일 내용 (읽기 전용)	{0} · Archive contents (Read-only)
+↑ 위로	↑ Up
+압축 파일 안에서 위 폴더로	Go up one folder in the archive
+선택한 항목만 풀기…	Extract selected items…
+멈추는 중… 끝나면 닫아요.	Stopping… Will close when done.
+두 번 클릭하면 폴더 안으로 들어가요.	Double-click to open the folder.
+비어 있는 압축 파일이에요.	This archive is empty.
+멈추는 중…	Stopping…
+멈추기	Stop
+푸는 중…	Extracting…
+파일 미리보기	File preview
+목록에서 파일을 한 번 클릭하세요.\n파일을 열기 전에 내용이나 정보를 확인해요.	Click a file in the list once.\nCheck its contents or info before opening.
+이전 쪽	Previous page
+다음 쪽	Next page
+PDF 그림 다시 만들기	Regenerate PDF image
+작게	Zoom out
+작게 — 휠·Ctrl+휠로도 돼요	Zoom out — also works with mouse wheel or Ctrl+wheel
+크게	Zoom in
+크게 — 휠·Ctrl+휠로도 돼요	Zoom in — also works with mouse wheel or Ctrl+wheel
+맞춤	Fit
+맞춤 (Ctrl+0)	Fit (Ctrl+0)
+끌기	Drag
+큰 창	Large window
+큰 창에서 보기	View in large window
+원래 보기	Original view
+정보 보이기	Show info
+정보 숨기기	Hide info
+위의 제목과 파일 이름·크기·날짜를 숨길 때	Hide the title and file name, size, and date above
+파일 이름·크기·날짜를 화면에 계속 보고 싶을 때	Keep the file name, size, and date visible on screen
+확대 {0}%	Zoom {0}%
+지금은 끌면 화면 이동 — 누르면 글 선택	Dragging pans the view — click to select text
+지금은 끌면 글 선택 — 누르면 화면 이동	Dragging selects text — click to pan
+칸칸 보기	KanKan view
+휠로 확대·끌어서 이동	Scroll to zoom · drag to pan
+칸칸 설명	KanKan info
+칸칸이 못 그린 이유 보기	See why KanKan couldn't display this
+그래도 보기	View anyway
+파일이 커서 건너뛴 Windows 문서 화면을 열어요(몇 초 걸릴 수 있어요)	Open Windows document view (skipped for large file; may take a few seconds)
+Windows 문서 화면(서식 그대로 · 확대 안 됨)	Windows document view (original formatting · no zoom)
+Windows 그림	Windows image
+{0} / {1}쪽	Page {0} of {1}
+PDF 그림을 불러오는 중…	Loading PDF image…
+PDF 그림 못 만듦	Couldn't generate PDF image
+기본 · 맑은 화면	Default · Clear Light
+회사 · 서류함	Office · Filing Cabinet
+카페 · 라테	Cafe · Latte
+게임 · 네온	Gaming · Neon
+숲 · 산책	Forest · Walk
+야간 · 흑연	Night · Graphite
+바다 · 심해	Ocean · Deep Sea
+공방 · 테라코타	Studio · Terracotta
+벚꽃 · 봄날	Cherry Blossom · Spring
+도서관 · 종이	Library · Paper
+스킨 기본	Theme default
+또렷한 고딕 · Noto Sans KR	Crisp Sans · Noto Sans KR
+윈도우 고딕 · 맑은 고딕	Windows Sans · Malgun Gothic
+부드러운 명조 · Noto Serif KR	Soft Serif · Noto Serif KR
+맑은 흰색	Pure White
+청회색	Blue Gray
+따뜻한 크림	Warm Cream
+어두운 남색	Dark Navy
+차분한 녹색	Calm Green
+흑연	Graphite
+깊은 청록	Deep Teal
+따뜻한 살구	Warm Apricot
+연한 장밋빛	Soft Rose
+종이색	Paper
+청록	Teal
+커피	Coffee
+보라	Purple
+분홍	Pink
+깊은 파랑	Deep Blue
+테라코타	Terracotta
+칸칸 탐색기 · 스킨	KanKan Explorer · Theme
+스킨	Theme
+글꼴	Font
+배경	Background
+안내 배너	Info banner
+선택한 탭	Selected tab
+기본	Default
+{0}번 칸 선택 (Ctrl+{0})	Select pane {0} (Ctrl+{0})
+즐겨찾기에 추가 (Ctrl+D)	Add to Favorites (Ctrl+D)
++ 탭	+ Tab
+이 칸에 폴더 탭 추가 (Ctrl+T)	Add folder tab to this pane (Ctrl+T)
+더보기: 정렬 · 즐겨찾기 · 새 탭	More: Sort · Favorites · New tab
+위 폴더 (Alt+↑ / Backspace) · 드라이브 맨 위에서 누르면 내 PC	Up (Alt+↑ / Backspace) · Goes to This PC from drive root
+앞으로 (Alt+→ · 마우스 옆 앞 버튼)	Forward (Alt+→ · Mouse forward button)
+뒤로 (Alt+← · 마우스 옆 뒤 버튼)	Back (Alt+← · Mouse back button)
+이 칸의 이름을 입력하세요. 비워 두면 칸 번호를 표시해요.	Enter a name for this pane. Leave blank to show the pane number.
+칸 이름 바꾸기	Rename pane
+[고정] 	[Pinned] 
+같은 칸에 복제 (탭 더블클릭)	Duplicate in same pane (double-click tab)
+탭 고정 해제	Unpin tab
+탭 고정	Pin tab
+탭 닫기 (Ctrl+W, 가운데 클릭)	Close tab (Ctrl+W, middle-click)
+다른 탭 닫기 (고정 탭 유지)	Close other tabs (keep pinned)
+탭 색	Tab color
+폴더 경로 복사	Copy folder path
+칸 이름 바꾸기…	Rename pane…
+설정 저장	Save settings
+바꾼 설정을 저장할까요?	Save changes to settings?
+저장 안 함	Don't save
+칸·탭	Panes · Tabs
+보기·스킨	View · Themes
+파일 작업	File actions
+검색	Search
+미리보기	Preview
+즐겨찾기·작업 세트	Favorites · Work sets
+칸칸 탐색기 · 설정	KanKan Explorer · Settings
+기본값으로 되돌리기	Reset to defaults
+칸 배치	Pane layout
+1칸	1 pane
+좌우 2칸	2 panes (side by side)
+상하 2칸	2 panes (top and bottom)
+왼쪽 큰 3칸	3 panes (large left)
+위쪽 큰 3칸	3 panes (large top)
+4칸	4 panes
+줄 구분 보기 (F8)	Show row dividers (F8)
+파일 미리보기 (F7)	File preview (F7)
+다른 폴더는 자동으로 새 탭에 열기	Automatically open other folders in a new tab
+보기 방식	View mode
+줄 구분 목록	List with row dividers
+자세히 보기	Details
+간단한 목록	Compact list
+작은 아이콘	Small icons
+보통 아이콘	Medium icons
+큰 아이콘	Large icons
+아주 큰 아이콘	Extra large icons
+타일	Tiles
+콘텐츠	Content
+줄 없는 목록	Plain list
+Windows 기본 보기 (가상 폴더·시스템 연동)	Windows default view (virtual folders · system integration)
+즐겨찾기(&F)	&Favorites
+최근 폴더(&R)	&Recent Folders
+작업 세트(&S)	Work &Sets
+왼쪽 폴더 나무 보이기 (F9)	Show left folder tree (F9)
+파일 확장자 표시	Show file extensions
+스크롤 막대 보이기	Show scrollbars
+칸칸 탐색기 	KanKan Explorer 
+끌어서 높이 바꾸기	Drag to adjust height
+방금 한 작업 되돌리기	Undo last action
+알림 닫기	Dismiss notification
+→ 옮긴 곳 열기	→ Open destination
+파일(&F)	&File
+새 탭	New tab
+탭 닫기	Close tab
+닫은 탭 되살리기	Reopen closed tab
+방금 연 파일 다시 열기	Reopen last file
+(비어 있음)	(Empty)
+휴지통 열기	Open Recycle Bin
+즐겨찾기·작업 세트 설정…	Favorites · Work sets settings…
+PC 전체에서 파일 검색	Search files across this PC
+문서 안의 글자로 찾기…	Find text inside documents…
+모든 폴더를 칸칸 탐색기로 열기	Open all folders in KanKan Explorer
+끝내기	Exit
+보기(&V)	&View
+오늘 판	Today panel
+모양 설정… (보기 방식·표시 열·스킨)	Appearance settings… (view mode · columns · theme)
+이 폴더에서 이름 찾기	Find by name in this folder
+목록 새로 고침	Refresh list
+다음 칸에 열기	Open in next pane
+두 칸 폴더 맞바꾸기 (지금 칸 ↔ 다음 칸)	Swap folders (current pane ↔ next pane)
+두 폴더 비교 / 해제 (지금 칸 ↔ 다음 칸)	Compare / stop comparing folders (current pane ↔ next pane)
+도움말(&H)	&Help
+사용법과 단축키	Guide and shortcuts
+첫 사용 안내 다시 보기	Show welcome guide again
+바뀐 내용 · 	What's changed · 
+✨ 새로 생긴 것	✨ What's new
+도구	Tools
+다른 앱에서 연 파일 찾기…	Find files open in other apps…
+깨진 바로가기 찾기…	Find broken shortcuts…
+인쇄 목록 (여러 파일 한꺼번에 인쇄)…	Print list (print multiple files at once)…
+메모장 열기	Open Notepad
+메모장	Notepad
+계산기 열기	Open Calculator
+계산기	Calculator
+글꼴 크게 미리보기…	Large font preview…
+설정	Settings
+전체 검색	Search everywhere
+폴더 목록	Folder list
+줄 구분	Row dividers
+사용법	Guide
+바탕화면	Desktop
+다운로드	Downloads
+내 PC	This PC
+즐겨찾기 추가	Add to Favorites
+더보기	More
+윗줄에 보일 버튼 고르기…	Choose top bar buttons…
+휴지통	Recycle Bin
+칸 배치: 	Pane layout: 
+★ 즐겨찾기	★ Favorites
+↗ 자주 가는 폴더	↗ Frequent folders
+문서	Documents
+사진	Pictures
+끌어서 너비 바꾸기	Drag to adjust width
+파일 미리보기 · Ctrl+끌기로 다시 붙이기	File preview · Ctrl+drag to reattach
+보기: 	View: 
+선택한 칸 {0}  |  {1}	Selected pane {0}  |  {1}
+위 메뉴	Top menu
+즐겨찾기	Favorites
+작업 세트	Work sets
+윗줄	Top bar
+파일 오른쪽 클릭	File right-click
+탭 오른쪽 클릭	Tab right-click
+칸 번호 오른쪽 클릭	Pane number right-click
+지금 폴더를 즐겨찾기에 추가 (Ctrl+D)	Add current folder to Favorites (Ctrl+D)
+즐겨찾기 정리 (이름 바꾸기·순서·지우기)…	Organize Favorites (rename, reorder, remove)…
+다른 칸에서 열기	Open in other pane
+여기에 붙여넣기	Paste here
+새 폴더 만들기	New folder
+즐겨찾기에서 빼기	Remove from Favorites
+즐겨찾기 정리…	Organize Favorites…
+지금 폴더 추가	Add current folder
+즐겨찾기 정리 (이름 바꾸기·순서·지우기)	Organize Favorites (rename, reorder, remove)
+(아직 없어요)	(None yet)
+이 묶음 모두 열기	Open all in this group
+지금 화면을 작업 세트로 저장	Save current layout as work set
+작업 세트 이름 바꾸기	Rename work set
+작업 세트 지우기	Delete work set
+작업 세트 내보내기	Export work set
+작업 세트 가져오기	Import work set
+직전 작업 세트 불러오기로 되돌리기	Undo last work set load
+새 작업 세트 이름을 입력하세요.	Enter a name for the new work set.
+작업 세트 이름을 정해 주세요.\n불러올 때 탭, 칸 크기, 창 위치, 모양과 단축키가 돌아와요.	Name this work set.\nLoading it restores tabs, pane sizes, window position, appearance, and shortcuts.
+작업 세트 저장	Save work set
+작업 세트 내보내기 · 로컬 탭의 폴더 주소가 들어가요	Export work set · Includes local tab folder paths
+주소에 경로 버튼 표시 (F4로 주소 입력)	Show path buttons in address bar (F4 to type path)
+여러 칸에 열린 같은 폴더 표시 (↔)	Highlight same folder open in multiple panes (↔)
+선택한 칸 이름 바꾸기	Rename selected pane
+이 탭의 색	Tab color
+엣지·크롬에서 '폴더에서 보기' 하면 칸칸에서 열기	Open 'Show in folder' from Edge and Chrome in KanKan
+Windows 폴더 열기 연결	Windows folder association
+폴더마다 보기·정렬·열 너비 기억	Remember view, sort, and column widths per folder
+정렬 기준 기억	Remember sort order
+칸마다 따로	Per pane
+모든 칸 같게	Same for all panes
+Ctrl+휠로 목록 글자 크기 조절	Resize list text with Ctrl+scroll
+선택한 칸 목록 글자 크기 초기화	Reset list text size for selected pane
+선택한 칸 보기 방식	Selected pane view
+왼쪽 폴더 나무 보이기	Show left folder tree
+첫 사용 안내 표시	Show welcome guide
+표시 열 및 순서 편집	Edit visible columns and order
+열	Columns
+{0}개 표시	{0} shown
+안내 배너 색	Banner color
+선택한 탭 색	Selected tab color
+스킨 조합 미리보기…	Preview skin presets…
+글자 크기 (다시 켜면 적용)	Text size (restart)
+언어	Language
+자동 (PC 언어)	Auto (PC language)
+한국어	Korean
+화면에 쓰는 말을 골라요. 바꾸면 칸칸을 껐다 켠 뒤부터 적용돼요. '자동'은 PC 표시 언어가 한국어면 한국어, 아니면 영어로 보여요. 되돌리려면 '한국어'나 '자동'을 고르세요.	Choose the display language. Changes apply after restarting KanKan. 'Auto' uses Korean if your PC display language is Korean, and English otherwise. To switch back, choose 'Korean' or 'Auto'.
+윗줄에 꺼내 둘 버튼을 골라요. 안 고른 버튼은 오른쪽 '더보기' 안에 있어요.	Choose buttons to show on the top bar. Unchecked buttons stay in 'More' on the right.
+윗줄에 보이기 · 	Show on top bar · 
+오른쪽 메뉴에 경로·이름 복사 표시	Show 'Copy path/name' in context menu
+오른쪽 메뉴에 새로 만들기 표시	Show 'New' in context menu
+오른쪽 메뉴에 다른 프로그램으로 열기 표시	Show 'Open with' in context menu
+오른쪽 메뉴에 이미지 빠른 편집 표시	Show 'Quick image edit' in context menu
+다른 앱이 바꾼 파일 줄을 잠깐 강조	Briefly highlight rows changed by other apps
+오른쪽 메뉴에 파일 사용 프로그램 확인 표시	Show 'Check app using file' in context menu
+오른쪽 메뉴에 색 태그·메모 표시	Show 'Color tags and notes' in context menu
+이름 찾기 줄에 태그 거르기 버튼 표시	Show tag filter button in name filter bar
+방금 연 파일 기록하기 (이 PC에만 · 10개까지)	Remember recent files (this PC only, up to 10)
+방금 연 파일 기록 지우기	Clear recent files history
+옮긴 뒤 '→ 옮긴 곳 열기' 버튼 잠깐 표시	Briefly show '→ Open destination' button after moving
+단축키 바꾸기 (오늘 판·검색·비교 등)…	Customize shortcuts (Today, Search, Compare…)…
+오늘 판 효과 끄기 (미끄러짐·막대 차오름)	Disable Today panel animations (slide, progress bar fill)
+움직임 효과 모두 끄기 (탭 표시·지금 칸·끝 알림·카드·거르기)	Disable all animations (tab indicator, active pane, toast, cards, filter)
+방금 내려받은 파일에 초록색 칠하기 (30분 동안)	Highlight newly downloaded files in green (for 30 min)
+방금 받은 파일을 바로 찾을 때 써요. 줄에 마우스를 올리면 풀리는 시각이 보여요. 복사·옮기기·압축 풀기·이름 바꾼 파일과 USB·네트워크는 안 칠해요.	Helps you quickly spot newly downloaded files. Hover over a row to see when the highlight expires. Does not highlight copied, moved, extracted, or renamed files, or USB and network drives.
+색 태그와 메모는 설정 폴더(data)에만 저장돼요. 파일 자체는 바뀌지 않아요. 메모는 '열 설정'에서 메모 열로도 볼 수 있어요.	Color tags and notes are saved only in the settings folder (data). Your files are not modified. You can also view notes as a Note column in 'Column settings'.
+옮기기·지우기 뒤 5초 동안 '되돌리기' 알림줄 표시	Show 'Undo' bar for 5 seconds after moving or deleting
+폴더를 열면 경로 줄 아래에 폴더 메모 한 줄 표시	Show one-line folder note below address bar when opening a folder
+못 찾은 메모·태그 정리 (이름 바뀐·옮긴 폴더)	Clean up notes/tags of missing folders (renamed/moved)
+zip 파일을 열면 칸칸에서 내용 보기 (골라서 풀기)	Open ZIP files in KanKan to view contents (selective extract)
+오른쪽 메뉴에 인쇄 목록에 담기 표시	Show 'Add to print list' in context menu
+엑셀 인쇄 기본	Excel print defaults
+인쇄 목록 열기 (여러 파일 한꺼번에 인쇄)	Open print list (print multiple files at once)
+도구 메뉴에 다른 앱에서 연 파일 찾기 표시	Show 'Find files open in other apps' in Tools menu
+파일이나 폴더 이름으로 검색할 수 있어요.	Search by file or folder name.
+PC 색인 통째 다시 훑기	Rebuild full PC index
+바뀐 파일은 그때그때 색인에 반영돼요. 통째 다시 훑기는 빠진 게 없는지 가끔 확인하는 용도예요.	Changed files are updated in the index automatically. Rebuilding the full index is for occasionally checking if anything was missed.
+이 폴더에서 이름 찾기  (Ctrl+F)	Find by name in this folder  (Ctrl+F)
+파일 미리보기 표시 (F7)	Show file preview (F7)
+Windows 문서 화면과 칸칸 문서 미리보기	Windows preview handler and KanKan document preview
+문서는 칸칸이 먼저 직접 읽어 보여 줘요(엑셀 = 첫 시트 표 그림 · 한글 = 저장된 미리보기 글 · PDF = 쪽 그림) → 휠로 확대, 확대한 뒤 끌어서 이동. 직접 못 읽는 문서는 이 PC 프로그램(Office·한글·PDF 보기)의 Windows 문서 화면을 빌려 쓰고, 미리보기 위 '원래 보기'를 눌러도 바꿀 수 있어요(그 화면은 휠 확대·끌기가 안 돼요).	KanKan previews documents directly first (Excel: first sheet image, HWP: saved preview text, PDF: page image) → scroll to zoom, drag to pan when zoomed. For unsupported formats, it uses the Windows preview handler from installed apps (Office, HWP, PDF viewer), or you can switch via 'Original view' above the preview (wheel zoom and drag pan do not work there).
+즐겨찾기 색과 아이콘 표시	Show colors and icons for Favorites
+즐겨찾기를 그룹으로 모아 표시	Show Favorites in groups
+많이 연 폴더를 즐겨찾기 위에 '자주 가는 폴더'로 추천	Suggest 'Frequent folders' above Favorites
+자주 가는 폴더 기록 지우기	Clear frequent folders history
+최소화하거나 안 보이는 칸은 새로 고침 쉬기 (보이면 한 번에)	Pause refresh for minimized or hidden panes (update once visible)
+내 PC에서 숨긴 드라이브도 보기 (빈 CD·카드리더·앱 임시 드라이브)	Show hidden drives in This PC (empty CD, card readers…)
+파일이 수천 개인 폴더는 정렬을 뒤에서 (화면 안 멈춤)	Sort large folders in the background (keeps UI responsive)
+F5 옆 칸으로 복사 · F6 옆 칸으로 이동 (고른 게 없으면 F5=새로 고침)	F5: Copy to other pane · F6: Move (nothing selected: F5 = Refresh)
+오른쪽 메뉴 순서 바꾸기…	Reorder context menu…
+메뉴	Menu
+파일을 빨리 넘길 땐 미리보기 건너뛰고 멈추면 표시	Skip preview while scrolling quickly, load when stopped
+원드라이브 '온라인 전용' 파일은 썸네일 때문에 내려받지 않기	Don't download OneDrive 'Online-only' files for thumbnails
+이름 바꾸기(F2) 때 확장자 빼고 이름만 선택	Select name without extension when renaming (F2)
+앱을 열면 시작 화면 표시	Show start screen on app launch
+시작 화면 열기	Open start screen
+다음 실행 때 탭의 스크롤·선택 복원	Restore tab scroll position and selection on next launch
+즐겨찾기와 작업 세트는 각 메뉴에서 바로 열 수 있어요.	You can open Favorites and Work Sets directly from their menus.
+즐겨찾기 정리	Organize Favorites
+설정 폴더 열기	Open settings folder
+다른 앱이 사용 중인 파일을 찾을 폴더를 고르세요.	Choose a folder to search for files in use by other apps.
+모든 폴더를 칸칸 탐색기로 열기 · 	Open all folders in KanKan Explorer · 
+켜짐	On
+일부만 연결됨	Partially enabled
+꺼짐	Off
+ⓘ  처음 시작하기	ⓘ  Getting started
+쓸 칸을 클릭하고 폴더를 더블클릭하세요.  + 탭으로 폴더를 더 열 수 있어요.	Click a pane and double-click a folder.  Use the + tab to open more folders.
+숨기기	Hide
+첫 사용 안내 숨기기	Hide getting started guide
+별	Star
+마름모	Diamond
+원	Circle
+책갈피	Bookmark
+칸칸 탐색기 · 시작	KanKan Explorer · Start
+아직 없어요 · 폴더 위 ☆를 누르면 여기에 생겨요	None yet · Click ☆ on a folder to add it here
+최근 폴더	Recent folders
+아직 없어요	None yet
+디스크 여유 공간   	Free disk space   
+앱을 열 때 이 화면 보기	Show this screen on app launch
+그룹 지정	Set group
+색·아이콘	Color and icon
+새 이름	New name
+그룹 이름을 입력하세요. 비워 두면 그룹에서 빼요.	Enter a group name. Leave blank to remove from the group.
+즐겨찾기 그룹	Favorites group
+즐겨찾기 색과 아이콘	Favorites color and icon
+색	Color
+아이콘	Icon
+적용	Apply
+30분마다	Every 30 minutes
+3시간마다	Every 3 hours
+6시간마다	Every 6 hours
+드라이브 {0}/{1} · 	Drive {0}/{1} · 
+PC 전체 파일 검색	Search all files on this PC
+파일 또는 폴더 이름	File or folder name
+정렬	Sort
+바뀐 날	Date modified
+미리보기 (F7)	Preview (F7)
+수정 날짜	Date modified
+찾은 글	Matched text
+들어 있는 폴더를 칸에서 열기	Open containing folder in pane
+{0:N0}개 경로를 복사했습니다	Copied {0:N0} paths
+찾은 순	Order found
+이름 ㄱ→ㅎ	Name A→Z
+이름 ㅎ→ㄱ	Name Z→A
+날짜 최신 먼저	Date (newest first)
+날짜 오래된 먼저	Date (oldest first)
+크기 큰 것 먼저	Size (largest first)
+크기 작은 것 먼저	Size (smallest first)
+경로 ㄱ→ㅎ	Path A→Z
+경로 ㅎ→ㄱ	Path Z→A
+전체	All
+폴더만	Folders only
+파일만	Files only
+문서(한글·워드·글)	Documents (HWP, Word, Text)
+엑셀	Excel
+파워포인트	PowerPoint
+도면(CAD)	Drawings (CAD)
+동영상	Videos
+압축	Archives
+언제든	Any time
+오늘	Today
+7일 안	Past 7 days
+30일 안	Past 30 days
+1년 안	Past year
+{0:N0}개 중 {1:N0}개 표시 · 이름을 더 입력하면 좁힐 수 있어요	Showing {1:N0} of {0:N0} · Type more to narrow results
+검색 결과 {0:N0}개	{0:N0} search results
+PC 색인 만드는 중 · {0}{1:N0}개 확인 · {2}	Indexing PC · {0}{1:N0} checked · {2}
+하위 폴더	Subfolders
+막대 (큰 순)	Bars (largest first)
+하위 폴더 사진까지 (기본: 이 폴더만)	Include subfolder photos (default: this folder only)
+날짜별 폴더(예: 2026-12)로 옮기기	Move to date folders (e.g., 2026-12)
+실행	Run
+지금 이름	Current name
+→ 새 이름 / 폴더	→ New name / folder
+날짜 출처	Date source
+찾아서 바꾸기	Find and replace
+번호 다시 매기기	Renumber
+대소문자 구분	Match case
+확장자도 같이 바꾸기	Also change extension
+이름 뒤	After name
+이름 앞	Before name
+같은 이름이면 번호 붙이기	Add number if name exists
+막기	Block
+지난번 규칙 다시	Reuse last rule
+한 번 실행하면 켜져요	Available after first run
+→ 새 이름	→ New name
+찾을 글자	Text to find
+바꿀 글자	Replace with
+이름 (비우면 지금 이름 그대로)	Name (leave blank to keep current)
+시작 번호	Start number
+자릿수	Digits
+번호 자리	Number position
+이름이 겹치면	If name exists
+색 표시 뜻과 쓰는 예	Color meanings and examples
+비교 해제	Stop comparing
+색 표시의 뜻을 알려 줘요\n헷갈릴 때 눌러 보세요	Shows what each color means\nClick if unsure
+두 폴더를 비교하는 중…	Comparing two folders…
+드라이브 응답이 늦어요. 답이 오면 바로 표시해요. (그만두려면 '비교 해제')	The drive is slow to respond. Results will appear when ready. (Click 'Stop comparing' to cancel)
+앞서 시작한 비교가 아직 안 끝났어요. 끝나면 바로 비교해요.	A previous comparison is still running. A new one will start once it finishes.
+지금 폴더를 탭 하나 더 열어요	Open the current folder in a new tab
+보던 화면을 남길 때	To keep the current view
+지금 보는 탭을 닫아요	Close the current tab
+다 본 폴더를 치울 때	To close a folder you're done with
+방금 닫은 탭을 다시 열어요	Reopen the last closed tab
+실수로 닫았을 때	When closed by mistake
+지금 폴더 주소를 복사해요	Copy current folder path
+주소를 붙여 넣을 때	To paste the path
+버린 파일이 있는 곳을 열어요	Open the Recycle Bin
+버린 파일을 되살리거나 비울 때	To restore deleted files or empty the Recycle Bin
+파일을 여기로 끌어다 놓으면 휴지통으로 가요	Drop files here to send to the Recycle Bin
+(되살릴 수 있어요) · 누르면 열려요	(Can be restored) · Click to open
+갈 곳 잃은 바로가기를 찾아요	Find broken shortcuts
+바로가기를 눌러도 안 열릴 때	When a shortcut won't open
+문서 속 글자로 파일을 찾아요	Find files by text inside documents
+이름은 모르고 내용만 생각날 때	When you know the content, not the name
+같이 여는 폴더들을 묶어 둬요	Group folders you open together
+일마다 여러 폴더를 열 때	To open multiple folders per task
+열린 탭들을 이름 붙여 저장해요	Save open tabs with a name
+자주 같이 여는 폴더가 열려 있을 때	When folders you often use together are open
+묶음 폴더를 한 번에 열어요	Open a folder group at once
+일을 시작할 때	When starting a task
+묶음 폴더를 칸마다 하나씩 열어요	Open a folder group, one per pane
+여러 폴더를 나란히 볼 때	To view folders side by side
+묶음에 붙인 이름을 바꿔요	Rename a folder group
+일 이름이 바뀌었을 때	When a task name changes
+묶음을 즐겨찾기에서 빼요	Remove a folder group from Favorites
+다 끝난 일을 치울 때	To clear finished tasks
+즐겨찾기·작업 세트를 정리해요	Organize Favorites and Work Sets
+목록을 손볼 때	To tidy up the list
+PC 어디든 이름으로 찾아요	Search anywhere on this PC by name
+둔 곳을 잊었을 때	When you forgot where you saved it
+다른 앱의 폴더 열기를 받아요	Handle folder open requests from other apps
+칸칸을 기본으로 쓸 때	To use KanKan as the default
+칸칸에서 연 파일을 다시 열어요	Reopen files you opened in KanKan
+닫아 버렸을 때	After closing them
+옮긴 파일이 있는 곳을 열어요	Open the folder where files were moved
+잘 갔는지 볼 때	To check if they moved properly
+칸칸을 닫아요	Close KanKan
+일을 마칠 때	When finishing your work
+왼쪽 폴더 목록을 켜고 꺼요	Show or hide the left folder list
+화면을 넓게 쓸 때	To get more screen space
+왼쪽 폴더 목록 크기를 바꿔요	Adjust left folder list size
+글씨가 작게 보일 때	When text looks too small
+파일마다 구분선을 그어 줘요	Show divider lines between files
+긴 목록을 읽을 때	When reading long lists
+고른 파일을 미리 보여 줘요	Preview the selected file
+열기 전에 확인할 때	To check before opening
+보기·열·색·글꼴을 바꿔요	Change view, columns, colors, and font
+화면을 내 눈에 맞출 때	To adjust the screen for comfortable viewing
+이름 끝 .xlsx 같은 걸 보여요	Show file extensions like .xlsx
+파일 종류를 가릴 때	To tell file types apart
+목록 옆 막대를 켜고 꺼요	Show or hide the scrollbar
+끌어서 내리고 싶을 때	To drag and scroll
+폴더를 열 때 새 탭을 만들어요	Open folders in a new tab
+원래 폴더를 남길 때	To keep the original folder open
+지금 폴더에서 이름을 걸러요	Filter by name in the current folder
+파일이 많을 때	When there are many files
+목록을 다시 읽어요	Refresh the list
+바뀐 게 안 보일 때	When changes aren't showing
+지금 폴더를 옆 칸에도 열어요	Open the current folder in the next pane
+두 곳을 나란히 볼 때	To view two folders side by side
+지금 칸과 다음 칸을 바꿔요	Swap current and next panes
+좌우를 뒤집고 싶을 때	To swap left and right
+두 칸의 다른 파일을 표시해요	Highlight different files between panes
+복사 확인할 때	To verify copied files
+연 파일·받은 파일을 옆에 모아요	Gather opened and received files on the side
+일을 이어서 할 때	To continue your work
+탭·알림·카드에 은은한 움직임이 있어요	Subtle animations for tabs, alerts, and cards
+눈에 거슬릴 때	When animations are distracting
+이 폴더를 즐겨찾기에 넣어요	Add this folder to Favorites
+자주 갈 때	For folders you visit often
+이름·순서를 바꾸거나 빼요	Rename, reorder, or remove items
+목록이 어수선할 때	When the list gets messy
+방금 다녀온 폴더를 모아요	View recently visited folders
+다시 돌아갈 때	To go back
+칸과 탭과 모양을 저장해요	Save panes, tabs, and layout
+같은 일을 자주 할 때	When repeating the same task
+저장한 묶음 이름을 고쳐요	Rename a saved set
+헷갈릴 때	When names get confusing
+안 쓰는 묶음을 목록에서 빼요	Remove an unused set from the list
+끝난 일을 치울 때	To clear finished work
+저장했던 칸과 설정을 다시 열어요	Reopen saved panes and settings
+하던 일을 이어갈 때	To resume previous work
+작업 세트를 옮길 파일로 내놔요	Export work set to a file
+다른 PC에서 쓸 때	To use on another PC
+파일에 담은 작업 세트를 들여와요	Import work set from a file
+다른 PC의 세트가 필요할 때	When you need a set from another PC
+세트를 열기 전 모습으로 돌아가요	Restore the view from before opening the set
+다른 세트를 잘못 열었을 때	When you open the wrong set
+기능 키를 내 마음대로 바꿔요	Customize keyboard shortcuts
+손에 편한 키를 쓸 때	To use keys that feel comfortable
+칸칸의 동작을 켜고 꺼요	Turn KanKan options on or off
+내 방식에 맞출 때	To match your workflow
+폴더에서 열려 있는 파일을 찾아요	Find open files in a folder
+옮기기가 안 될 때	When files can't be moved
+여러 파일을 한 번에 인쇄해요	Print multiple files at once
+서류를 몰아 뽑을 때	To print documents in a batch
+Windows 메모장을 띄워요	Open Windows Notepad
+잠깐 적어 둘 때	To jot down a quick note
+Windows 계산기를 띄워요	Open Windows Calculator
+숫자를 맞춰 볼 때	To check numbers
+글꼴을 큰 글씨로 비교해요	Compare fonts at a large size
+서류 글꼴을 고를 때	When picking a document font
+기능을 찾아 설명을 보여 줘요	Search features and view guides
+쓰는 법이 궁금할 때	When you're not sure how to use something
+켜 두면 편한 설정을 알려 줘요	Suggest helpful settings to enable
+처음 쓰는 사람에게	For first-time users
+판마다 달라진 점을 보여 줘요	Show what's new in each version
+새 판을 받았을 때	When you get a new version
+최근에 더해진 기능을 모아요	See recently added features
+뭐가 바뀌었는지 볼 때	When checking what changed
+화면을 1~4칸으로 나눠요	Split the screen into 1-4 panes
+여러 폴더를 볼 때	When viewing multiple folders
+목록·아이콘 크기를 바꿔요	Change list and icon size
+사진을 크게 볼 때	When viewing photos at a larger size
+윗줄에 없는 버튼이 여기 있어요	Buttons not shown on the top bar appear here
+버튼이 안 보일 때	When a button isn't visible
+자주 쓰는 버튼만 꺼내 둬요	Show only the buttons you use most
+윗줄을 꾸밀 때	When customizing the top bar
+지금 칸에서 바탕화면을 열어요	Open Desktop in the current pane
+바로 가고 싶을 때	When you want to go straight there
+지금 칸에서 다운로드를 열어요	Open Downloads in the current pane
+받은 파일을 찾을 때	When looking for downloaded files
+드라이브 목록을 열어요	Open the drive list
+USB를 찾을 때	When looking for a USB drive
+고른 파일이나 폴더를 열어요	Open the selected file or folder
+더블클릭 대신	Instead of double-clicking
+폴더를 새 탭에서 열어요	Open folder in a new tab
+둘 다 둘 때	When keeping both open
+방금 한 파일 작업을 취소해요	Undo the last file action
+실수했을 때	When you make a mistake
+옮길 파일을 집어 둬요	Cut files to move
+다른 곳으로 옮길 때	When moving files to another location
+파일을 복사해 둬요	Copy files to the clipboard
+한 벌 더 둘 때	When making another copy
+집어 둔 파일을 여기에 놓아요	Paste the cut or copied files here
+복사·잘라낸 뒤	After copying or cutting
+옆 칸 폴더에 사본을 만들어요	Copy to the next pane's folder
+두 칸을 열었을 때	When two panes are open
+옆 칸 폴더로 옮겨요	Move to the next pane's folder
+파일을 정리할 때	When organizing files
+파일 이름을 고쳐요	Rename the file
+이름을 잘못 지었을 때	When a file is named wrong
+파일을 휴지통에 넣어요	Move the file to the Recycle Bin
+필요 없을 때	When no longer needed
+파일을 붙잡은 앱을 알려 줘요	Show which app is using the file
+안 지워질 때	When a file can't be deleted
+열 프로그램을 골라 열어요	Choose an app to open it with
+다른 앱으로 볼 때	When viewing in another app
+전체 주소나 이름만 복사해요	Copy the full path or just the name
+서류에 적을 때	When pasting into a document
+새 폴더·빈 문서를 만들어요	Create a new folder or blank document
+새 일을 시작할 때	When starting something new
+사진을 돌리고 줄여 저장해요	Rotate, resize, and save photos
+첨부하기 전에	Before attaching
+파일에 색 표시를 붙여요	Add a color tag to files
+중요한 걸 구분할 때	When marking important items
+파일·폴더에 한 줄 메모를 붙여요	Add a one-line note to files or folders
+까먹기 쉬울 때	When it's easy to forget
+붙여 둔 메모를 없애요	Remove the attached note
+일이 끝났을 때	When the task is done
+고른 파일을 인쇄 대기에 넣어요	Add selected files to the print queue
+나중에 몰아 뽑을 때	When printing them all later
+압축 속 파일만 골라 풀어요	Extract only selected files from an archive
+일부만 필요할 때	When you only need part of it
+고른 것을 zip 파일로 묶어요	Compress selected items into a ZIP file
+메일로 보낼 때	When sending by email
+zip을 새 폴더에 다 풀어요	Extract all files from a ZIP into a new folder
+받은 압축을 열 때	When opening a received archive
+여는 지름길 파일을 만들어요	Create a shortcut to open it
+원본은 두고 쉽게 열 때	To open it easily while keeping the original
+이 폴더에서 명령 창을 열어요	Open a command window in this folder
+명령어를 칠 때	When typing commands
+Windows가 주는 메뉴를 띄워요	Show the Windows context menu
+찾는 항목이 없을 때	When you can't find an item
+Windows 속성 창을 열어요	Open the Windows Properties window
+크기·만든 날·위치를 볼 때	When checking size, date created, or location
+복사한 파일을 이 폴더에 넣어요	Paste copied files into this folder
+폴더 나무에서 바로 넣을 때	When pasting directly in the folder tree
+이 폴더 안에 새 폴더를 만들어요	Create a new folder inside this folder
+정리할 칸이 필요할 때	When you need a pane to organize
+고른 폴더를 다른 칸에 열어요	Open selected folder in another pane
+두 칸을 나란히 볼 때	When viewing two panes side by side
+즐겨찾기 목록에서 지워요	Remove from Favorites
+더 안 쓸 때	When you no longer use it
+폴더가 차지한 크기를 재요	Check how much space a folder uses
+공간이 부족할 때	When running low on space
+사진을 날짜별로 모아 줘요	Group photos by date
+사진이 뒤섞였을 때	When photos are mixed up
+여러 이름을 한 번에 고쳐요	Rename multiple items at once
+번호를 매길 때	When numbering files
+이 탭을 똑같이 하나 더 열어요	Open a duplicate of this tab
+갈라져 볼 때	When exploring another path
+이 폴더 탭을 붙박아 둬요	Pin this folder tab
+늘 쓰는 폴더일 때	When it's a folder you always use
+이 탭만 남기고 닫아요	Close all tabs except this one
+탭이 너무 많을 때	When there are too many tabs
+탭에 색을 칠해 구분해요	Color-code tabs to tell them apart
+탭이 헷갈릴 때	When tabs get confusing
+칸 번호 대신 이름을 붙여요	Name the pane instead of using a number
+칸 쓰임이 정해졌을 때	When a pane has a set purpose
+주소를 직접 써서 가요	Type a path to go directly there
+주소를 알 때	When you know the path
+다음 탭이나 칸으로 가요	Go to the next tab or pane
+손을 안 뗄 때	When keeping hands on the keyboard
+끌어서 복사하거나 옮겨요	Drag to copy or move
+눈으로 옮길 때	When moving files visually
+보고 싶은 열과 순서를 골라요	Choose which columns to show and their order
+크기·날짜로 볼 때	When sorting by size or date
+답 없는 드라이브를 알려 줘요	Alerts you about unresponsive drives
+화면이 안 열릴 때	When a view won't open
+Z:·서버 폴더도 똑같이 보여요	Shows Z: and server folders the same way
+공유 폴더를 열 때	When opening shared folders
+느린 USB에서도 안 멈춰요	Won't freeze even on a slow USB drive
+USB 파일을 볼 때	When viewing USB files
+받은 파일을 칸칸에서 보여 줘요	Shows downloaded files in KanKan
+다운로드 직후	Right after downloading
+받은 지 30분 안 파일을 칠해요	Highlights files downloaded in the last 30 minutes
+방금 받은 걸 찾을 때	When looking for what you just downloaded
+받은 사이트를 아래 줄에 보여 줘요	Shows the source site on the line below
+모르는 파일일 때	When you don't recognize a file
+옮기기·지우기 뒤 5초간 떠요	Appears for 5 seconds after moving or deleting
+바로 취소할 때	When undoing right away
+많이 연 폴더를 위에 보여요	Shows frequently opened folders at the top
+즐겨찾기를 안 했을 때	When not added to Favorites
+고른 파일을 받은 사이트예요(Windows가 파일에 적어 둔 것을 읽기만 해요)\n모르는 파일이거나 같은 곳에서 다시 받을 때 써요	Site the selected file was downloaded from (only reads info Windows saved on the file)\nUse for unknown files or to download again from the same place
+여기에 놓으면 휴지통으로 보내요(한 번 물어봐요)	Drop here to send to Recycle Bin (asks to confirm)
+방금 옮긴 곳	Just moved to
+최근 30분에 받은 파일	Downloaded in the last 30 min
+디스크 여유	Free disk space
+(기록을 껐지만 기록 파일을 다 지우지 못했어요 · 칸칸을 다시 켠 뒤 설정에서 지우기)	(History is off, but not all history files could be deleted · Restart KanKan and delete them in Settings)
+(기록을 꺼 두었어요 · 설정의 파일 작업)	(History is turned off · File actions in Settings)
+⚠ 지난번에 기록 파일을 다 지우지 못했어요	⚠ Not all history files were deleted last time
+(칸칸에서 연 파일이 아직 없어요)	(No files opened in KanKan yet)
+\n바로 열지 않고 있는 곳만 보여 줘요	\nShows the location without opening the file
+이 기록 지우기	Clear this history
+목록을 비우고 싶을 때 써요	Use when you want to clear the list
+★ 즐겨찾기만	★ Favorites only
+글꼴 파일 열기…	Open font file…
+Windows로 열기	Open with Windows
+파일 글꼴 빼기	Extract font from file
+글꼴 크게 미리보기	Large font preview
+문구	Sample text
+서류 제목을 미리 써 보고 싶을 때\n여기 친 글이 모든 글꼴로 보여요	Preview a document title\nText typed here appears in every font
+제목·현수막 크기를 가늠할 때\n12~200pt 로 끌어 보세요	Check title or banner size\nDrag between 12 and 200pt
+이름을 아는 글꼴을 찾을 때\n한글·영어 이름 모두 돼요	Find a font by name\nWorks with Korean and English names
+자주 쓰는 글꼴만 볼 때\n글꼴 앞 ☆ 를 눌러 담아요	View only favorite fonts\nClick ☆ next to a font to save it
+받은 글꼴을 설치 전에 볼 때\n.ttf·.otf 파일을 골라요	Preview downloaded fonts before installing\nChoose .ttf or .otf files
+정말 설치하고 싶을 때\nWindows 글꼴 화면이 열려요	To install a font\nOpens the Windows Fonts screen
+파일 글꼴을 그만 볼 때\n목록에서만 빼요(파일은 그대로)	Stop previewing font files\nRemoves from list only (files stay)
+서류 글꼴을 고를 때 써요	Use this to pick document fonts
+설치 없이 볼 글꼴 파일 고르기	Choose a font file to view without installing
+폴더 묶음으로 저장	Save as folder group
+묶음 이름 (예: 월말 정산, 공사 서류)	Group name (e.g., Month-end report, Project docs)
+묶음에 넣을 폴더 (지금 열린 탭들)	Folders to include (currently open tabs)
+일할 때마다 같이 여는 폴더들에 붙일 이름이에요.	A name for folders you open together for work.
+빼고 싶은 폴더는 체크를 풀어요.	Uncheck folders you want to leave out.
+새 묶음 이름	New group name
+묶음 이름 바꾸기	Rename group
+폴더 묶음	Folder group
+지금 열린 폴더들을 묶음으로 저장…	Save open folders as a group…
+칸마다 나눠 열기	Open in separate panes
+묶음 이름 바꾸기…	Rename group…
+묶음 지우기…	Delete group…
+찾기	Find
+문서 안 글자	Text in documents
+파일 이름이 기억 안 나고 안에 적힌 글자만 생각날 때\n'문서 안 글자'를 골라요 (한글·워드·엑셀·PDF·글 파일).	When you can't remember the file name and only recall text inside,\nchoose 'Text in documents' (HWP, Word, Excel, PDF, text files).
+찾는 폴더: PC 전체	Search folder: Entire PC
+지금 폴더만	Current folder only
+칸에서 보고 있는 폴더 안에서만 찾을 때.\n그 아래 폴더까지 훑어요.	Search only inside the folder shown in this pane.\nIncludes subfolders.
+폴더 고르기…	Choose folder…
+원하는 폴더를 골라 그 안에서만 찾을 때.\n그 아래 폴더까지 훑어요.	Choose a folder to search only within it.\nIncludes subfolders.
+PC 전체	Entire PC
+폴더 지정을 풀고 다시 PC 전체에서 찾을 때.	Clear the folder selection and search the entire PC again.
+찾기 (Enter)	Search (Enter)
+글자를 다 적은 뒤에 눌러요.\n파일은 읽기만 하고 안 바꿔요.	Click after entering your search text.\nFiles are only read, not modified.
+멈추기 (Esc)	Stop (Esc)
+오래 걸리거나 이미 찾았을 때.\n지금까지 찾은 것은 남아요.	When it takes too long or you already found it.\nResults found so far are kept.
+문서 안 글자 찾기	Find text in documents
+폴더 안 파일 검색	Search files in folder
+문서 안에서 찾을 글자 (적고 Enter)	Text to find in documents (type and press Enter)
+(먼저 골라 주세요)	(Select one first)
+폴더 훑는 중 · {0:N0}개 확인 · {1}	Scanning folders · {0:N0} checked · {1}
+ · 못 연 곳 {0:N0}	 · {0:N0} inaccessible
+이 안에서만 찾을 폴더	Search only in this folder
+{0} · 찾음 {1:N0}개 · 문서 {2:N0}개 읽음 · {3}	{0} · {1:N0} found · {2:N0} docs read · {3}
+{0} · 찾음 {1:N0}개 · 문서 {2:N0}개 읽음	{0} · {1:N0} found · {2:N0} docs read
+준비 중…	Preparing…
+아래 폴더까지	Include subfolders
+깨진 바로가기 찾기	Find broken shortcuts
+폴더 바꾸기…	Change folder…
+다른 폴더의 바로가기를 볼 때.	To check shortcuts in another folder.
+고른 폴더의 바로가기를 하나씩 확인해요.\n찾기만 하고 아무것도 안 지워요.	Checks shortcuts in the selected folder one by one.\nSearches only—nothing is deleted.
+오래 걸릴 때. 지금까지 찾은 것은 남아요.	Use if it takes too long. Results found so far are kept.
+끄면 고른 폴더 바로 안의 바로가기만 봐요.	When off, checks only shortcuts directly inside the selected folder.
+바로가기	Shortcut
+가리키던 곳	Target
+바로가기가 있는 곳	Shortcut location
+아무것도 지우지 않고 닫아요.	Closes without deleting anything.
+고른 것 휴지통으로…	Move selected to Recycle Bin…
+체크한 바로가기를 지울 때.\n먼저 물어보고, 원래 파일은 안 건드려요.	To delete checked shortcuts.\nAsks first, and never touches the original files.
+있는 폴더 열기	Open containing folder
+지우기 전에 어디 있는 바로가기인지 볼 때.	To see where the shortcut is located before deleting it.
+깨진 바로가기를 찾을 폴더	Folder to search for broken shortcuts
+지금은 정상이에요	Working fine now
+처음 오셨네요 · 추천 설정	Welcome · Recommended settings
+추천 설정	Recommended settings
+켜 두면 편한 것들이에요. 원하는 것만 체크해요.	Handy options to keep on. Check only what you want.
+  (지금 켜져 있어요)	  (Currently on)
+체크 안 한 것은 그대로예요. 나중에 [도움말 → 첫 사용 안내 다시 보기]에서 열 수 있어요.	Unchecked items stay as they are. You can open this later in [Help → Show Welcome Guide Again].
+고른 것 켜기	Turn on selected
+건너뛰기	Skip
+체크한 설정만 켜요.\n나중에 [설정]에서 다시 바꿀 수 있어요.	Turns on only the checked settings.\nYou can change them later in [Settings].
+아무것도 바꾸지 않고 닫아요.	Closes without changing anything.
+좌우 2칸으로 보기	Show 2 panes side by side
+두 폴더를 나란히 열고 파일을 편하게 옮겨요.	Open two folders side by side to move files easily.
+폴더에서 폴더로 파일을 옮길 일이 많을 때.\n칸 수는 위쪽 칸 단추로 언제든 바꿔요.	Great when you often move files between folders.\nChange the pane count anytime with the pane button at the top.
+파일 확장자 보이기	Show file extensions
+이름만 보고 어떤 파일인지 구분하기 쉬워요.	Makes it easy to tell file types apart by name.
+보고서.xlsx 와 보고서.pdf 를\n헷갈리지 않게 해 줘요.	Helps you avoid mixing up report.xlsx and\nreport.pdf.
+파일 미리보기 칸 켜기	Turn on file preview pane
+파일을 열지 않고 사진이나 문서를 확인해요.	Check photos or documents without opening them.
+여러 파일 중에서 찾는 것이\n어느 것인지 볼 때.	Great for finding the right file\namong many.
+폴더마다 보기·정렬 기억하기	Remember view and sort per folder
+정리해 둔 화면 모양을 다시 맞추지 않아도 돼요.	No need to set up your layout again.
+사진 폴더는 크게, 서류 폴더는\n날짜순처럼 따로 쓰고 싶을 때.	Great when you want large icons for photos\nand documents sorted by date.
+'되돌리기' 알림줄 보이기	Show 'Undo' notification bar
+잘못 옮기거나 지워도 바로 되돌릴 수 있어요.	Quickly undo if you move or delete something by mistake.
+옮기기·지우기 뒤 5초 동안\n되돌리기 단추가 나와요.	Shows an Undo button for 5 seconds\nafter moving or deleting.
+날짜	Date
+만든 날	Date created
+뒤로 (Alt+←)	Back (Alt+←)
+앞으로 (Alt+→)	Forward (Alt+→)
+정렬 바꾸기	Change sorting
+새 탭 (Ctrl+T)	New tab (Ctrl+T)
+정렬 기준 바꾸기	Change sort order
+Windows 보기는 목록 제목을 눌러 정렬해요	In Windows view, click column headers to sort
+여기서는 이 단추로 정렬할 수 없어요	You can't sort with this button here
+칸칸 목록 보기로 바꾸기	Switch to KanKan list view
+칸칸 목록으로 바꿔요.\n이 단추로 정렬하고 싶을 때 써요.	Switches to KanKan list view.\nUse this when you want to sort with this button.
+무엇으로	Sort by
+어느 쪽부터	Order
+내림차순 ▼  	Descending ▼  
+오름차순 ▲  	Ascending ▲  
+어느 칸에	Which pane
+이 칸만	This pane only
+칸마다 다른 순서로 봐요.\n칸 쓰임이 서로 다를 때 써요.	View each pane in a different order.\nUse when panes serve different purposes.
+모든 칸 똑같이	Same for all panes
+모든 칸을 같은 순서로 봐요.\n칸끼리 파일을 비교할 때 써요.	View all panes in the same order.\nUse when comparing files between panes.
+써 보기	Try it
+✨ 새로 생긴 것 — 모두	✨ What's new — All
+아직 새로 생긴 게 없어요	Nothing new yet
+칸칸 탐색기 · 바뀐 내용 · 	KanKan Explorer · What's changed · 
+⚠ 다 지우지 못했어요: 	⚠ Couldn't clear everything: 
+{0}개 남음	{0} left
+{0}개 저장됨	{0} saved
+{0}곳 기록	{0} locations recorded
+바꾼 순서	Custom order
+{0}개 선택됨 · 하나만 선택하면 미리 볼 수 있어요.	{0} selected · Select just one to preview it.
+이 위치의 파일은 미리보기를 지원하지 않아요.	Files in this location can't be previewed.
+닫아 버린 파일을 다시 열 때 써요({0}오늘 판). 기록을 끄고 [저장]하면 남은 목록도 지워요.	Use this to reopen closed files ({0}Today panel). Turning off history and clicking [Save] also clears the remaining list.
+기능 키를 손에 편하게 바꿀 때 써요. 아래 단추 → [바꾸기] → 새 키 누르기.	Use this to change a shortcut key to one that's easier to reach. Click the button below → [Change] → press a new key.
+새 단축키 누르기	Press a new shortcut
+「{0}」에 쓸 키를 지금 누르세요.\n예: F3, Ctrl+Shift+O, Ctrl+Alt+H  ·  Esc = 취소	Press the key to assign to '{0}'.\ne.g. F3, Ctrl+Shift+O, Ctrl+Alt+H  ·  Esc = Cancel
+지금 키: 	Current key: 
+단축키 없음	No shortcut
+단축키 없음으로	Clear shortcut
+단축키 바꾸기	Change shortcuts
+바꾸기	Change
+ 단축키 바꾸기	 - change shortcut
+ 단축키 기본값	 - default shortcut
+기본 	Def. 
+모두 기본값으로	Reset all to defaults
+모두 처음 단축키로 되돌렸어요.	All shortcuts have been reset to defaults.
+없음	None
+⚠ 못 바꿨어요: 	⚠ Couldn't change: 
+ 은(는) 못 써요\n	 can't be used\n
+오늘 판 열고 닫기	Toggle Today panel
+연 파일·받은 파일을 옆에 볼 때	To see opened and received files
+파일을 닫아 버렸을 때	When you close a file by mistake
+두 폴더 비교 / 해제	Compare two folders (on/off)
+복사가 다 됐는지 볼 때	To check if copying is complete
+폴더 주소를 붙여 넣을 때	When pasting a folder path
+탭을 실수로 닫았을 때	When you close a tab by mistake
+자주 쓰는 기능을 내 손에 편한 키로 바꿀 때 써요.\n[바꾸기]를 누르고 새 키를 누르면 바로 보이고(메뉴·툴팁·오늘 판), [저장]해야 남아요.\n겹치는 키와 복사·붙여넣기 같은 Windows·필수 키는 막아 둬요.	Change shortcuts for frequent actions to keys that suit you.\nClick [Change], then press a new key to see it right away; click [Save] to keep it.\nKeys already in use and essential Windows shortcuts are blocked.
+{0}개 담김	{0} added
+# --- 2단계(12/10): 메시지 상자·상태줄·알림·툴팁 문장 ---
+{0}{1} 찾지 못했어요.\n{2}\nWindows 폴더와 앱 목록에서 찾아봤는데 없거나 열리지 않았어요.\nWindows 설정 > 앱 > 설치된 앱(또는 선택적 기능)에서 '{3}'이 깔려 있는지 확인해 주세요.	Couldn't find {0}.\n{2}\nIt wasn't found in the Windows folders and app list, or it won't open.\nIn Windows Settings > Apps > Installed apps (or Optional features), check that '{3}' is installed.
+{0}{1} 남음	{0}{1} free
+{0} 전체 {1} 중 {2} 남음 ({3}% 씀)\n누르면 그 드라이브를 열어요	{0}: {2} free of {1} ({3}% used)\nClick to open this drive
+파일 {0}개를 순서대로 인쇄할까요?\n\n프린터: {1}{2}{3}	Print files ({0}) in order?\n\nPrinter: {1}{2}{3}
+이 파일의 내용을 칸칸에서 읽지 못했어요.\r\n\r\n· 실제 형식: {0}\r\n· 확장자: {1}\r\n· 크기: {2}\r\n· 바뀐 날: {3}\r\n\r\n왜: {4}\r\n파일을 두 번 누르면 원래 프로그램에서 열어 볼 수 있어요.	KanKan could not read this file's contents.\r\n\r\n· Actual format: {0}\r\n· Extension: {1}\r\n· Size: {2}\r\n· Date modified: {3}\r\n\r\nReason: {4}\r\nDouble-click the file to open it in its default app.
+\n엑셀 표 그림 · 시트 '{0}' ({1}/{2}번째 시트)\nA1부터 {3}{4}까지{5} · 값만(수식·서식 생략)	\nExcel table image · Sheet '{0}' ({1}/{2})\nA1 to {3}{4}{5} · Values only (formulas and formatting omitted)
+{0}\r\n이름  {1}\r\n파일 시스템  {2}\r\n전체 용량  {3} 바이트\r\n사용 가능  {4} 바이트	{0}\r\nLabel  {1}\r\nFile system  {2}\r\nCapacity  {3} bytes\r\nFree space  {4} bytes
+파일 {0}개{1}{2}	Files: {0}{1}{2}
+{0}개 파일을 풀었어요.{1}{2}\n{3}	Files extracted: {0}{1}{2}\n{3}
+{0}\n원래 서식 그대로 · Windows가 그리는 화면이라 휠 확대·끌기는 안 돼요.{1}{2}	{0}\nOriginal layout · Rendered by Windows (wheel zoom and pan unavailable).{1}{2}
+알 수 없음 (앞 4바이트 {0})	Unknown (first 4 bytes: {0})
+{0}을(를) 옆 칸({1}번 · {2})으로 {3}	{0} → adjacent Pane {1} ({2}) — {3}
+{0} · {1}\n{2}\n더블클릭하면 열려요. 막대가 빨강이면 90% 넘게 찬 거예요.	{0} · {1}\n{2}\nDouble-click to open. A red bar means over 90% full.
+{0}: {1}개 → '{2}' 폴더에 놓아요  ({3})	{0} (Items: {1}) → Folder '{2}'  ({3})
+엑셀 시트 고르기 · {0}	Select Excel sheet · {0}
+이 폴더에 {0}개 · 앞 {1}개만 보여요.	Items in folder: {0} · Showing first {1} only.
+\r\n{0}채널 · {1} Hz	\r\nChannels: {0} · {1} Hz
+파일이 커서 미리보기를 건너뛰었어요.\r\n\r\n크기: {0} · 형식: {1} ({2} 넘으면 건너뜀)\r\n\r\n큰 문서를 Windows 문서 화면으로 열면 몇 초 걸리고 파일을 잠깐 붙잡을 수 있어요.\r\n위의 [그래도 보기]를 누르면 열어요. 파일을 두 번 누르면 원래 프로그램으로 열려요.	Preview skipped because the file is large.\r\n\r\nSize: {0} · Type: {1} (skipped over {2})\r\n\r\nOpening large documents in the Windows viewer can take a few seconds and briefly lock the file.\r\nClick [View anyway] above to open it, or double-click the file to open it in its default app.
+✔ {0}개를 {1} (선택해 둠{2})    |    {3}	✔ {0} {1} (selected{2})    |    {3}
+인쇄를 보냈어요: {0} / {1}개{2}	Sent to printer: {0} / {1}{2}
+이 파일은 이름이 {0}로 끝나지만 실제로는 zip 압축 파일이에요.\r\n한글에서는 열리지 않아요. 이름 끝을 .zip으로 바꾸면 압축 파일로 열 수 있어요.\r\n\r\n안에 든 것:\r\n{1}	This file ends in {0}, but it is actually a ZIP archive.\r\nIt cannot be opened in HWP. Rename the extension to .zip to open it as an archive.\r\n\r\nContents:\r\n{1}
+{0} 이번 {1}는 되돌리기를 남기지 않았어요.	{0} No undo history was saved for this {1}.
+✓ {0}개 {1}	✓ {0} {1}
+{0}번 칸{1}	Pane {0}{1}
+푸는 중 {0} / {1} · {2}	Extracting {0} / {1} · {2}
+{0}\r\n약 {1}초	{0}\r\nAbout {1} sec
+\r\n약 {0}초	\r\nAbout {0} sec
+{0}개 중 {1}개만 휴지통으로 보냈고, {2}개는 영구 삭제됐어요(휴지통 아님).{3}	Of {0}: {1} moved to Recycle Bin, {2} permanently deleted (not in Recycle Bin).{3}
+{0}\n{1}쪽을 불러오는 중…	{0}\nLoading page {1}…
+{0} {1} 남음	{0} {1} free
+공유 폴더의 {0}개 항목을 지울까요?\n첫 항목: {1}\n\n{2}\n폴더를 지우면 안에 든 파일과 폴더도 함께 지워져요.	Delete from shared folder? (Items: {0})\nFirst item: {1}\n\n{2}\nDeleting a folder also deletes the files and folders inside it.
+휴지통에 넣을 수 없어서 멈췄어요(휴지통이 꺼져 있거나 너무 큰 파일 등).\n영구 삭제는 하지 않았어요. 휴지통으로 간 것: {0}개 · 남은 것: {1}개	Stopped because items couldn't be moved to Recycle Bin (it may be disabled or a file may be too large).\nNothing was permanently deleted. Moved to Recycle Bin: {0} · Remaining: {1}
+{0}개가 지워진 것을 확인했어요(휴지통 아님 · {1} 되살릴 수 없어요).{2}	Confirmed deleted: {0} (not in Recycle Bin · {1} cannot be restored).{2}
+복사한 폴더나 확인할 수 없는 파일 {0}개는 되돌리기에서 뺐어요. 파일 {1}개를 되돌리기에 추가했어요.	Excluded from Undo (copied folders or unverified files): {0}. Files added to Undo: {1}.
+\n그림 {0}×{1} 픽셀 · 칸에 맞춰 보여 줌	\nImage {0}×{1} px · Fit to pane
+정렬하는 중… ({0}개)	Sorting… (Items: {0})
+목록 기본값 따르기 ({0})	Use list default ({0})
+🔒 암호가 걸린 파일 {0}개 · 칸칸은 암호 압축을 풀지 못해요.	🔒 Encrypted files: {0} · KanKan cannot extract password-protected archives.
+너무 많아서 앞 {0}개만 보여요.	Too many items; showing the first {0} only.
+{0} 미디어	{0} media
+파일이 커서({0} 넘음) 미리보기에서 다 읽지 않았어요.	File is large (over {0}), so only a partial preview was loaded.
+ {0}개는 휴지통으로 보내지 못했어요.	 Could not move to Recycle Bin: {0}.
+CD 드라이브 · 장치에 딸린 아주 작은 가상 CD({0}KB)	CD drive · Tiny virtual CD bundled with device ({0} KB)
+{0} · 사용 중인 프로그램	{0} · Apps using this file
+\n한글 문서(hwp 5.0) · {0}{1}	\nHWP document (hwp 5.0) · {0}{1}
+한글 문서(hwp 5.0)는 맞지만 칸칸이 보여 줄 미리보기 글·그림이 들어 있지 않아요.\r\n\r\n{0}파일을 두 번 누르면 한글에서 열어 볼 수 있어요.	This is an HWP document (hwp 5.0), but it contains no preview text or image for KanKan to display.\r\n\r\n{0}Double-click the file to open it in HWP.
+{0}번 칸 — {1}	Pane {0} — {1}
+'{0}' 메모를 붙일 새 폴더를 고르세요.	Select a new folder to attach the '{0}' note to.
+같은 이름의 파일이 이미 있어요:\n{0}\n\n예: 덮어쓰기 · 아니요: 있는 파일은 건너뛰기	A file with the same name already exists:\n{0}\n\nYes: Overwrite · No: Skip existing
+\n미디어에 저장된 표지 그림 · {0}	\nEmbedded cover art · {0}
+작업 {0}	Task {0}
+ 등 {0}개	 etc. ({0} total)
+✂ 잘라낸 파일 {0}개 (흐리게 표시) — 옮길 칸을 누르고 Ctrl+V    |    {1}	✂ Cut files: {0} (dimmed) — Click target pane and press Ctrl+V    |    {1}
+실패: {0}	Failed: {0}
+고른 시트 {0}개	Selected sheets: {0}
+압축을 푸는 중에 멈췄어요. ({0}개는 풀림)\n{1}	Extraction stopped (extracted: {0}).\n{1}
+{0}\nWindows 문서 화면을 여는 중… (큰 파일은 몇 초 걸려요)	{0}\nOpening Windows document view… (large files may take a few seconds)
+Windows 문서 화면이 {0}초 안에 열리지 않아 그만뒀어요.	Windows document view did not open within {0}s.
+\n※ 이름은 {0}지만 실제로는 {1} 방식이에요.	\nNote: Named {0}, but the actual format is {1}.
+데이터 개체 0x{0}	Data object 0x{0}
+ · 바로 만들기 0x{0}	 · Direct create 0x{0}
+ · 속성 창 0x{0}	 · Properties window 0x{0}
+{0}을(를) 만들었어요.	Created {0}.
+{0} · 목록 읽는 중…	{0} · Reading list…
+{0} · 목록을 못 읽었어요	{0} · Could not read list
+{0} · 미리보기	{0} · Preview
+{0}\n확대 보기를 불러오는 중…	{0}\nLoading zoomed view…
+{0}\nWindows가 제공한 미리보기 그림	{0}\nPreview image provided by Windows
+{0}\n미리보기를 불러오는 중…	{0}\nLoading preview…
+파일이 커서({0} 넘음) 미리보기에서 그리지 않아요.	File is too large (over {0}) to render in Preview.
+  즐겨찾기에서 뺐어요: {0}	  Removed from Favorites: {0}
+  새 폴더를 만들었어요: {0}	  Created new folder: {0}
+방금 받은 파일을 골라 두었어요: {0}	Selected newly received file: {0}
+오늘 판 {0}	Today view {0}
+{0}개를 골랐어요. 한 번에 {1}개까지 지울 수 있어요. 아무것도 지우지 않았어요.	Selected: {0}. You can delete up to {1} at a time. Nothing was deleted.
+ 공유 폴더의 복사본 {0}개는 휴지통으로 보낼 수 없어 그대로 뒀어요.	 Kept copies in shared folders (cannot move to Recycle Bin): {0}.
+{0}개 파일을 찾았어요.	Files found: {0}
+✓ {0}개 이름 바꿈	✓ Renamed: {0}
+🔒 암호가 걸린 {0}개는 풀지 않았어요.	🔒 Skipped password-protected: {0}.
+폴더 밖으로 나가려 하거나 Windows에서 못 쓰는 이름 {0}개는 풀지 않았어요.	Skipped due to invalid Windows names or paths outside the folder: {0}.
+다른 곳을 가리키는 바로 연결 폴더 {0}개는 압축에 넣지 않았어요.	Excluded linked folders pointing elsewhere from the archive: {0}.
+파일 {0}개를 모두 열까요?	Open all files ({0})?
+보냄 · 시트 {0}개	Sent · Sheets: {0}
+고른 {0}개 항목을 풀 폴더를 고르세요.	Choose a folder to extract the selected items ({0}).
+멈췄어요. {0}개는 풀렸어요.	Stopped. Extracted: {0}.
+이 파일은 원드라이브 '온라인 전용'이라 이 PC에 내용이 아직 없어요.\r\n\r\n미리보기 때문에 인터넷에서 내려받지는 않아요.\r\n파일을 두 번 누르면 내려받은 뒤 열려요.\r\n(원드라이브에서 '이 디바이스에 항상 유지'를 고르면 다음부터 미리보기가 돼요.)	This file is OneDrive 'Online-only', so its contents are not on this PC yet.\r\n\r\nPreview will not download it from the internet.\r\nDouble-click the file to download and open it.\r\n(Choose 'Always keep on this device' in OneDrive to enable Preview next time.)
+{0}번 칸 주소	Pane {0} address
+즐겨찾기 이름을 정해 주세요.\n({0})	Enter a Favorite name.\n({0})
+  즐겨찾기에 넣었어요: {0}	  Added to Favorites: {0}
+문제가 생겼지만 계속 쓸 수 있어요.\n(기록: data\\error.log)\n\n{0}	Something went wrong, but you can keep working.\n(Log: data\\error.log)\n\n{0}
+{0}개 복사	Copied: {0}
+{0}개 이동	Moved: {0}
+{0}개 휴지통으로	Moved to Recycle Bin: {0}
+↶ 되돌렸어요: {0}	↶ Undone: {0}
+↶ 되돌리기를 끝내지 못했어요: {0}	↶ Could not complete Undo: {0}
+↶ 복사본 {0}개를 휴지통으로 보냈어요.	↶ Moved copies to Recycle Bin: {0}.
+ 바뀌었거나 확인할 수 없는 파일 {0}개는 건너뛰었어요.	 Skipped modified or unverifiable files: {0}.
+가상 드라이브 · 앱·시스템 임시 위치({0})를 가리킴	Virtual drive · Points to an app/system temp location ({0})
+가상 드라이브 · 숨김+시스템 폴더({0})를 가리킴	Virtual drive · Points to a hidden+system folder ({0})
+그 작업을 하지 못했어요.\n{0}	Could not complete that operation.\n{0}
+{0}개 항목	Items: {0}
+{0}개 메모·태그를 지울까요?	Clear notes and tags ({0})?
+{0}개 파일을 풀었어요.	Files extracted: {0}.
+\n※ 이름은 {0}지만 실제로는 xlsx(엑셀) 방식이에요.	\nNote: Named {0}, but the actual format is xlsx (Excel).
+{0}\nPDF를 그림으로 표시해요.	{0}\nDisplaying PDF as an image.
+\n내용을 읽지 못했어요 (형식: {0})	\nCould not read contents (format: {0})
+{0} · 오른쪽 클릭으로 이름 바꾸기	{0} · Right-click to rename
+고정 탭 · 다른 폴더는 새 탭으로 열려요\n{0}	Pinned tab · Other folders open in a new tab\n{0}
+이 주소를 찾지 못했어요:\n{0}	Could not find this address:\n{0}
+{0}개	Count: {0}
+USB·네트워크처럼 휴지통이 없는 곳의 항목이 {0}개 있어서 아무것도 지우지 않았어요.\n꼭 지우려면 그 폴더에서 골라 Delete 키를 쓰세요.	Nothing was deleted because some items ({0}) are in a location without a Recycle Bin (like USB or network).\nTo delete them, select them in that folder and press Delete.
+ {0}개는 지워졌는지 확인하지 못했어요(연결을 확인한 뒤 폴더를 다시 열어 보세요).	 Could not verify deletion for {0} (check the connection and reopen the folder).
+ ({0}개는 그대로)	 (kept: {0})
+{0}개가 지워진 것을 확인했어요(휴지통 아님 · 공유 폴더는 되살릴 수 없어요).{1}	Verified deleted (not in Recycle Bin · shared folder deletions cannot be undone): {0}.{1}
+{0}개가 지워진 것을 확인했어요(휴지통에 들어갔는지는 확인 못 했어요 · 휴지통을 열어 보세요).{1}	Verified deleted (could not confirm Recycle Bin · check Recycle Bin): {0}.{1}
+{0}개를 휴지통으로 보냈어요.{1}	Moved to Recycle Bin: {0}.{1}
+새 폴더 이름을 정해 주세요.\n({0})	Enter a new folder name.\n({0})
+폴더를 만들지 못했어요.\n{0}	Could not create folder.\n{0}
+'{0}' 작업 세트를 지울까요?\n(폴더나 파일은 안 지워져요)	Delete workspace '{0}'?\n(Folders and files will not be deleted.)
+'{0}' 작업 세트가 이미 있어요. 덮어쓸까요?	Workspace '{0}' already exists. Overwrite?
+작업 세트 이름을 바꾸지 못했어요.\n{0}	Could not rename workspace.\n{0}
+  작업 세트를 불러왔어요. 열 수 없는 폴더 탭 {0}개는 건너뛰었어요.	  Workspace loaded. Skipped unopened folder tabs: {0}.
+  작업 세트: 폴더 {0}개 없음 · 해당 탭을 건너뛰었어요.	  Workspace: missing folders ({0}) · skipped those tabs.
+내 PC 목록은 넣은 게 없는 CD·카드리더, 장치에 딸린 1MB 미만 가상 CD, 앱이 임시로 만든 가상 드라이브(프로그램 데이터·Windows·임시 폴더를 가리키는 것)를 숨겨요.\n그런 드라이브를 직접 열어 봐야 할 때 켜세요. 끄면 다시 숨겨요. 카드·디스크를 넣으면 꺼 둔 채로도 바로 나타나요.\n네트워크 드라이브와 내 폴더를 가리키는 가상 드라이브는 늘 보여요.	This PC hides empty CD/card readers, virtual CDs under 1 MB bundled with devices, and temporary app virtual drives (pointing to ProgramData, Windows, or Temp folders).\nTurn this on when you need to open those drives directly; turn it off to hide them again. Inserting a card or disc still shows it immediately even when off.\nNetwork drives and virtual drives pointing to your folders are always shown.
+항목을 열 수 없어요.\n{0}	Cannot open item.\n{0}
+  여는 중… {0}	  Opening… {0}
+{0}\r\n드라이브 정보를 읽는 중…	{0}\r\nReading drive info…
+{0}\r\n드라이브 정보를 읽을 수 없어요.	{0}\r\nCannot read drive info.
+되돌리기: {0}	Undo: {0}
+{0}를 취소했어요.	Canceled {0}.
+{0}개 항목을 휴지통으로 보낼까요?	Move selected items ({0}) to Recycle Bin?
+종류: {0}	Type: {0}
+크기: {0}	Size: {0}
+{0} (기본)	{0} (Default)
+\n메모: {0}	\nNote: {0}
+{0}\n못 읽었어요 · 이 드라이브가 응답하지 않아요 (다시 고르면 다시 시도)	{0}\nCould not read · This drive is not responding (select again to retry)
+{0}\n미리보기 대기 중… · 앞선 읽기가 끝나면 이어서 읽어요	{0}\nPreview queued… · Will read after the previous read finishes
+{0}\n대기 중 · 앞선 읽기가 아직 안 끝났어요 (다시 고르면 다시 시도)	{0}\nWaiting · Previous read has not finished yet (select again to retry)
+{0}\n못 읽었어요 · 시간이 너무 오래 걸려요 (다시 고르면 다시 시도)	{0}\nCould not read · Took too long (select again to retry)
+\n한글 문서에 저장된 미리보기 글(앞부분) · 서식은 생략{0}	\nPreview text stored in HWP document (beginning) · Formatting omitted{0}
+\n한글 문서에 저장된 미리보기 그림{0}	\nPreview image stored in HWP document{0}
+\r\n파일 형식 표식: {0}	\r\nFile format signature: {0}
+\n파일 앞부분을 글로 표시 · {0}	\nShowing start of file as text · {0}
+  이 주소를 찾지 못했어요: {0}	  Could not find this address: {0}
+{0} 보냈어요	Sent {0}
+{0}했어요	{0} completed
+이 폴더를 열 수 없어요:\n{0}	Cannot open this folder:\n{0}
+  경로를 복사했어요: {0}	  Copied path: {0}
+지워졌다고 확인된 파일이 없어요.{0}	No files confirmed deleted.{0}
+{0}\nCtrl+클릭: 새 탭으로	{0}\nCtrl+Click: Open in new tab
+  작업 세트 이름을 바꿨어요: {0}	  Renamed workspace: {0}
+  작업 세트를 저장했어요: {0}	  Saved workspace: {0}
+{0} 열기 실패	Failed to open {0}
+항목 묶음	Item group
+공유 폴더에서 지우기	Delete from shared folder
+공유 폴더 자체는 지울 수 없어요.\n서버나 드라이브 맨 위도 지울 수 없어요. 아무것도 지우지 않았어요.	Cannot delete a shared folder itself.\nServers and drive roots cannot be deleted either. Nothing was deleted.
+지울 수 없어요	Cannot delete
+대상 폴더 목록을 다 읽지 못해	could not read the full target folder list
+복사한 폴더나 확인할 수 없는 파일은 되돌릴 수 없어	copied folders or unverifiable files cannot be undone
+옮긴 폴더나 확인할 수 없는 항목은 되돌릴 수 없어	Moved folders or unverified items cannot be undone
+합치거나 덮어썼거나 결과를 확인하지 못해	Merged, overwritten, or unable to verify results
+이번에 지운 것은 칸칸에서 되돌릴 수 없어요. 휴지통에 들어갔는지 Windows에서 확인하세요.	This deletion cannot be undone in Kankan. Check the Recycle Bin in Windows.
+옮겨 왔어요	Moved
+복사해 왔어요	Copied
+이름을 바꿨어요	Renamed
+이 알림의 작업은 지금 되돌릴 수 없어요.	This action can no longer be undone.
+되돌릴 작업이 없어요.	Nothing to undo.
+CD·DVD 드라이브 · 넣은 디스크 없음	CD/DVD Drive · No disc inserted
+이동식(카드리더 등) · 넣은 카드 없음	Removable (Card reader, etc.) · No card inserted
+이동식 · 크기 0	Removable · Size 0
+내 PC 드라이브	This PC Drives
+클립보드를 사용할 수 없어요.	Clipboard is unavailable.
+네트워크 드라이브	Network Drive
+USB 드라이브	USB Drive
+CD 드라이브	CD Drive
+RAM 디스크	RAM Disk
+로컬 디스크	Local Disk
+용량을 읽는 중…	Reading size…
+파일 목록에 표시할 열	Columns to show in file list
+프로그램	Programs
+사용 중인 프로그램 목록이 계속 바뀌어요. 다시 확인해 주세요.	The list of active programs keeps changing. Please check again.
+Windows에 열린 문서로 등록됨	Registered as an open document in Windows
+Windows에 등록된 문서와 선택한 폴더를 확인하고 있어요…	Checking Windows-registered documents and the selected folder…
+Windows에서 확인된 열린 파일이 없어요.	No open files detected by Windows.
+ · 처음 256개 파일과 80개 폴더까지 확인했어요.	 · Checked up to the first 256 files and 80 folders.
+ - 회전	 - Rotate
+ - 크기 변경	 - Resize
+ - 변환	 - Convert
+최대 4천만 픽셀까지 저장할 수 있어요.	Can save up to 40 million pixels.
+폴더 메모	Folder Note
+보호 폴더 안의 파일은 이름을 바꿀 수 없어요.	Files in a protected folder cannot be renamed.
+이름 한꺼번에 바꾸기	Batch Rename
+이 폴더는 보호 폴더라 정리할 수 없어요.	This folder is protected and cannot be organized.
+사진 정리	Organize Photos
+폴더 메모 고치기…	Edit Folder Note…
+폴더 메모 쓰기…	Write Folder Note…
+메모 고치기…	Edit Note…
+새 바로 가기	New Shortcut
+그 파일이나 폴더를 찾지 못했어요.\nC:\\ 로 시작하는 전체 경로를 넣어 주세요.	Could not find that file or folder.\nEnter a full path starting with C:\\.
+이 항목은 Windows 메뉴를 열 수 없어요.	Cannot open the Windows menu for this item.
+Windows 메뉴	Windows Menu
+메모 쓰기	Write Note
+폴더를 읽을 수 없어요. 보기 메뉴에서 자세히 보기를 선택해 확인하세요.	Cannot read folder. Select Details from the View menu to check.
+파일	File
+Windows에서 확인된 다른 프로그램이 없어요.	No other programs detected by Windows.
+파일 작업을 완료하지 못했어요.	Could not complete the file operation.
+이미지를 열 수 없어요.	Cannot open image.
+가로와 세로를 1~10000 사이로, 전체는 4천만 픽셀 이하로 입력하세요.	Enter width and height between 1 and 10000, with total pixels up to 40 million.
+여러 개 열기	Open Multiple
+칸칸 탐색기	Kankan Explorer
+이 항목은 속성 창을 열 수 없어요.	Cannot open Properties for this item.
+이름에 쓸 수 없는 글자가 있어요: \\ / : * ? " < > |	Name contains invalid characters: \\ / : * ? ' < > |
+다른 칸으로 복사·이동	Copy/Move to Other Pane
+  앞서 누른 다른 칸 복사·이동을 확인하고 있어요	  Checking the previous Copy/Move to Other Pane request
+대상 폴더를 찾을 수 없어요. 아무것도 옮기지 않았어요.	Destination folder not found. Nothing was moved.
+기다리는 사이 대상 칸(탭)이 바뀌었어요. 아무것도 옮기지 않았어요. 다시 해 주세요.	The target pane (tab) changed while waiting. Nothing was moved. Please try again.
+⛔ 여기에는 놓을 수 없어요 (같은 곳이거나 자기 안쪽 폴더)	⛔ Cannot drop here (same location or subfolder)
+📦 옮기기	📦 Move
+📄 복사	📄 Copy
+Ctrl 누르면 복사	Hold Ctrl to Copy
+Shift 누르면 옮기기	Hold Shift to Move
+정리	Organize
+줄을 하나 골라 주세요.	Please select a row.
+메뉴 항목 순서	Menu Item Order
+인쇄 중…	Printing…
+파일 없음 · 건너뜀	File missing · Skipped
+엑셀 없음 · 건너뜀	Excel not found · Skipped
+고른 시트 없음 · 건너뜀	No sheet selected · Skipped
+이 파일 종류는 인쇄 기능이 없음 · 건너뜀	Printing not supported for this file type · Skipped
+보냄 (기본 프린터로)	Sent (to default printer)
+보냄	Sent
+엑셀 파일 기본 인쇄 범위	Default Print Range for Excel Files
+인쇄할 파일 목록	Files to Print
+인쇄 범위	Print Range
+인쇄할 시트	Sheets to Print
+기다리는 중	Waiting
+인쇄 목록	Print List
+파일을 읽을 권한이 없어요.	No permission to read this file.
+파일을 읽지 못했어요. 다른 프로그램이 쓰는 중인지 확인해 주세요.	Could not read file. Check if another program is using it.
+\n다시 시도하는 중…	\nRetrying…
+메모: 	Note: 
+못했	Failed
+못 읽	Read failed
+못 만	Create failed
+여는 중	Opening
+그만뒀	Canceled
+맞춤 (Ctrl+0) — 확대한 그림은 끌어서 이동	Fit (Ctrl+0) — Drag to pan zoomed image
+기본 크기 (Ctrl+0) — 글을 고른 뒤 Ctrl+C로 복사	Actual Size (Ctrl+0) — Select text and press Ctrl+C to copy
+기본 크기	Actual Size
+끌기: 화면 이동	Drag: Pan
+끌기: 글 선택	Drag: Select text
+칸칸에서 읽은 내용 보기	View Content Read by Kankan
+Windows가 제공하는 미리보기 그림	Preview image provided by Windows
+\n쪽을 읽지 못했어요. 다시 시도할 수 있어요.	\nCould not read page. You can try again.
+\n파일이 커서 미리보기를 건너뛰었어요	\nSkipped preview because the file is too large
+hwpx(새 한글 문서)	hwpx (New HWP Document)
+xlsx(엑셀)	xlsx (Excel)
+docx(워드)	docx (Word)
+pptx(파워포인트)	pptx (PowerPoint)
+… 앞 40개 이름만 표시	… Showing first 40 names only
+\n엑셀에 저장된 글 일부 · 행과 열 배치는 생략	\nPartial text stored in Excel · Row and column layout omitted
+\n문서 안의 글 일부 · 서식과 배치는 생략	\nPartial text from document · Formatting and layout omitted
+\n문서 안에 저장된 미리보기 그림	\nPreview image embedded in document
+\n※ 실제로는 zip 압축 파일 · 안의 이름만 표시(풀지 않음)	\nNote: Actually a ZIP archive · Showing entry names only (not extracted)
+안에 든 항목이 없어요.	No items inside.
+\n압축 안의 이름 · 파일을 풀지 않았어요	\nArchive entry names · Files not extracted
+한국어 Windows	Korean Windows
+\r\n… 앞부분만 표시	\r\n… Showing beginning only
+OLE 복합 문서 — 한글(hwp 5.0)·옛 엑셀(xls)·옛 워드(doc) 방식	OLE Compound Document — Hangul (HWP 5.0), legacy Excel (XLS), legacy Word (DOC)
+zip 묶음 — 한글(hwpx)·엑셀(xlsx)·워드(docx) 새 방식이나 압축 파일	ZIP Package — Modern Hangul (HWPX), Excel (XLSX), Word (DOCX), or ZIP archive
+한글 97 이전 방식(HWP 3.0)	Pre-Hangul 97 format (HWP 3.0)
+빈 파일	Empty File
+내용이 없는 0바이트 파일이에요.	This is an empty 0-byte file.
+\n※ 이름은 .hwpx지만 실제로는 hwp(한글 5.0) 방식이에요.	\nNote: Named .hwpx, but actually uses the HWP 5.0 format.
+… 앞부분 목록만 표시	… Showing beginning of list only
+\n원드라이브 '온라인 전용' 파일 · 내려받지 않음	\nOneDrive 'Online-only' file · Not downloaded
+연결된 대상이나 온라인 파일은 미리보기에서 가져오지 않아요.	Linked targets and online-only files are not fetched for preview.
+\n미리보기 크기 한도를 넘었어요.	\nExceeded preview size limit.
+파일을 열면 전체 그림을 볼 수 있어요.	Open the file to view the full image.
+첫 쪽 그림을 만드는 데 2초가 넘게 걸려 잠깐 멈췄어요. 위의 'PDF 그림 다시 시도'를 눌러 보세요.	Rendering the first page took over 2 seconds and was paused. Click 'Retry PDF Image' above.
+암호가 걸린 PDF예요. PDF 프로그램에서 암호를 넣고 열어 주세요.	This PDF is password-protected. Open it with a PDF viewer and enter the password.
+첫 쪽을 그리지 못했어요. PDF 안쪽 일부가 망가졌을 수 있어요.	Could not render the first page. Part of the PDF may be damaged.
+PDF 안쪽이 망가졌거나 끝까지 저장되지 않은 파일 같아요.	The PDF appears damaged or incompletely saved.
+이름은 .pdf지만 실제로는 PDF 형식이 아니에요. 다른 형식이거나 망가진 파일일 수 있어요.	Named .pdf, but not actually a valid PDF. It may be a different format or damaged.
+\nTAR 앞부분의 이름 · 파일을 풀지 않았어요	\nLeading TAR entry names · Files not extracted
+\n미디어 정보 · 미리보기에서 재생하지 않아요	\nMedia info · Playback disabled in preview
+PDF 문서	PDF Document
+PDF 그림을 아직 못 만들었어요	PDF image not rendered yet
+PDF를 그리지 못했어요	Could not render PDF
+설정의 'Windows 문서 화면과 칸칸 문서 미리보기'가 꺼져 있어요.	'Windows Document View & Kankan Document Preview' is turned off in Settings.
+USB·외장·네트워크 같은 느린 곳의 PDF는 그림으로 그리지 않아요.	PDFs on slower locations (USB, external, or network drives) are not rendered as images.
+PDF를 읽지 못했어요. 망가졌거나 암호가 걸렸을 수 있어요.	Could not read PDF. It may be damaged or password-protected.
+\n그림으로 읽을 수 없어 앞부분을 글로 표시	\nCannot display as image; showing beginning as text
+칸칸이 읽는 방법을 모르는 형식이거나, 암호가 걸렸거나, 파일이 손상됐을 수 있어요.	Unsupported format, password-protected, or damaged file.
+글로 읽을 수 없어 파일 앞부분을 16진수로 표시해요.	Cannot read as text; showing beginning of file in hex.
+그림이 크거나 읽기 어려워 앞부분을 16진수로 표시해요.	Image is too large or unreadable; showing beginning in hex.
+압축이나 문서의 내용을 읽을 수 없어 앞부분을 16진수로 표시해요.	Cannot read archive or document content; showing beginning in hex.
+이 문서는 앞부분만 16진수로 확인할 수 있어요.	Only the beginning of this document can be viewed in hex.
+빈 파일이에요.	This file is empty.
+읽기 시간이 지나 파일 정보를 표시해요.	Read timed out; showing file info instead.
+파일을 읽지 못했어요. 다시 고르면 읽기를 다시 시도해요.	Could not read file. Select it again to retry.
+맑은 고딕	Malgun Gothic
+나눔고딕	NanumGothic
+나눔명조	NanumMyeongjo
+바탕	Batang
+굴림	Gulim
+돋움	Dotum
+폴더와 파일 이름은 이렇게 보여요.	Folder and file names will look like this.
+안내 배너 미리보기	Info Banner Preview
+상위 폴더 더 보기	Show More Parent Folders
+칸칸 탐색기 설정	Kankan Explorer Settings
+보기	View
+사용법|폴더 목록|미리보기|휴지통	Guide|Folder List|Preview|Recycle Bin
+보통	Normal
+이 위치는 Windows 기본 목록으로 열려 있어요.	This location is open in the default Windows view.
+옆 칸으로 이동 (F6)	Move to Other Pane (F6)
+옆 칸으로 복사 (F5)	Copy to Other Pane (F5)
+칸 배치를 두 칸 이상으로 바꾸고, 두 칸에 비교할 폴더를 열어 주세요.	Switch to a multi-pane layout and open the folders to compare in two panes.
+  휴지통으로 보낼 파일을 찾지 못했어요.	  Could not find the file to move to Recycle Bin.
+드라이브 전체는 휴지통으로 보낼 수 없어요.	An entire drive cannot be moved to Recycle Bin.
+  휴지통이 없는 곳이라 지우지 않았어요.	  Recycle Bin is unavailable here; nothing was deleted.
+지우지 못했어요(취소했거나 Windows가 막았어요). 파일은 그대로예요.	Could not delete (canceled or blocked by Windows). Files are unchanged.
+  앞서 누른 붙여넣기를 아직 하고 있어요	  Previous paste operation is still in progress
+대상 폴더가 응답하지 않아요.\n연결(USB·공유 폴더)을 확인한 뒤 다시 해 주세요. 아무것도 옮기지 않았어요.	Destination folder is not responding.\nCheck the connection (USB or shared folder) and try again. Nothing was moved.
+기다리는 사이 복사해 둔 내용이 바뀌었어요.\n아무것도 옮기지 않았어요. 필요하면 다시 복사한 뒤 붙여넣어 주세요.	Copied content changed while waiting.\nNothing was moved. Copy again and paste if needed.
+옮기는 중…	Moving…
+복사하는 중…	Copying…
+폴더 이름에 쓸 수 없는 글자가 있어요. (\\ / : * ? " < > |)	Folder name contains invalid characters. (\\ / : * ? ' < > |)
+같은 이름의 작업 세트를 바꿀까요?	Replace the work set with the same name?
+  작업 세트를 파일로 저장했어요.	  Saved work set to file.
+  폴더 주소 확인 중이에요. 잠시 뒤 다시 골라 주세요.	  Verifying folder path. Please select again shortly.
+  작업 세트의 폴더 주소를 확인하고 있어요.	  Verifying folder paths in the work set.
+  느린 폴더가 있어 세트를 열지 않았어요. 주소를 확인한 뒤 다시 골라 주세요.	  Did not open set due to a slow folder. Check the path and select again.
+작업 세트의 폴더 주소를 확인할 수 없어요.	Cannot verify folder paths in the work set.
+  작업 세트를 불러왔어요.	  Loaded work set.
+|휴지통	|Recycle Bin
+브라우저에서 연 폴더를 여는 중이에요	Opening folder opened from browser
+브라우저에서 연 폴더를 여기서 열었어요 (설정 > 칸에서 끌 수 있어요)	Opened folder from browser here (can be disabled in Settings > Pane)
+단축키	Shortcut Key
+Windows의 기본 폴더 열기를 이전 설정으로 되돌릴까요?	Restore Windows default folder-opening settings?
+바탕화면 등에서 폴더나 드라이브(C:, D:)를 더블클릭하면 칸칸 탐색기에서 열리게 할까요?\n\n이미 열린 Windows 탐색기 창 안의 이동과 Win+E는 그대로예요. 같은 메뉴에서 언제든 원래대로 되돌릴 수 있어요.	Open folders and drives (C:, D:) in Kankan Explorer when double-clicked on the Desktop or elsewhere?\n\nNavigation inside existing Windows Explorer windows and Win+E will stay unchanged. You can restore the original setting anytime from the same menu.
+폴더나 드라이브 중 일부만 연결돼 있어요.\n\n예: 모두 연결\n아니요: 모두 해제\n취소: 그대로 두기	Only some folders or drives are linked.\n\nYes: Link all\nNo: Unlink all\nCancel: Leave as is
+기본 폴더 열기에 칸칸 탐색기를 연결했어요.	Linked Kankan Explorer to default folder opening.
+이전 Windows 폴더 열기 설정을 복원했어요.	Previous Windows folder opening settings restored.
+폴더 열기 연결 실패	Failed to associate folder opening
+앱을 열 때 시작 화면 보기	Show start screen on launch
+미리보기 켜기/끄기 (F7)	Toggle Preview (F7)
+이름의 일부를 입력하세요. (종류·바뀐 날만 골라도 찾아요)	Enter part of the name. (You can also search by type or date modified)
+검색 중…	Searching…
+시험	Test
+\n엑셀: 시트 {0}장{1} (시트가 길면 여러 쪽이 될 수 있어요)	\nExcel sheets: {0}{1} (long sheets may span multiple pages)
+\n그 밖의 파일 {0}개: 각 프로그램이 정한 쪽수로 인쇄돼요.	\nOther files ({0}): printed with each app's page count.
+ · 엑셀 {0}개	 · Excel: {0}
+{0}개 파일	Files: {0}
+\n엑셀 파일 {0}개: 이 PC에 엑셀이 없어 건너뛰어요.	\nExcel files ({0}): skipped because Excel is not installed on this PC.
+ ({0}개 건너뜀)	 ({0} skipped)
+\n🔒 암호가 걸린 {0}개는 풀지 않았어요. 압축 프로그램에서 암호를 넣고 풀어 주세요.	\n🔒 Encrypted items skipped: {0}. Extract them in an archive app with the password.
+옮기기	Move
+복사	Copy
+옮김	Moved
+복사함	Copied
+이름 바꿈	Renamed
+  ·  칸에서 파일을 오른쪽 클릭 → '인쇄 목록에 담기' 또는 여기로 끌어 놓기	  ·  Right-click a file in a pane → 'Add to Print List', or drag and drop here
+기본 프린터	Default printer
+\n건너뛴 파일은 '상태' 칸을 봐 주세요.	\nCheck the 'Status' column for skipped files.
+\n칸칸이 이 파일 내용을 직접 읽지 못해 이 화면으로 보여 줘요.	\nKankan cannot read this file directly, so this view is shown instead.
+ · 나머지는 엑셀에서	 · rest in Excel
+암호가 걸려 있어요	Password protected
+저장된 미리보기가 없어요	No saved preview available
+이 문서에는 암호가 걸려 있어요. 한글에서 암호를 넣어야 열려요.\r\n	This document is password-protected. Enter the password in Hangul to open it.\r\n
+한글에서 '미리 보기 이미지 저장'을 끄고 저장한 문서일 수 있어요.\r\n	This document may have been saved in Hangul with 'Save preview image' turned off.\r\n
+옮길까요?	Move?
+복사할까요?	Copy?
+공유 폴더는	Shared folders
+이곳은 휴지통을 못 써서	Recycle Bin is unavailable here, so
+ 이상	 or more
+{0}합계 {1} · 폴더 {2}개{3}{4}	{0}Total {1} · Folders: {2}{3}{4}
+{0}합계 {1} · 폴더 {2}개	{0}Total {1} · Folders: {2}
+사진 {0}장 · 바꿀 것 {1}장 (찍은 날짜 {2} · 수정 날짜 {3})\n표를 확인하고 [실행]을 누르세요. 지우기는 없고, [되돌리기]로 한 번에 원래대로 돌려요.	Photos: {0} · To change: {1} (Date taken: {2} · Date modified: {3})\nReview the table and click [Run]. Nothing is deleted, and [Undo] restores everything at once.
+{0}장을 정리했어요.{1}\n되돌리려면 [되돌리기]를 누르세요.	Photos organized: {0}.{1}\nClick [Undo] to revert.
+{0}장을 원래대로 돌렸어요.{1}	Photos restored: {0}.{1}
+폴더 크기 보기 · {0}	Folder Size · {0}
+사진 찍은 날짜로 정리 · {0}	Organize by Date Taken · {0}
+가장 최근 정리({0}장)를 한 번에 되돌릴까요?\n기록: {1}	Undo the latest organization (photos: {0})?\nLog: {1}
+  (접근 거부 {0}곳 건너뜀)	  (Access denied skipped: {0})
+폴더를 읽지 못했어요: {0}	Could not read folder: {0}
+계산 중 문제가 생겼어요: {0}	Error while calculating: {0}
+{0}  (링크 · 따라가지 않음)	{0}  (Link · not followed)
+{0}장의 이름을 바꾸고 옮길까요?\n(지우는 건 없고, 나중에 [되돌리기]로 원래대로 돌릴 수 있어요)	Photos to rename and move: {0}. Proceed?\n(Nothing is deleted, and you can revert later with [Undo])
+계산하고 있어요… (화면은 안 멈춰요)	Calculating… (the app won't freeze)
+취소하는 중…	Canceling…
+(이 폴더에 바로 있는 파일)	(Files directly in this folder)
+취소했어요(여기까지만 계산) · 	Canceled (partial result) · 
+찍은 날짜	Date taken
+미리 보기 계산 중… (파일은 아직 안 바뀌어요)	Calculating preview… (no files changed yet)
+(이미 맞아요)	(Already matches)
+되돌릴 기록이 없어요.	No history to undo.
+사진 정리 되돌리기	Undo Photo Organization
+ · 접근 거부 {0}곳 건너뜀	 · Access denied skipped: {0}
+ · 링크 {0}개 따라가지 않음	 · Links not followed: {0}
+\n못 한 것 {0}장(그대로 있어요)	\nFailed: {0} (left unchanged)
+\n못 돌린 것 {0}장	\nCould not restore: {0}
+계산 중… 	Calculating… 
+파일을 찾을 수 없어요.\n	File not found.\n
+지금은 그 파일을 확인하지 못했어요(USB·네트워크가 답이 없어요). 잠시 뒤 다시 해 보세요.\n	Could not verify the file right now (USB or network is not responding). Please try again later.\n
+파일을 열 수 없어요	Cannot open file
+{0}개를 원래 이름으로 돌렸어요.{1}	Restored original names: {0}.{1}
+확인 필요: 임시 이름 {0} 자리에 {1} 옮기지 않음(원래 이름 {2})	Check needed: temp name {0} not moved ({1}; original: {2})
+고른 {0}개 · 바뀔 것 {1}개{2}	Selected: {0} · To rename: {1}{2}
+확인 필요: {0} — 같은 파일인지 확인 못 해 그대로 둠(원래 이름 {1})	Check needed: {0} — left as is because file identity could not be verified (original: {1})
+확인 필요: 지금 '{0}' → 원래 '{1}' (같은 파일인지 확인할 수 없어 자동으로 안 옮김)	Check needed: current '{0}' → original '{1}' (not moved automatically; cannot verify if it is the same file)
+{0}: 원래 자리에 다른 파일이 있어 임시 이름({1})으로 남겨 둠	{0}: kept as temp name ({1}) because another file exists at the original path
+\n기록을 남겨 뒀어요. 다음에 칸칸을 켜면 다시 돌리기를 물어봐요.\n{0}	\nLog saved. Kankan will ask to restore them on next launch.\n{0}
+가장 최근에 바꾼 {0}개를 한 번에 되돌릴까요?\n(그때 바꾼 파일이 맞는지 하나씩 확인하고, 다른 파일은 건너뛰어요)\n기록: {1}	Undo the most recent batch rename (items: {0})?\n(Each file will be verified before restoring, and mismatched files will be skipped)\nLog: {1}
+{0}: 원래대로 못 돌림({1})	{0}: could not restore ({1})
+{0}: 임시 이름에서 못 돌림({1})	{0}: could not restore from temp name ({1})
+파일 정보를 못 읽었어요: {0} ({1})	Could not read file info: {0} ({1})
+지난번 '이름 한꺼번에 바꾸기'가 중간에 멈췄어요.\n(칸칸이 꺼졌거나 원래대로 돌리기가 덜 됐어요)\n\n바뀐 채 남은 {0}개를 원래 이름으로 돌릴까요?\n기록: {1}\n\n[아니요]를 누르면 다음에 켤 때 다시 물어요.	The previous 'Batch Rename' was interrupted.\n(Kankan closed or the undo did not finish)\n\nRestore the remaining renamed files (count: {0}) to their original names?\nLog: {1}\n\nClick [No] to be asked again on next launch.
+· 실패: {0}개 ({1})\n	· Failed: {0} ({1})\n
+\n…외 {0}개	\n…and {0} more
+경로가 너무 김({0}자 · 최대 {1})	Path is too long ({0} chars · max {1})
+{0} {1} / {2} 단계 (창은 닫지 마세요)	{0}: step {1} / {2} (do not close this window)
+폴더 안을 다 확인하지 못했어요(읽을 권한이 없거나 오류): {0}\n보호 폴더가 없는지 모르니 이름을 바꾸지 않아요.	Could not check all contents in folder (no read permission or error): {0}\nSkipping rename because protected folders cannot be ruled out.
+폴더 안을 다 확인하지 못했어요(속성을 못 읽음): {0}\n보호 폴더가 없는지 모르니 이름을 바꾸지 않아요.	Could not check all contents in folder (failed to read attributes): {0}\nSkipping rename because protected folders cannot be ruled out.
+{0}: 그 자리에 다른 파일이 있어 원래대로 못 돌림	{0}: could not restore because another file exists at that path
+같은 이름이 생겼어요: {0}	Duplicate name conflict: {0}
+{0}: 없어졌어요(이름이 또 바뀌었거나 옮겨짐)	{0}: missing (renamed again or moved)
+{0}: 그때 바꾼 파일이 아니라서 건너뜀	{0}: skipped (not the file renamed in that batch)
+{0}: 원래 이름 자리에 다른 파일이 있어 덮지 않음	{0}: not overwritten because another file exists at the original name
+경로를 확인할 수 없어요: {0}	Could not verify path: {0}
+파일이 없어졌어요: {0}	File is missing: {0}
+기록 폴더를 열 수 없어서 아무것도 바꾸지 않았어요. ({0})	No changes made: could not open log folder. ({0})
+기록 폴더에 쓸 수 없어서 아무것도 바꾸지 않았어요. ({0})	No changes made: could not write to log folder. ({0})
+기록 파일을 저장하지 못해서 아무것도 바꾸지 않았어요. ({0})	No changes made: could not save log file. ({0})
+이름 한꺼번에 바꾸기 · {0}개	Batch Rename · {0} selected
+{0}\n⚠ 문제 있는 줄(빨간 줄)이 {1}개예요. 고치기 전엔 실행할 수 없어요.	{0}\n⚠ Rows with errors (red): {1}. Fix them before running.
+· 원래대로 돌린 것: {0}개\n	· Restored: {0}\n
+· 못 돌린 것: {0}개	· Could not restore: {0}
+\n· 건너뜀 {0}개: 그때 바꾼 파일이 아니에요(다른 파일로 바뀜)	\n· Skipped ({0}): not the file renamed in that batch (changed to another file)
+\n· 건너뜀 {0}개: 원래 이름 자리에 다른 파일이 있어 덮지 않았어요	\n· Skipped ({0}): another file exists at the original name (not overwritten)
+\n· 못 찾음 {0}개: 이름이 또 바뀌었거나 옮겨졌어요	\n· Not found ({0}): Renamed again or moved
+\n· 확인 필요 {0}개: 같은 파일인지 확인할 수 없어서(옛 기록·파일 ID 없음) 자동으로 옮기지 않았어요. 아래 목록을 보고 하나씩 직접 바꿔 주세요.	\n· Needs check ({0}): Not moved automatically because file identity couldn't be verified (legacy log or missing file ID). Please check the list below and rename manually.
+\n· 실패 {0}개 (모두 되돌리기 전 이름 그대로)	\n· Failed ({0}) (all kept their pre-undo names)
+\n남은 {0}개는 기록에 그대로 남겨 뒀어요. 정리한 뒤 다시 [되돌리기]를 누를 수 있어요.	\nRemaining in log: {0}. After resolving them, you can click [Undo] again.
+기록을 못 읽었어요: {0}	Couldn't read log: {0}
+기록을 열 수 없어 되돌리지 않았어요: {0}	Couldn't open log; nothing was undone: {0}
+되돌리기 기록을 열 수 없어요: {0}	Couldn't open undo log: {0}
+기록을 열 수 없어요: {0}	Couldn't open log: {0}
+복구하지 못했어요: {0}	Couldn't recover: {0}
+미리 보기를 못 만들었어요: {0}	Couldn't create preview: {0}
+{0}개의 이름을 바꿨어요.\n되돌리려면 [되돌리기]를 누르세요.	{0} renamed.\nClick [Undo] to revert.
+아무것도 바꾸지 않았어요.\n이유: {0}	Nothing was changed.\nReason: {0}
+{0}개를 원래 이름으로 돌렸어요.	Restored to original names: {0}.
+아직 저장된 규칙이 없어요.\n{0}	No saved rules yet.\n{0}
+{0}\n표를 확인하고 [실행]을 누르세요. 지우기는 없고, [되돌리기]로 한 번에 원래대로 돌려요.	{0}\nCheck the table and click [Run]. Nothing is deleted, and [Undo] reverts everything at once.
+{0}개의 이름을 바꿀까요?\n(지우는 건 없고, 나중에 [되돌리기]로 원래대로 돌릴 수 있어요)	Proceed with renaming ({0})?\n(Nothing is deleted, and you can revert later with [Undo])
+폴더 안이 너무 많아서 보호 폴더가 없는지 확인하지 못했어요. 더 작은 폴더로 나눠 주세요.	Too many items in the folder to check for protected folders. Please split into smaller folders.
+빈 이름	Empty name
+금지 문자	Invalid characters
+끝에 점·빈칸	Trailing dot or space
+Windows 예약 이름	Windows reserved name
+이름이 너무 김	Name too long
+임시 경로가 너무 김(폴더 경로가 길어요)	Temp path too long (folder path is too long)
+그대로	Unchanged
+⚠ 보호 이름(쓸 수 없음)	⚠ Protected name (not allowed)
+⚠ 위 폴더도 같이 골랐어요	⚠ Parent folder also selected
+⚠ 같은 이름이 있어요(막음)	⚠ Duplicate name (blocked)
+⚠ 번호를 못 붙여요	⚠ Cannot add number
+번호 붙임	Numbered
+바뀜	Changed
+다른 이름 바꾸기 작업(복구·되돌리기 또는 다른 칸칸 창)이 아직 끝나지 않아서 아무것도 바꾸지 않았어요. 잠시 뒤 다시 해 주세요.	Another rename task (recovery, undo, or another Kankan window) is still running, so nothing was changed. Please try again shortly.
+기록 이름을 만들 수 없어요	Cannot create log name
+: 옮기기 직전에 보니 그때 파일이 아니라서 건너뜀	: Skipped (different file right before move)
+: 확인 필요(같은 파일인지 확인 못 해 건너뜀)	: Needs check (skipped; couldn't verify same file)
+되돌릴 수 있는 기록이 아니에요.	This log cannot be undone.
+이 기록의 되돌리기가 지난번에 중간에 멈춘 채예요. 칸칸을 다시 켜서 복구를 먼저 해 주세요.	Undo for this log was interrupted last time. Please restart Kankan to recover first.
+'이름 한꺼번에 바꾸기' 복구(또는 이름 바꾸기)가 진행 중이에요.\n중간에 끄면 파일 이름이 섞일 수 있어서, 끝날 때까지 기다렸다가 칸칸을 저절로 닫을게요.	Batch Rename recovery (or renaming) is in progress.\nClosing now could mix up file names, so Kankan will wait until it finishes and close automatically.
+이름 한꺼번에 바꾸기 · 진행 중	Batch Rename · In progress
+이름 한꺼번에 바꾸기 · 복구	Batch Rename · Recovery
+지난번에 실행한 규칙(찾을 글자·바꿀 글자·번호 설정)을 다시 채워요.\n예: 지난주 사진 정리 때와 같은 규칙으로 또 바꿀 때.\n채우기만 해요. 이름은 [실행]을 눌러야 바뀌어요.	Refills the last used rules (Find, Replace, and numbering).\nExample: reusing last week's photo cleanup rules.\nThis only fills the fields; names change only when you click [Run].
+미리 보기 계산 중…	Calculating preview…
+(그대로)	(Unchanged)
+다른 이름 바꾸기 작업(복구 등)이 끝나길 기다리는 중… (끝나면 바로 시작해요)	Waiting for another rename task (e.g., recovery) to finish… (starts automatically)
+바꾸는 중…	Renaming…
+중간에 실패해서, 그때까지 바꾼 것을 바로 원래대로 돌렸어요.\n	Failed midway, so changes made so far were immediately reverted.\n
+\n(바뀐 이름은 하나도 남지 않았어요)	\n(No changed names remain)
+이름 되돌리기	Undo Rename
+되돌리는 중…	Undoing…
+\n못 돌린 것 {0}개(기록을 남겨 뒀어요 · 다음에 켤 때 다시 물어요)\n{1}	\nFailed to revert: {0} (saved to log · will ask again on next launch)\n{1}
+ (같은 이름이라 번호 붙임 {0})	 (numbered due to duplicate name: {0})
+다른 파일이 있어	Another file exists
+같은 파일인지 확인 못 해	Cannot verify same file
+{0}에만 {1} · {2}에만 {3} · 하위 폴더 안은 안 봐요{4}	Only in {0}: {1} · Only in {2}: {3} · Subfolders excluded{4}
+비교 못 함: {0} 폴더를 {1}.	Cannot compare {0} folder: {1}.
+한쪽에만 {0} · 다름 {1}	Only on one side: {0} · Different: {1}
+한쪽만	One side only
+다름	Different
+접근 권한이 없어요	Access denied
+읽을 수 없어요(경로가 너무 긴 항목이 있어요)	Cannot read (path too long)
+읽을 수 없어요	Cannot read
+비교할 두 칸에 폴더를 먼저 열어 주세요.	Please open folders in both panes to compare.
+두 칸 모두 실제 폴더를 열어야 비교할 수 있어요.	Both panes must open real folders to compare.
+두 칸이 같은 폴더예요. 다른 폴더를 열고 비교하세요.	Both panes show the same folder. Open different folders to compare.
+ · Windows 기본 목록 칸에는 색 표시가 안 보여요	 · Color highlights are not shown in the default Windows list pane
+작업 세트 파일이 너무 커요.	Work set file is too large.
+칸칸 작업 세트 파일을 읽을 수 없어요. 파일 형식이나 내용을 확인해 주세요.	Couldn't read the Kankan work set file. Please check the file format or contents.
+설정을 저장하는 중 문제가 생겼어요. 설정 폴더에 복구용 .bak 파일을 남겼어요.	A problem occurred while saving Settings. A .bak recovery file was saved in the Settings folder.
+{0}에서 받음{1}	Downloaded from {0}{1}
+30분 안에 내려받은 파일이에요({0}에 풀려요)	Downloaded within 30 minutes (expires at {0})
+ (파일 서버 {0})	 (file server {0})
+H시 m분	H:mm
+{0} · {1}에 받음	{0} · Downloaded at {1}
+{0}개 · {1}	Files: {0} · {1}
+그 밖에 {0}개가 더 있어요.	{0} more.
+  {0} 있는 곳만 보여 줘요: {1}	  Showing location only ({0}): {1}
+이유: {0}	Reason: {0}
+그 밖의 {0}개는 즐겨찾기 메뉴에 있어요.	{0} more in the Favorites menu.
+오늘 {0}	Today {0}
+어제 {0}	Yesterday {0}
+  확인 중이에요: {0}	  Checking: {0}
+  바뀐 파일이라 바로 열지 않았어요. 있는 곳을 골라 두었어요: {0}	  File changed, so it wasn't opened directly. Selected its location: {0}
+  바로 열지 않았어요. 있는 곳을 골라 두었어요: {0}	  Not opened directly. Selected its location: {0}
+  열지 못했어요. 있는 곳을 골라 두었어요: {0}	  Couldn't open. Selected its location: {0}
+그 파일이 지금은 없어요.\n옮겼거나 지웠거나 이름을 바꾼 것 같아요.\n\n{0}\n\n목록에서는 뺄게요.	File no longer exists.\nIt may have been moved, deleted, or renamed.\n\n{0}\n\nRemoving from the list.
+{0}\n누르면 지금 칸에서 열어요 · Ctrl+누르면 새 탭	{0}\nClick to open in current pane · Ctrl+Click for new tab
+  파일이 있는 곳을 열고 골라 두었어요: {0}	  Opened folder and selected file: {0}
+파일을 확인하지 못했어요(Windows 오류 {0})	Couldn't verify file (Windows error {0})
+{0}\n누르면 그 폴더를 열고 옮긴 파일을 골라 둬요	{0}\nClick to open folder and select moved file
+{0}\n누르면 이 파일이 있는 곳으로 가요	{0}\nClick to go to file location
+{0} 네트워크 드라이브는 느릴 수 있어서 재지 않아요	Network drive {0} isn't measured as it may be slow
+{0} 답을 기다리는 중이에요	Waiting for response from {0}
+오늘 판 닫기{0}	Close Today Board{0}
+⚠ 오늘 판 키는 F12로 못 되돌렸어요: {0}. 아래 단추에서 바꿔 주세요.	⚠ Couldn't reset the Today Board key to F12: {0}. Please change it using the button below.
+지금은 그 파일을 확인하지 못했어요(USB·네트워크가 답이 없어요).\n안전을 위해 열지 않았어요. 잠시 뒤 다시 해 보세요.\n\n{0}	Couldn't verify the file right now (USB or network isn't responding).\nNot opened for safety. Please try again shortly.\n\n{0}
+  ⚠ 연 파일 기록을 다 지우지 못했어요: {0}	  ⚠ Couldn't clear all opened file history: {0}
+{0}로 열고 닫기	Open/close with {0}
+그 파일이 지금은 없어요.\n옮겼거나 지웠거나 이름을 바꾼 것 같아요.\n\n{0}	File no longer exists.\nIt may have been moved, deleted, or renamed.\n\n{0}
+지금은 그 파일이 있는 곳을 확인하지 못했어요(USB·네트워크가 답이 없어요).\n잠시 뒤 다시 해 보세요.\n\n{0}	Couldn't verify the file location right now (USB or network isn't responding).\nPlease try again shortly.\n\n{0}
+확인 중…	Checking…
+네트워크 · 안 봐요	Network · Skipped
+읽지 못했어요	Couldn't read
+부족 · 	Low · 
+M월 d일	MMM d
+방금 연 파일	Recently opened files
+기록을 꺼 두었어요. 설정의 파일 작업에서 켤 수 있어요.	History is turned off. You can enable it under File Operations in Settings.
+칸칸에서 파일을 열면 여기에 남아요.	Files opened in Kankan appear here.
+기록을 읽는 중…	Loading history…
+없어졌어요	Missing
+다시 열기	Reopen
+위치 보기	Show location
+닫아 버린 파일을 다시 열 때	Reopen closed files
+이 기록은 바로 열지 않고 파일이 있는 곳만 보여 줘요	This entry only shows the file location without opening it directly
+찾는 중…	Searching…
+30분 안에 받은 파일이 없어요. 다운로드·바탕화면·열어 둔 폴더를 봐요.	No files downloaded in the last 30 minutes. Checks Downloads, Desktop, and open folders.
+Ctrl+D 로 지금 폴더를 넣으면 여기에 보여요.	Press Ctrl+D to add the current folder here.
+파일을 여기로 끌어 놓으면 휴지통으로 보내요(한 번 물어봐요)\n누르면 휴지통을 열어요	Drop files here to move to Recycle Bin (asks first)\nClick to open Recycle Bin
+당장 이어서 할 일을 한곳에서 볼 때 써요	View what you need to continue right away in one place
+▦ 오늘 판	▦ Today Board
+F5 (고른 게 없을 때)	F5 (when nothing is selected)
+바로 열지 않는 종류(실행·바로가기·스크립트 등)라	file type not opened directly (executable, shortcut, script, etc.)
+네트워크에 있는 파일이라	network file
+예전 방식 기록이라	legacy log entry
+파일 번호를 확인할 수 없는 곳이라	file ID unavailable here
+  (위치만)	  (location only)
+  연 파일 기록을 지웠어요	  Cleared recent file history
+숫자판 {0}	Numpad {0}
+「{0}」가 이미 쓰는 키예요	Already used by "{0}"
+Tab은 칸·탭을 옮겨 다닐 때 써요	Tab is used to switch panes and tabs
+Esc는 닫기·취소에 써요	Esc is used to close or cancel
+Enter는 열기·확인에 써요	Enter is used to open or confirm
+스페이스는 고르기·입력에 써요	Space is used to select or type
+Backspace는 지우기·위 폴더에 써요	Backspace is used to delete or go up a folder
+Delete는 파일 지우기에 써요	Delete is used to delete files
+Insert는 복사·붙여넣기에 써요	Insert is used to copy or paste
+Windows가 쓰는 키예요	Reserved by Windows
+화살표·Home·End·PageUp·PageDown은 이동에 써요	Arrow keys, Home, End, PageUp, and PageDown are used to navigate
+F1은 사용법 창이에요	F1 opens the Help window
+F2는 이름 바꾸기예요	F2 is used to rename
+Alt+F4는 창 닫기(Windows)예요	Alt+F4 closes the window (Windows)
+F4는 주소 쓰기·창 닫기에 써요	F4 is used to edit the address or close windows
+F5·F6은 새로 고침·옆 칸 복사/이동이에요	F5 and F6 are used to refresh or copy/move to the other pane
+F7·F8·F9는 미리보기·줄 구분·폴더 목록이에요	F7, F8, and F9 are for Preview, row dividers, and folder list
+F10은 Windows 메뉴 키예요	F10 is the Windows menu key
+Alt+D는 주소 쓰기예요	Alt+D focuses the address bar
+Alt+글자는 위 메뉴를 여는 키예요	Alt+letter opens top menu items
+Ctrl+Shift+N은 Windows의 새 폴더 키예요	Ctrl+Shift+N creates a new folder (Windows)
+Windows 키는 Windows가 써요	The Windows key is reserved by Windows
+Ctrl·Shift·Alt만으로는 안 돼요. 글자나 F키를 함께 누르세요	Ctrl, Shift, or Alt cannot be used alone. Combine with a letter or F-key
+한/영·한자 키는 글자 입력에 써요	Hangul/English and Hanja keys are used for text input
+글자·숫자는 Ctrl과 함께 눌러야 해요(F키는 혼자도 돼요)	Letters and numbers must be pressed with Ctrl (F-keys work alone)
+✔ {0}개를 옮겼어요 → {1}	✔ Items moved: {0} → {1}
+  옮긴 {0}개 중 지금 있는 {1}개를 골라 두었어요	  Selected {1} still present (out of {0} moved)
+  옮긴 파일 {0}개를 골라 두었어요	  Selected moved files: {0}
+옮긴 폴더가 지금은 없어요.\n지웠거나 이름을 바꿨거나, USB를 뺀 것 같아요.\n\n{0}	The destination folder is no longer available.\nIt may have been deleted, renamed, or a USB drive was unplugged.\n\n{0}
+지금은 옮긴 곳을 확인하지 못했어요(USB·네트워크가 답이 없어요).\n잠시 뒤 다시 해 보세요.\n\n{0}	Could not check the destination right now (USB or network is not responding).\nPlease try again shortly.\n\n{0}
+  이번에 칸칸을 켠 뒤로 옮긴 파일이 아직 없어요	  No files have been moved since Kankan started
+  옮긴 곳을 확인 중이에요…	  Checking destination…
+  옮긴 폴더를 열었어요. 옮긴 파일은 지금 거기에 없어요.	  Opened the destination folder. The moved files are no longer there.
+설치된 글꼴 {0}개 중 {1}개 보임 · 즐겨찾기 {2}개 · 읽기만 해요(설치·제거 없음)	Installed fonts: {0} (showing {1}) · Favorites: {2} · Read-only (no install/uninstall)
+파일에서 보는 중(설치 안 함) · {0}{1}	Viewing from file (not installed) · {0}{1}
+한글 없음(한글은 다른 글꼴로 대신 보여요){0}	No Korean glyphs (fallback font used){0}
+파일 글꼴을 설치 없이 보는 중이에요: {0}  (맨 윗줄)	Previewing file font without installing: {0}  (top row)
+열지 못했어요: {0}  ({1})	Could not open: {0}  ({1})
+파일 글꼴은 한 번에 {0}개까지 볼 수 있어요.  ({1})	Up to {0} font files can be viewed at once.  ({1})
+✔ 복사됨: {0}  (글꼴 칸에 Ctrl+V)	✔ Copied: {0}  (Press Ctrl+V in font box)
+파일 글꼴은 한 번에 {0}개까지 볼 수 있어요. '파일 글꼴 빼기' 뒤 다시 골라 주세요.	Up to {0} font files can be viewed at once. Use 'Remove file fonts' and select again.
+읽는 중이에요…  ({0})	Loading…  ({0})
+열지 못했어요: Windows가 이 글꼴을 읽지 못했어요.  ({0})	Could not open: Windows could not read this font.  ({0})
+글꼴 파일 속이 깨져 있어요.	The font file data is corrupted.
+글꼴 이름표가 없어요.	The font has no name table.
+파일이 너무 커요(64MB까지).	File is too large (64 MB max).
+파일을 끝까지 읽지 못했어요.	Could not read the entire file.
+그 파일이 지금은 없어요.	The file no longer exists.
+글꼴 파일(.ttf·.otf)이 아니거나 깨진 것 같아요.	Not a valid font file (.ttf/.otf) or the file is corrupted.
+Windows가 이 글꼴을 읽지 못했어요.	Windows could not read this font.
+글꼴 목록	Font List
+이 글꼴은 그릴 수 없어요	Cannot render this font
+✔ 이름을 복사했어요	✔ Name copied
+자주 쓰는 글꼴을 모아 둘 때\n누르면 즐겨찾기를 켜고 꺼요	Collect frequently used fonts\nClick to toggle Favorites
+서류의 글꼴 칸에 붙여 넣을 때\n누르면 글꼴 이름을 복사해요	Paste into a document's font box\nClick to copy the font name
+즐겨찾기가 아직 없어요. 글꼴 앞의 ☆ 를 눌러 담아 보세요.	No favorites yet. Click ☆ next to a font to add it.
+그 이름의 글꼴이 없어요.	No font found with that name.
+지금은 복사하지 못했어요. 한 번 더 눌러 주세요.	Could not copy right now. Please click again.
+★ 즐겨찾기에 담았어요: 	★ Added to Favorites: 
+즐겨찾기에서 뺐어요: 	Removed from Favorites: 
+글꼴 파일 (*.ttf;*.otf)|*.ttf;*.otf	Font files (*.ttf;*.otf)|*.ttf;*.otf
+파일을 읽을 수 없어요.	Cannot read the file.
+읽을 권한이 없어요.	Permission denied to read the file.
+글꼴을 읽지 못했어요.	Could not load the font.
+알림	Notification
+✨ 새로 생겼어요: 탭·알림·카드에 은은한 움직임. 설정 › 모양에서 끌 수 있어요	✨ New: Subtle animations for tabs, notifications, and cards. Turn off in Settings › Appearance
+ 못 찾아 건너뜀 {0}개: {1}{2}	 Skipped {0} not found: {1}{2}
+{0}  ({1}개)	{0}  ({1})
+묶음 {0}	Bundle {0}
+'{0}' 묶음이 이미 있어요.\n지금 고른 폴더 {1}개로 바꿀까요?\n(폴더·파일은 안 지워져요)	Bundle '{0}' already exists.\nReplace it with the currently selected folders ({1})?\n(Folders and files will not be deleted)
+  폴더 묶음 '{0}' 저장 · {1}개 (즐겨찾기 메뉴 > 폴더 묶음)	  Saved folder bundle '{0}' · Folders: {1} (Favorites menu > Folder Bundles)
+'{0}' 묶음 {1}개 열었어요.	Opened bundle '{0}' ({1}).
+ (한 번에 {0}개까지 · 나머지 {1}개는 안 열었어요)	 (Max {0} at once · {1} not opened)
+'{0}' 묶음을 지울까요?\n즐겨찾기에서 {1}개 줄이 빠져요. 폴더와 파일은 안 지워져요.	Delete bundle '{0}'?\nEntries removed from Favorites: {1}. Folders and files will not be deleted.
+'{0}' 묶음이 이미 있어요. 두 묶음을 합칠까요?	Bundle '{0}' already exists. Merge the two bundles?
+  '{0}' 묶음 폴더를 확인하는 중…	  Checking folders in bundle '{0}'…
+  묶음 이름을 바꿨어요: {0}	  Renamed bundle: {0}
+  묶음을 지웠어요: {0}	  Deleted bundle: {0}
+묶음 이름	Bundle name
+묶음에 넣을 폴더	Folders to include
+묶을 폴더가 없어요. 폴더를 먼저 열어 주세요.	No folders to bundle. Open a folder first.
+묶음 이름과 폴더를 하나 이상 골라 주세요.	Enter a bundle name and select at least one folder.
+암호 {0}	Encrypted {0}
+글자 없는 PDF(스캔) {0}	Scanned PDF (no text) {0}
+못 읽음 {0}	Unreadable {0}
+60MB 넘음 {0}	Over 60 MB {0}
+온라인 전용 {0}	Online-only {0}
+옛 형식·PPT 등 {0}	Legacy/PPT etc. {0}
+앞부분만 {0}	Partial only {0}
+못 연 폴더 {0}	Unopened folders {0}
+찾는 폴더: {0}	Search folder: {0}
+ · 파일이 너무 많아 {0}개까지만 봤어요	 · Too many files; scanned up to {0}
+이 폴더 안 · {0}	In this folder · {0}
+ · 못 본 것: {0}	 · Skipped: {0}
+지금 칸은 일반 폴더가 아니에요. '폴더 고르기…'를 눌러 주세요	Current pane is not a standard folder. Click 'Select Folder…'
+폴더를 열 수 없어요. 연결이 끊겼거나 권한이 없는지 확인해 주세요.	Cannot open folder. Check if it is disconnected or lacks permission.
+찾을 글자를 먼저 적어 주세요	Enter search text first
+찾을 폴더를 먼저 골라 주세요	Select a folder to search first
+고른 폴더와 그 아래 폴더의 문서를 읽어요 · 글자를 적고 Enter	Searches documents in the selected folder and subfolders · Type and press Enter
+\n압축 파일 · 파일 {0}개{1} · 풀면 {2}{3}	\nArchive · Files: {0}{1} · Unpacked: {2}{3}
+\n🔒 암호가 걸린 파일 {0}개	\n🔒 Encrypted files: {0}
+안에 든 파일이 너무 많아서({0}개) 목록을 읽지 않았어요.	Too many files inside ({0}); contents list was not loaded.
+{0}\r\n\r\n파일은 건드리지 않았어요.	{0}\r\n\r\nThe file was not modified.
+빈 파일(0바이트)이에요.	Empty file (0 bytes).
+압축 파일 끝부분이 없어요. 깨졌거나 아직 다 복사·내려받지 못한 것 같아요.	Archive end is missing. The file may be corrupted or not finished copying/downloading.
+이름은 압축 파일이지만 실제로는 zip 형식이 아니에요.	The file has an archive extension, but is not actually in ZIP format.
+여러 조각으로 나눈 압축(분할 압축)이라 목록을 못 읽어요.	Split (multi-part) archive; cannot read contents list.
+압축 파일의 목차가 깨졌어요.	The archive directory is corrupted.
+\n압축 안의 목록을 못 읽었어요	\nCould not read archive contents
+압축 안의 목록 · 파일을 풀지 않았어요\r\n	Archive contents · Files not extracted\r\n
+[암호] 표시는 암호가 걸린 파일이에요. 칸칸은 암호 압축을 풀지 못해요.\r\n	[Encrypted] indicates a password-protected file. Kankan cannot extract encrypted archives.\r\n
+[암호] 	[Encrypted] 
+… 외 	… and 
+개 더 · 파일을 두 번 누르면 폴더별로 볼 수 있어요	 more · Double-click the file to browse by folder
+ · 폴더 {0}개	 · Folders: {0}
+ (앞부분만 셈)	 (partial count)
+압축 파일을 만들지 않았어요.\n{0}{1}	Archive was not created.\n{0}{1}
+'{0}' 을(를) 풀지 않았어요.\n{1}	Did not extract '{0}'.\n{1}
+압축 파일이 깨졌어요({0}).	The archive is corrupted ({0}).
+'{0}'을(를) 찾지 못했어요.	Could not find '{0}'.
+압축 파일	Archive
+안에 든 파일이 너무 많아요. 다른 압축 프로그램으로 풀어 주세요.	Too many files inside. Extract using another archive program.
+암호가 걸린 압축이에요. 압축 프로그램에서 암호를 넣고 풀어 주세요.	Password-protected archive. Enter the password in an archive program to extract.
+압축 파일이 깨졌거나 칸칸이 못 푸는 방식이에요.	The archive is corrupted or uses a format Kankan cannot extract.
+{0} - 바로 가기	{0} - Shortcut
+{0} 파일	{0} File
+새 {0}	New {0}
+텍스트 문서	Text Document
+프로그램을 실행해서 만드는 방식	Created by running a program
+틀 파일이 없음	No template file
+내용이 비어 있음	Empty content
+빈(0바이트) 파일로만 등록돼 있어 열면 깨짐	Registered as an empty (0-byte) file only; it may break if opened
+{0} · 바로가기 {1}개 확인 · 깨짐 {2} · 확인 안 됨 {3}{4}{5}{6}	{0} · Shortcuts checked: {1} · Broken: {2} · Unverified: {3}{4}{5}{6}
+바로가기 {0}개를 휴지통으로 보낼까요?\n바로가기만 지워지고, 원래 파일·폴더는 건드리지 않아요.{1}{2}{3}	Move shortcuts to Recycle Bin ({0})?\nOnly the shortcuts will be deleted; the original files and folders will not be touched.{1}{2}{3}
+확인 중… 바로가기 {0}개 · 깨짐 {1} · 확인 안 됨 {2}	Checking… Shortcuts: {0} · Broken: {1} · Unverified: {2}
+{0}개를 지웠고 {1}개는 못 지웠어요(쓰는 중이거나 권한 없음).	Deleted: {0}, Failed: {1} (in use or no permission).
+폴더: {0}	Folder: {0}
+{0} 드라이브가 지금 없어요(USB를 뺐거나 연결 끊김)	Drive {0} is currently unavailable (USB removed or disconnected)
+바로가기 {0}개를 지웠어요(휴지통에서 되살릴 수 있어요).	Shortcuts deleted: {0} (recoverable from the Recycle Bin).
+바로가기 파일을 읽지 못했어요	Could not read the shortcut file
+네트워크 위치라 지금은 확인할 수 없어요	Network location; cannot verify right now
+네트워크 드라이브라 지금은 확인할 수 없어요	Network drive; cannot verify right now
+USB·CD에서 못 찾았어요(다른 것을 꽂았을 수 있어요)	Not found on USB or CD (a different drive may be inserted)
+권한이 없거나 응답이 없어 확인 못 했어요	Could not verify (no permission or no response)
+다른 드라이브에서 못 찾았어요(외장 하드가 바뀌었을 수 있어요)	Not found on another drive (external drive may have changed)
+가리키던 파일·폴더가 없어요	Target file or folder does not exist
+대상 이름을 읽지 못했어요	Could not read the target name
+[찾기]를 누르면 바로가기를 확인해요. 찾기만 하고 아무것도 안 지워요.	Click [Search] to check shortcuts. This only scans and deletes nothing.
+깨짐 · 	Broken · 
+확인 안 됨 · 	Unverified · 
+다시 확인하니 모두 정상이에요. 지운 것은 없어요.	Re-checked: all are valid. Nothing was deleted.
+ · 못 연 폴더 {0}	 · Unopened folders: {0}
+\n\n⚠ '확인 안 됨' {0}개가 들어 있어요. USB·네트워크를 연결하면 멀쩡할 수 있어요.	\n\n⚠ Includes 'Unverified' shortcuts: {0}. They may work once USB or network is connected.
+\n\n(다시 확인하니 정상인 {0}개는 뺐어요)	\n\n(Excluded valid items after re-checking: {0})
+멈췄어요	Stopped
+다 봤어요	Done
+ · 깨진 것이 없어요	 · No broken shortcuts
+  (확인 안 됨은 체크 안 해 뒀어요)	  (Unverified items are unchecked)
+\n\n⚠ 네트워크 폴더의 바로가기는 휴지통 없이 바로 지워질 수 있어요.	\n\n⚠ Shortcuts in network folders may be deleted permanently without going to the Recycle Bin.
+{0} · {1}{2}\n순서를 바꿔 볼 때 눌러요	{0} · {1}{2}\nClick to change sort order
+{0} 순서로 세워요.\n{1}	Sort by {0}.\n{1}
+{0} 순서예요.\n위아래를 뒤집고 싶을 때 써요.	Order: {0}.\nUse this to reverse the direction.
+정렬: {0}	Sort: {0}
+ㅎ→ㄱ, Z→A	Z→A
+ㄱ→ㅎ, A→Z	A→Z
+최근 것 먼저	Newest first
+오래된 것 먼저	Oldest first
+큰 것 먼저	Largest first
+작은 것 먼저	Smallest first
+거꾸로	Descending
+차례대로	Ascending
+정렬 순서를 바꿔요\n파일을 찾기 쉽게 볼 때 눌러요	Change sort order\nClick to organize files for easier browsing
+이름으로 파일을 찾을 때 써요.	Use when finding files by name.
+방금 바꾼 파일을 찾을 때 써요.	Use when finding recently modified files.
+같은 종류끼리 모아 볼 때 써요.	Use when grouping files of the same type.
+자리를 많이 쓰는 파일을 볼 때 써요.	Use when finding files that use the most space.
+ (모든 칸)	 (All panes)
+지금 고른 기준이에요.	Currently selected option.
+되돌리	Undo
+되살리	Restore
+복제	Duplicate
+지우	Delete
+비우	Clear
+멈춤	Pause
+멈추	Stop
+정지	Halt
+옵션	Options
+고치	Fix
+편집	Edit
+바꾸	Change
+미리 보기	Preview
+추가	Add
+새로	New
+넣기	Insert
+재생	Play
+그만두	Quit
+켜기	Turn on
+# --- 3단계(12/10): F1 사용법 창(기능 이름·어떻게 써요·묶음 이름) ---
+고른 칸에 같은 폴더가 새 탭으로 생겨요.\n새 탭에서 다른 폴더로 가도 원래 탭은 그대로예요.	Opens the same folder in a new tab in the selected pane.\nNavigating to another folder in the new tab leaves the original tab unchanged.
+탭을 가운데(휠) 버튼으로 눌러도 닫혀요.\n고정한 탭과 마지막 남은 탭은 안 닫혀요.	You can also close a tab by middle-clicking (wheel button).\nPinned tabs and the last remaining tab cannot be closed.
+누를 때마다 최근에 닫은 것부터 하나씩 돌아와요.\n설정에서 이 기능을 끌 수 있어요.	Each click reopens the most recently closed tab, one at a time.\nYou can turn this feature off in Settings.
+복사한 뒤 메일·메신저·저장 창에 Ctrl+V 하세요.\n탭을 오른쪽 클릭해도 있어요.	After copying, press Ctrl+V in an email, messenger, or Save dialog.\nAlso available by right-clicking a tab.
+지금 칸에 휴지통이 열려요.\n파일을 오른쪽 클릭해 '복원'을 누르면 원래 자리로 가요.	Opens the Recycle Bin in the current pane.\nRight-click a file and select 'Restore' to return it to its original location.
+윗줄 오른쪽 휴지통이나 오늘 판 '휴지통'에 파일을 끌어 놓아요(한 번 물어봐요).\nUSB·네트워크처럼 휴지통이 없는 곳은 지우지 않고 알려만 줘요.\n누르면 휴지통이 열리고, 오른쪽 클릭 '복원'으로 되살려요.	Drag files to the Recycle Bin on the top-right bar or to 'Recycle Bin' in the Today Panel (asks for confirmation).\nLocations without a Recycle Bin, such as USB drives or network shares, are not deleted and show a notice instead.\nClick to open the Recycle Bin, and right-click 'Restore' to recover items.
+폴더를 고르고 [찾기]를 눌러요. 지우기 전에 먼저 물어봐요.\nUSB·네트워크라 못 보는 것은 '확인 안 됨'이에요.	Select a folder and click [Search]. It asks for confirmation before deleting.\nLocations that cannot be checked, such as USB drives or network shares, are shown as 'Unverified'.
+문서 안의 글자로 찾기	Search by text inside documents
+폴더 하나를 골라 글자를 적고 Enter를 눌러요.\n한글·워드·엑셀·PDF·글 파일을 읽어요.\n파일은 안 바꾸고 읽은 글도 저장 안 해요.	Select a folder, enter your text, and press Enter.\nReads HWP, Word, Excel, PDF, and text files.\nDoes not modify files or save any text that was read.
+즐겨찾기 메뉴 > 폴더 묶음에서 이름을 붙여 저장하고 한 번에 열어요.\n묶음은 즐겨찾기의 그룹이라 왼쪽 목록에도 보여요.	Save with a name and open all at once from Favorites > Folder Groups.\nGroups are part of Favorites and also appear in the left list.
+지금 열린 폴더들을 묶음으로 저장	Save currently open folders as group
+넣을 폴더를 체크하고 이름을 적으면 돼요.\n같은 이름이 있으면 바꿀지 먼저 물어봐요.	Check the folders to include and enter a name.\nIf the same name already exists, it asks whether to replace it.
+지금 칸에 탭으로 열려요. 이미 열린 폴더는 다시 만들지 않아요.\n못 찾는 폴더는 건너뛰고 아래에 알려 줘요.	Opens as tabs in the current pane. Already open folders are not duplicated.\nMissing folders are skipped and listed at the bottom.
+지금 칸부터 차례로 하나씩 열어요.\n폴더가 칸보다 많으면 남는 것은 탭이 돼요.	Opens one by one starting from the current pane.\nIf there are more folders than panes, the remaining ones open as tabs.
+이미 있는 이름을 적으면 두 묶음을 합칠지 물어봐요.	If you enter an existing name, it asks whether to merge the two groups.
+묶음 지우기	Delete group
+먼저 물어봐요. 폴더와 파일은 안 지워져요.	Asks for confirmation first. Folders and files are not deleted.
+즐겨찾기·작업 세트 설정	Favorites and work set settings
+설정 창의 즐겨찾기 화면이 열려요.\n여기서 설정 파일이 있는 곳도 찾아갈 수 있어요.	Opens the Favorites page in Settings.\nYou can also open the folder containing the settings file from here.
+이름 일부를 치면 결과가 나와요.\n종류·바뀐 날로 좁히고, [폴더 고르기]로 그 폴더 안에서만 찾을 수 있어요.	Type part of a name to see results.\nNarrow by type or date modified, and use [Choose Folder] to search only within that folder.
+설정 창의 칸 화면에서 켜고 꺼요.\n끄면 예전처럼 Windows 탐색기로 열려요.	Turn this on or off on the Pane page in Settings.\nWhen turned off, folders open in Windows Explorer as before.
+목록에서 고르면 열려요. 단축키를 누르고 바로 Enter 하면 가장 최근 것이에요.\n이 PC에 10개까지만 남아요(Windows 기본 보기 제외). 설정에서 끄거나 지워요.\n네트워크·USB·클라우드 온라인 전용 파일은 있는 곳만 보여 줘요.	Select an item from the list to open it. Press the shortcut key and immediately press Enter to open the most recent one.\nUp to 10 items are kept on this PC (excluding Windows Default View). You can disable or clear it in Settings.\nNetwork, USB, and cloud online-only files show only their location.
+옮기면 창 아래에 잠깐 버튼이 떠요. 누르면 그 폴더를 열고 옮긴 파일을 골라 둬요.\n마지막에 옮긴 한 곳만, 칸칸을 켠 동안만 기억해요.	After moving files, a button briefly appears at the bottom of the window. Click it to open that folder and select the moved files.\nOnly the last destination is remembered, and only while Kankan is running.
+열어 둔 칸과 탭은 저장돼요.\n다음에 켜면 이어서 쓸 수 있어요.	Open panes and tabs are saved.\nNext time you launch, you can pick up where you left off.
+F9를 누르면 바로 켜지고 꺼져요.\n보기 메뉴에서 누르면 설정 창이 열려요.	Press F9 to toggle it on or off immediately.\nClicking it in the View menu opens Settings.
+폴더 나무 크게·작게	Resize folder tree
+왼쪽 폴더 목록 위에서 Ctrl을 누른 채 휠을 굴려요.\nCtrl+0은 원래 크기예요. 고른 크기는 다시 켜도 남아요.	Hold Ctrl and scroll the mouse wheel over the left folder list.\nCtrl+0 resets to the default size. Your chosen size is saved across restarts.
+줄 구분 보기	Striped row view
+F8로 지금 칸을 바로 바꿔요.\n이 보기에는 이름 찾기 칸과 열 설정이 함께 있어요.	Press F8 to switch the current pane immediately.\nThis view includes a name search box and column settings.
+F7을 켜고 파일을 고르세요(폴더는 빈 칸). ‘확대 보기’는 휠·끌기,‘원래 보기’는 Windows 문서 화면이에요.\n확대한 글은 ‘끌기’를 눌러 화면 이동과 글 선택을 바꿔요. 고른 글은 Ctrl+C로 복사해요. 큰 창도 같아요.\nWindows 보기는 C:의 지원 문서와 처리기가 필요해요. C:의 8MB 이하 PDF는 그림을 읽으면 쪽을 넘길 수 있어요.	Turn on F7 and select a file (folders show a blank pane). 'Zoom View' supports wheel zoom and drag, while 'Native View' uses the Windows preview handler.\nFor zoomed text, click 'Drag' to switch between panning and selecting text, and copy selected text with Ctrl+C. The large window works the same way.\nNative View requires supported document types and handlers on C:. PDFs up to 8 MB on C: can be paged through when rendered as images.
+모양 설정	Appearance settings
+보기 방식, 표시할 열, 스킨(색), 글자 크기를 한곳에서 골라요.\n글자 크기는 칸칸을 다시 켜면 적용돼요.	Choose view mode, visible columns, theme (color), and font size in one place.\nFont size changes take effect after restarting Kankan.
+설정 창에서 켜고 꺼요.\n파일 자체는 바뀌지 않아요.	Turn on or off in Settings.\nThe files themselves are not modified.
+설정 창에서 켜고 꺼요.\n막대를 꺼도 마우스 휠로는 내려가요.	Turn on or off in Settings.\nEven with the scrollbar hidden, you can still scroll with the mouse wheel.
+설정 창의 칸 화면에서 켜요.\n한 탭만 그렇게 하려면 탭 고정을 쓰세요.	Turn on from the Pane page in Settings.\nTo apply this to a single tab only, pin the tab instead.
+목록 위 '이름 찾기' 칸에 일부만 치세요.\nEsc나 '지우기'를 누르면 전부 다시 보여요. (줄 구분 목록에서)	Type part of a name in the 'Name Search' box above the list.\nPress Esc or click 'Clear' to show all items again. (In Striped Row View)
+F5는 보통 새로 고침이에요. 단, 목록에서 파일을 골랐고 F5·F6 설정이 켜져 있고\n칸이 둘 이상이며 다음 칸에 폴더가 열려 있으면 옆 칸 복사를 물어봐요.	F5 normally refreshes. However, if files are selected in the list, the F5/F6 option is enabled,\nthere are two or more panes, and a folder is open in the next pane, it asks whether to copy to the next pane.
+칸이 하나뿐이면 두 칸으로 나눠 줘요.\n다음 번호 칸에 같은 폴더가 열려요.	If there is only one pane, splits into two panes.\nThe same folder opens in the next numbered pane.
+두 칸 폴더 맞바꾸기	Swap folders between two panes
+화면에 열린 위치만 서로 바뀌어요.\n파일은 옮기지 않아요.	Only their open positions on screen are swapped.\nNo files are moved.
+두 칸에 폴더를 열고 누르면 '한쪽만'·'다름' 표시가 붙어요. 한 번 더 누르면 해제돼요.\nUSB에 다 복사됐는지, 백업과 원본, 사무실과 집 폴더를 맞춰 볼 때 좋아요.\n표시만 하고 파일은 안 바꿔요. 하위 폴더 안은 안 봐요.	Open folders in two panes and click to mark 'Only Here' and 'Different' items. Click again to clear.\nUseful for checking USB copies, backups vs. originals, or office vs. home folders.\nOnly highlights differences without modifying files. Subfolders are not inspected.
+방금 연 파일, 30분 안에 받은 파일, 즐겨찾기, 드라이브 남은 공간이 보여요.\n{오늘판키}나 ✕로 닫아요. 단축키는 설정의 보기·스킨 '단축키 바꾸기'에서 바꿔요.\n효과 끄기도 거기 있어요. 네트워크 드라이브는 재지 않아요.	Shows recently opened files, files downloaded in the last 30 minutes, Favorites, and free drive space.\nClose with {오늘판키} or ✕. Change the shortcut in Settings under View / Theme > 'Change Shortcuts'.\nAnimation settings are there too. Network drives are not measured.
+움직임 효과	Motion effects
+탭 표시가 고무줄처럼 늘어나고, 이름 바꾸기·복사·옮기기가 끝나면 아래에 ✓ 알림이 떠요.\n즐겨찾기 칸은 올라오고, ‘확인 필요’ 거르기는 부드럽게 나타나요. 일은 늦추지 않아요.\n설정의 모양에서 끌 수 있어요. Windows 애니메이션 효과를 꺼도 저절로 멈춰요.	The tab indicator stretches smoothly, and a ✓ notice appears at the bottom when Rename, Copy, or Move finishes.\nThe Favorites pane slides up, and the 'Needs Review' filter fades in smoothly without slowing down your work.\nYou can turn this off under Appearance in Settings. Turning off Windows animation effects also disables it automatically.
+이름을 정하면 즐겨찾기 메뉴와 왼쪽 목록에 생겨요.\n메뉴에서 Ctrl+클릭하면 새 탭으로 열려요.	Once named, it appears in the Favorites menu and the left list.\nCtrl+click in the menu to open it in a new tab.
+정리 창에서 고르고 바꾼 뒤 확인하세요.\n즐겨찾기에서 빼도 진짜 폴더는 그대로예요.	Select and edit in the Organize window, then confirm.\nRemoving a folder from Favorites leaves the actual folder untouched.
+위 메뉴 '최근 폴더'에서 고르면 지금 칸에 열려요.\nCtrl+클릭하면 새 탭으로 열려요.	Select from 'Recent Folders' in the top menu to open in the current pane.\nCtrl+click to open in a new tab.
+이름을 정하면 작업 세트 메뉴에 생겨요.\n이름을 누르면 그때의 칸 나누기와 탭이 다시 열려요.	Once named, it appears in the Worksets menu.\nClick the name to restore that pane layout and its tabs.
+바꿀 세트를 고르고 새 이름을 쓰세요.\n담긴 탭은 그대로예요.	Select the set to rename and enter a new name.\nIts saved tabs remain unchanged.
+지우기 전에 한 번 물어봐요.\n폴더와 파일은 안 지워져요.	Asks for confirmation before deleting.\nFolders and files are not deleted.
+작업 세트 불러오기	Load work set
+윗메뉴 [작업 세트] 아래쪽에서 저장해 둔 이름을 골라요.\n폴더가 없으면 그 탭만 건너뛰어요.	Choose a saved name at the bottom of the [Worksets] top menu.\nIf a folder is missing, only that tab is skipped.
+내보낼 세트 이름과 저장할 곳을 골라요. 로컬 탭의 주소가 들어가요.\n공유 서버 탭이나 파일 선택 내용은 파일에 들어가지 않아요.	Choose the workset name and save location. Local tab paths are included.\nShared server tabs and file selections are not saved to the file.
+.kankan-layout 파일을 골라 이름을 정해요.\n등록 뒤 [작업 세트] 아래쪽에서 이름을 고르면 적용돼요.	Select a .kankan-layout file and enter a name.\nOnce added, select its name at the bottom of [Worksets] to apply it.
+윗메뉴 [작업 세트]에서 [직전 작업 세트 불러오기로 되돌리기]를 눌러요.\n되돌리기 직전 모습도 자동으로 보관돼요.	Click [Undo Last Workset Load] in the [Worksets] top menu.\nThe layout right before reverting is also saved automatically.
+설정의 보기·스킨 → '단축키 바꾸기…' → [바꾸기]를 누르고 새 키를 누르세요.\n겹치는 키와 복사·붙여넣기 같은 필수 키는 막아 줘요.\n[기본 …]이나 '모두 기본값으로'로 되돌려요.	In Settings, go to View / Theme → 'Change Shortcuts…' → click [Change] and press a new key.\nDuplicate keys and essential shortcuts like Copy and Paste are blocked.\nRevert using [Default …] or 'Reset All to Default'.
+칸·모양·파일 작업·검색·미리보기·즐겨찾기로 나뉘어 있어요.\n왼쪽 이름을 골라 들어가요.	Divided into Panes, Appearance, File Operations, Search, Preview, and Favorites.\nSelect a category on the left to open it.
+살펴볼 폴더를 고르면 다른 프로그램이 쓰는 중인 파일이 나와요.\n결과를 고르면 그 폴더로 갈 수 있어요.	Select a folder to scan for files currently in use by other programs.\nSelect a result to jump to that folder.
+파일을 담고 프린터와 엑셀 시트 범위를 고른 뒤 인쇄하세요.\n끝나면 Windows 기본 프린터는 원래대로 돌아와요.	Add files, choose a printer and Excel sheet range, and print.\nWhen finished, your Windows default printer is restored.
+누르면 메모장이 따로 열려요.\n자주 쓰면 설정에서 윗줄 버튼으로 꺼낼 수 있어요.	Click to open Notepad separately.\nIf you use it often, you can pin it as a top bar button in Settings.
+누르면 계산기가 따로 열려요.\n자주 쓰면 설정에서 윗줄 버튼으로 꺼낼 수 있어요.	Click to open Calculator separately.\nIf you use it often, you can pin it as a top bar button in Settings.
+문구를 치고 크기를 끌어 보세요. ☆는 즐겨찾기, 글꼴을 누르면 이름이 복사돼요.\n.ttf·.otf 파일은 더블클릭하면 설치 없이 보여요(설치는 'Windows로 열기').\n글꼴을 설치하거나 지우지 않아요.	Type sample text and drag to adjust size. Click ☆ to add to Favorites, or click a font to copy its name.\nDouble-click .ttf or .otf files to preview without installing (use 'Open with Windows' to install).\nDoes not install or delete fonts.
+도움말	Help
+위 검색 칸에 낱말을 치면 바로 걸러져요.\n줄을 고르면 아래 카드에 그림과 쓰는 법이 나와요.	Type keywords in the top search box to filter immediately.\nSelect a row to view illustrations and instructions in the card below.
+원하는 것만 체크하고 [고른 것 켜기].\n이미 켠 것은 그대로예요.	Check the items you want and click [Enable Selected].\nItems already enabled remain unchanged.
+바뀐 내용	What's changed
+맨 위가 가장 새 판이에요.\nF1 도움말 창 아래 단추로도 열려요.	The latest version is at the top.\nCan also be opened from the button at the bottom of the F1 Help window.
+날짜별로 새 기능 목록이 열려요.\n소식 파일이 없는 PC에서는 비어 있어요.	Opens a list of new features by date.\nAppears empty on PCs without the release notes file.
+윗줄 버튼	Top Bar Buttons
+그림을 보고 모양을 고르세요. 칸 사이 경계선을 끌면 크기가 바뀌어요.\nCtrl+1~4로 칸을 골라요.	Choose a layout from the diagrams. Drag the divider between panes to resize.\nPress Ctrl+1–4 to select a pane.
+고른 칸에만 적용돼요.\n'Windows 기본 보기'는 Windows 탐색기 모습 그대로 보여 줘요.	Applies only to the selected pane.\n'Windows Default View' displays the standard Windows Explorer view.
+목록에서 고르면 바로 실행돼요.\n자주 쓰는 건 '윗줄에 보일 버튼 고르기'로 꺼내세요.	Select an item from the list to run it right away.\nAdd frequent ones via 'Choose Top Bar Buttons'.
+윗줄에 보일 버튼 고르기	Choose top bar buttons
+설정 창에서 버튼마다 켜고 꺼요.\n꺼 둔 버튼은 '더보기'에 남아 있어요.	Toggle each button on or off in Settings.\nHidden buttons remain under 'More'.
+고른 칸의 위치가 바탕화면으로 바뀌어요.	Changes the selected pane's location to Desktop.
+고른 칸의 위치가 다운로드 폴더로 바뀌어요.	Changes the selected pane's location to the Downloads folder.
+고른 칸에 C:·D:·USB·공유 드라이브가 남은 용량 막대와 함께 보여요.\n막대가 빨강이면 90% 넘게 찬 거예요. 더블클릭하면 열려요.	Shows C:, D:, USB, and shared drives in the selected pane with free-space bars.\nA red bar means over 90% full. Double-click to open.
+파일은 연결된 프로그램으로, 폴더는 지금 칸에서 열려요.	Opens files in their associated app, and folders in the current pane.
+폴더 하나를 골랐을 때 눌러요.	Click when a single folder is selected.
+메뉴에 무엇을 되돌리는지 적혀 있어요.\nCtrl+Z는 도착 칸에 그 작업의 되돌리기 안내가 보일 때 쓸 수 있어요.	The menu shows what action will be undone.\nCtrl+Z works when the Undo prompt for that action is shown in the destination pane.
+잘라내기	Cut
+흐리게 보이면 집은 상태예요.\n갈 폴더에서 Ctrl+V 하면 옮겨져요.	Dimmed items are cut and ready.\nPress Ctrl+V in the destination folder to move them.
+갈 폴더에서 Ctrl+V 하면 사본이 생겨요.	Press Ctrl+V in the destination folder to create a copy.
+붙여넣기	Paste
+Ctrl+C나 Ctrl+X로 집은 파일이 지금 폴더에 들어가요.	Places files copied with Ctrl+C or cut with Ctrl+X into the current folder.
+다른 칸으로 복사	Copy to other pane
+F5는 목록에서 파일을 고르고, F5·F6 설정이 켜져 있고\n칸이 둘 이상, 다음 칸에 폴더가 열렸을 때만 복사할지 물어봐요.\n조건이 안 맞으면 F5는 새로 고침이에요.	F5 prompts to copy only when files are selected, the F5/F6 setting is on,\nthere are two or more panes, and the next pane has a folder open.\nOtherwise, F5 performs Refresh.
+다른 칸으로 이동	Move to other pane
+F6은 목록에서 파일을 고르고, F5·F6 설정이 켜져 있고\n칸이 둘 이상, 다음 칸에 폴더가 열렸을 때만 옮길지 물어봐요.\n조건이 안 맞으면 F6은 아무것도 안 해요.	F6 prompts to move only when files are selected, the F5/F6 setting is on,\nthere are two or more panes, and the next pane has a folder open.\nOtherwise, F6 does nothing.
+'확장자 빼고 이름만 선택' 설정이 켜져 있으면 확장자 앞까지만 골라져요(끄면 전체).\n이름 열이 맨 앞이 아니면 새 이름을 쓰는 작은 창이 떠요.\nEnter로 확정, Esc로 취소해요.	When 'Select name without extension' is on, only the name before the extension is selected (full name if off).\nIf the Name column is not first, a small rename dialog opens.\nPress Enter to confirm, or Esc to cancel.
+휴지통으로 보내기	Move to Recycle Bin
+로컬 디스크는 휴지통으로 보내기 전에 물어봐요.\n공유 폴더에서 Delete 또는 Shift+Delete를 누르면 휴지통 없이 영구 삭제될 수 있다고 물어봐요.\n오른쪽 클릭으로 지울 때는 Windows가 안내를 맡아요.	Prompts before moving items on a local drive to the Recycle Bin.\nOn shared folders, pressing Delete or Shift+Delete warns that items may be permanently deleted without the Recycle Bin.\nWhen deleting from the right-click menu, Windows handles the prompt.
+이 파일을 사용 중인 프로그램	Apps using this file
+파일 하나를 고르고 누르세요.\n나온 프로그램을 닫은 뒤 다시 해 보세요.	Select a single file and click.\nClose the listed apps, then try again.
+다른 프로그램으로 열기	Open with
+파일 하나를 고르면 Windows의 프로그램 고르기 창이 떠요.	Select a single file to open the Windows app chooser dialog.
+전체 경로, 파일 이름만, 폴더 경로 중에서 골라요.\n여러 개를 골라도 돼요.	Choose from full path, file name only, or folder path.\nMultiple items can be selected.
+폴더·바로 가기·텍스트·한글·엑셀처럼 이 PC에 등록된 형식 중에서 골라요.\n지금 폴더에 생기고 바로 이름을 바꿀 수 있어요.	Choose from types registered on this PC, such as Folder, Shortcut, Text, HWP, or Excel.\nIt is created in the current folder and ready to rename right away.
+회전, 크기 바꾸기, PNG·JPG 변환을 골라요.\n원본은 두고 다른 파일로 저장해요.	Choose rotate, resize, or convert between PNG and JPG.\nKeeps the original and saves as a new file.
+색을 고르면 표시가 붙어요. 목록 위 '태그' 버튼으로 그 색만 볼 수 있어요.\n파일은 안 바뀌고 이 PC의 칸칸 설정에만 남아요.	Pick a color to mark items. Use the 'Tag' button above the list to filter by that color.\nFiles are unchanged; tags are saved only in Kankan's settings on this PC.
+마우스를 올리면 메모가 보이고, 폴더 메모는 위쪽에 한 줄로 나와요.\n빈 곳에서 누르면 지금 폴더 메모예요.	Hover to view notes; folder notes appear as a single line at the top.\nClick on an empty area to add a note for the current folder.
+메모만 지워져요. 파일은 그대로예요.	Clears only the note. The file remains intact.
+담으면 인쇄 목록 창이 열려요.\n거기서 순서를 정하고 한 번에 인쇄해요.	Adding items opens the print queue window.\nArrange the order there and print all at once.
+압축 파일 내용 보기 · 골라서 풀기	View archive contents · extract selected
+zip 파일 하나를 고르고 누르세요.\n필요한 것만 골라 풀 곳을 정해요.	Select a single .zip file and click.\nChoose only the items you want and pick a destination folder.
+파일·폴더를 고르고 누르면 지금 폴더에 zip이 생겨요. 같은 이름이 있으면 (2)를 붙여요.\n큰 것은 진행 창이 뜨고 취소할 수 있어요. 원본은 그대로예요.	Select files or folders and click to create a .zip in the current folder. Duplicate names get (2).\nLarge archives show a cancelable progress dialog. Originals stay untouched.
+압축 이름의 새 폴더가 생겨요(있으면 (2)). 있던 파일은 안 덮어써요.\nzip만 돼요. 7z·rar·암호 압축은 압축 프로그램으로 푸세요.	Extracts into a new folder named after the archive (or (2) if it exists) without overwriting existing files.\nSupports .zip only. Use an archive tool for 7z, rar, or password-protected files.
+지금 폴더에 '이름 - 바로 가기'가 생겨요. 바탕화면으로 옮겨 써도 돼요.	Creates 'Name - Shortcut' in the current folder. You can move it to the Desktop.
+폴더 하나를 골랐으면 그 폴더, 아니면 지금 폴더에서 PowerShell이 열려요.	Opens PowerShell in the selected folder, or in the current folder if none is selected.
+Windows 메뉴 더 보기	Show more Windows options
+보내기, 다른 압축 프로그램, 백신 검사 같은 항목이 여기 있어요.\n여기서 한 일은 칸칸 '되돌리기'에 안 남을 수 있어요.	Includes items like Send to, other archive tools, and antivirus scans.\nActions taken here may not be recorded in Kankan's 'Undo' history.
+파일·폴더를 오른쪽 클릭하고 '속성'을 누르세요(안 고르면 지금 폴더).\n여러 개를 고르면 한 창에 합쳐 보여요. 왼쪽 폴더 나무에서도 돼요.	Right-click a file or folder and select 'Properties' (or the current folder if nothing is selected).\nMultiple selections appear combined in one window. Also works in the left folder tree.
+왼쪽 폴더 나무에서 폴더를 오른쪽 클릭하면 보여요.\n잘라내기 한 것은 옮겨지고, 복사한 것은 복사돼요.	Appears when you right-click a folder in the left folder tree.\nCut items are moved, and copied items are copied.
+왼쪽 폴더 나무에서 폴더를 오른쪽 클릭하면 보여요.\n같은 이름이 있으면 뒤에 (2)처럼 번호를 붙여요.	Appears when you right-click a folder in the left folder tree.\nDuplicate names get a number suffix like (2).
+칸이 둘 이상일 때 보여요. 몇 번 칸에 열지 골라요.	Shown when two or more panes are open. Choose which pane number to open it in.
+폴더 자체는 그대로 있어요. 목록에서만 빠져요.	The folder itself stays intact; it is only removed from the list.
+폴더 하나를 고르고 누르세요(안 고르면 지금 폴더).\n계산하는 동안 화면은 안 멈추고, 취소할 수 있어요.	Select a folder and click (uses the current folder if none is selected).\nThe window stays responsive while calculating, and you can cancel anytime.
+사진 찍은 날짜로 정리	Organize by date taken
+미리 보기 표를 확인하고 [실행]을 누르세요.\n지우지 않고, [되돌리기]로 원래대로 돌릴 수 있어요.	Review the preview table and click [Run].\nNothing is deleted, and you can revert anytime with [Undo].
+두 개 이상 고르고 눌러요. 글자 바꾸기나 번호 매기기를 골라요.\n미리 보기 뒤 실행하고, 되돌리기도 돼요. 보호 폴더에서는 안 보여요.	Select two or more items and click. Choose text replacement or numbering.\nPreview before running, with Undo support. Hidden in protected folders.
+탭·칸	Tabs & Panes
+같은 칸에 복제	Duplicate in same pane
+탭을 더블클릭해도 돼요.\n탭 색도 같이 따라가요.	You can also double-click the tab.\nThe tab color is copied as well.
+고정한 탭에서 다른 폴더를 열면 새 탭에 열려요.\n고정한 탭은 실수로 닫히지 않아요.	Opening another folder from a pinned tab opens it in a new tab.\nPinned tabs cannot be closed accidentally.
+다른 탭 닫기	Close other tabs
+고정한 탭은 남아요.	Pinned tabs remain open.
+탭을 오른쪽 클릭해 색을 고르세요.	Right-click a tab to pick a color.
+칸 번호를 오른쪽 클릭해요.\n비워 두면 다시 번호가 보여요.	Right-click the pane number.\nLeave it blank to show the number again.
+키보드·마우스	Keyboard & Mouse
+폴더 열기·주소 입력	Open folder · enter address
+쓸 칸을 클릭하면 번호와 테두리에 색이 들어와요. 폴더는 더블클릭으로 열어요.\nCtrl+L(F4·Alt+D)은 주소 쓰기, Alt+←→(마우스 옆 버튼)는 뒤로·앞으로, Alt+↑·Backspace는 위 폴더예요.	Click a pane to highlight its number and border; double-click a folder to open it.\nUse Ctrl+L (F4, Alt+D) for the address bar, Alt+←/→ (or mouse side buttons) for Back/Forward, and Alt+↑ or Backspace to go up.
+칸·탭 옮겨 다니기	Switch panes & tabs
+Ctrl+Tab·Ctrl+Shift+Tab은 탭 넘기기, Ctrl+1~4는 칸 고르기예요.\n탭 이름을 끌면 순서를 바꾸거나 다른 칸으로 옮길 수 있어요.	Press Ctrl+Tab or Ctrl+Shift+Tab to switch tabs, and Ctrl+1–4 to select panes.\nDrag a tab title to reorder it or move it to another pane.
+끌어다 놓기	Drag and drop
+다른 칸으로 끌면 같은 드라이브는 옮기기, 다른 드라이브는 복사예요.\nCtrl을 누르면 복사, Shift를 누르면 옮기기예요.	Dragging to another pane moves within the same drive and copies across drives.\nHold Ctrl to copy, or Shift to move.
+열 설정·정렬	Columns & sorting
+칸 위 정렬 단추(예: 이름 ▲)나 열 제목을 눌러 순서를 바꿔요.\n'이 칸만'과 '모든 칸 똑같이'를 고를 수 있어요.\n보일 열은 '열 설정'에서 골라요.	Click the sort button above the pane (e.g., Name ▲) or a column header to change order.\nYou can choose 'This pane only' or 'All panes alike'.\nSelect visible columns in 'Column Settings'.
+알아서 해 주는 것	Smart Features
+USB·네트워크 무응답 안내	USB & network timeout notice
+3초 넘게 답이 없으면 그 칸에 안내가 떠요. '다시 시도'나 '닫기'를 누르세요.\n늦게라도 답이 오면 저절로 열리고, 다른 칸은 계속 쓸 수 있어요.	If there is no response after 3 seconds, a notice appears in that pane. Click 'Retry' or 'Close'.\nIf it responds later, it opens automatically; other panes remain usable.
+공유 드라이브도 칸칸 화면	Kankan view for shared drives
+1.5초 안에 답이 오면 칸칸 화면, 늦으면 Windows 기본 화면으로 열려요.\n\\\\서버\\공유 주소가 Z: 같은 드라이브와 같으면 그 문자로 열어요.	Opens in Kankan view if it responds within 1.5 seconds, or default Windows Explorer if slower.\nIf a \\\\server\\share path matches a mapped drive like Z:, it opens using that drive letter.
+다른 드라이브 미리보기	Preview on other drives
+C: 밖 드라이브는 3초 넘게 걸리면 알아서 손을 떼요.\n못 읽은 파일은 다시 고르면 다시 시도해요.	For drives other than C:, previews time out automatically after 3 seconds.\nSelect an unread file again to retry.
+브라우저의 '폴더에서 보기'	Browser 'Show in folder'
+엣지·크롬에서 폴더 보기를 누르면 칸칸 탭에 그 파일이 골라진 채 열려요.\n설정의 칸 화면에서 끌 수 있어요.	Clicking Show in folder in Edge or Chrome opens a Kankan tab with that file selected.\nYou can turn this off under Pane View in Settings.
+방금 내려받은 파일 색	Highlight recent downloads
+초록 줄에 마우스를 올리면 풀리는 시각이 보여요. 설정의 파일 작업에서 꺼요.\n복사·옮기기·압축 풀기·이름 바꾼 파일, USB·네트워크는 안 칠해요.\n큰 파일은 받기 시작한 때부터 세요.	Hover over a green row to see when the highlight expires. Turn it off under File Operations in Settings.\nCopied, moved, extracted, or renamed files, as well as USB and network items, are not highlighted.\nLarge files count from when the download starts.
+어디서 받았지? (받은 곳)	Download source (Where from)
+파일 하나를 고르면 창 아래 오른쪽에 '○○에서 받음'이 나와요. 다시 받으러 갈 때도 좋아요.\n주소의 긴 꼬리표는 빼고 사이트 이름만 보여 줘요. 아무 데도 보내거나 적어 두지 않아요.\n표시가 없거나 USB·네트워크면 '확인 안 됨'이에요.	Selecting a file shows 'Downloaded from ...' at the bottom right—handy for redownloading.\nLong URL parameters are stripped to show only the site name. Nothing is sent or logged.\nShows 'Unknown' if no source tag exists or on USB/network drives.
+되돌리기 알림줄	Undo notification bar
+창 아래 [되돌리기]를 누르면 방금 한 일이 취소돼요.\n도착 칸에 Ctrl+Z 안내가 보일 때는 그 칸에서 단축키를 쓸 수 있어요.	Click [Undo] at the bottom of the window to cancel your last action.\nWhen the Ctrl+Z hint appears in the destination pane, you can use the shortcut there.
+자주 가는 폴더 추천	Frequent folder suggestions
+세 번 이상 연 폴더가 왼쪽 목록에 나타나요.\n설정에서 끌 수 있어요.	Folders opened three or more times appear in the left list.\nYou can turn this off in Settings.
+  다시 열었어요: {0}	  Reopened: {0}
+  열기를 취소했어요: {0}	  Open cancelled: {0}

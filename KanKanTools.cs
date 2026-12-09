@@ -32,7 +32,7 @@ namespace KanKan
         private readonly string root;
         private readonly ListView list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, OwnerDraw = true, MultiSelect = false, HeaderStyle = ColumnHeaderStyle.Nonclickable };
         private readonly Label status = new Label { Dock = DockStyle.Top, Height = 34, Padding = new Padding(6, 4, 6, 0) };
-        private readonly RoundedButton cancel = new RoundedButton { Text = "취소", Dock = DockStyle.Bottom, Height = 36 };
+        private readonly RoundedButton cancel = new RoundedButton { Text = L.T("취소"), Dock = DockStyle.Bottom, Height = 36 };
         private readonly List<Row> rows = new List<Row>();
         private volatile bool stop;
         private bool finished;
@@ -42,22 +42,22 @@ namespace KanKan
         internal FolderSizeDialog(string folder)
         {
             root = folder;
-            Text = "폴더 크기 보기 · " + Path.GetFileName(folder.TrimEnd('\\'));
+            Text = L.F("폴더 크기 보기 · {0}", Path.GetFileName(folder.TrimEnd('\\')));
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(640, 420);
-            list.Columns.Add("하위 폴더", 220);
-            list.Columns.Add("크기", 90);
-            list.Columns.Add("막대 (큰 순)", 300);
+            list.Columns.Add(L.T("하위 폴더"), 220);
+            list.Columns.Add(L.T("크기"), 90);
+            list.Columns.Add(L.T("막대 (큰 순)"), 300);
             list.DrawColumnHeader += delegate(object s, DrawListViewColumnHeaderEventArgs e) { e.DrawDefault = true; };
             list.DrawItem += delegate(object s, DrawListViewItemEventArgs e) { };
             list.DrawSubItem += DrawCell;
-            status.Text = "계산하고 있어요… (화면은 안 멈춰요)";
+            status.Text = L.T("계산하고 있어요… (화면은 안 멈춰요)");
             Controls.Add(list); Controls.Add(status); Controls.Add(cancel);
             cancel.Click += delegate
             {
-                if (finished) Close(); else { stop = true; cancel.Enabled = false; status.Text = "취소하는 중…"; }
+                if (finished) Close(); else { stop = true; cancel.Enabled = false; status.Text = L.T("취소하는 중…"); }
             };
             FormClosing += delegate { stop = true; };
             Shown += delegate { ThreadPool.QueueUserWorkItem(delegate { Calculate(); }); };
@@ -131,12 +131,12 @@ namespace KanKan
             {
                 string[] subs;
                 try { subs = Directory.GetDirectories(root); }
-                catch (Exception ex) { Post(delegate { status.Text = "폴더를 읽지 못했어요: " + ex.Message; Finish(); }); return; }
+                catch (Exception ex) { Post(delegate { status.Text = L.F("폴더를 읽지 못했어요: {0}", ex.Message); Finish(); }); return; }
                 Array.Sort(subs, StringComparer.CurrentCultureIgnoreCase);
                 // 이 폴더 바로 아래 파일
                 long direct = 0;
                 try { foreach (string f in Directory.GetFiles(root)) { try { direct += new FileInfo(f).Length; } catch { } } } catch { }
-                var own = new Row { Name = "(이 폴더에 바로 있는 파일)", Bytes = direct, Done = true };
+                var own = new Row { Name = L.T("(이 폴더에 바로 있는 파일)"), Bytes = direct, Done = true };
                 Post(delegate { rows.Add(own); Refresh2(); });
                 foreach (string sub in subs)
                 {
@@ -144,7 +144,7 @@ namespace KanKan
                     string name = Path.GetFileName(sub);
                     if (IsLink(sub))
                     {
-                        Row lr = new Row { Name = name + "  (링크 · 따라가지 않음)", Done = true };
+                        Row lr = new Row { Name = L.F("{0}  (링크 · 따라가지 않음)", name), Done = true };
                         linkSkipped++;
                         Post(delegate { rows.Add(lr); Refresh2(); });
                         continue;
@@ -159,7 +159,7 @@ namespace KanKan
                 }
                 Post(delegate { Finish(); });
             }
-            catch (Exception ex) { Program.Log("폴더 크기 계산 실패: " + ex.Message); Post(delegate { status.Text = "계산 중 문제가 생겼어요: " + ex.Message; Finish(); }); }
+            catch (Exception ex) { Program.Log("폴더 크기 계산 실패: " + ex.Message); Post(delegate { status.Text = L.F("계산 중 문제가 생겼어요: {0}", ex.Message); Finish(); }); }
         }
 
         private void Post(MethodInvoker action)
@@ -177,12 +177,12 @@ namespace KanKan
             foreach (Row r in sorted)
             {
                 string size = Pretty(r.Bytes) + (r.Done ? "" : " …");
-                string name = r.Name + (r.Denied > 0 ? "  (접근 거부 " + r.Denied + "곳 건너뜀)" : "");
+                string name = r.Name + (r.Denied > 0 ? L.F("  (접근 거부 {0}곳 건너뜀)", r.Denied) : "");
                 list.Items.Add(new ListViewItem(new[] { name, size, "" }) { Tag = r });
             }
             list.EndUpdate();
             long sum = 0; foreach (Row r in rows) sum += r.Bytes;
-            status.Text = (finished ? "" : "계산 중… ") + "합계 " + Pretty(sum) + " · 폴더 " + (rows.Count - 1) + "개";
+            status.Text = L.F("{0}합계 {1} · 폴더 {2}개", (finished ? "" : L.T("계산 중… ")), Pretty(sum), (rows.Count - 1));
         }
 
         private void Finish()
@@ -190,11 +190,9 @@ namespace KanKan
             finished = true;
             Refresh2();
             long sum = 0; foreach (Row r in rows) sum += r.Bytes;
-            string note = stop ? "취소했어요(여기까지만 계산) · " : "";
-            status.Text = note + "합계 " + Pretty(sum) + " · 폴더 " + (rows.Count - 1) + "개"
-                + (deniedTotal > 0 ? " · 접근 거부 " + deniedTotal + "곳 건너뜀" : "")
-                + (linkSkipped > 0 ? " · 링크 " + linkSkipped + "개 따라가지 않음" : "");
-            cancel.Text = "닫기"; cancel.Enabled = true;
+            string note = stop ? L.T("취소했어요(여기까지만 계산) · ") : "";
+            status.Text = L.F("{0}합계 {1} · 폴더 {2}개{3}{4}", note, Pretty(sum), (rows.Count - 1), (deniedTotal > 0 ? L.F(" · 접근 거부 {0}곳 건너뜀", deniedTotal) : ""), (linkSkipped > 0 ? L.F(" · 링크 {0}개 따라가지 않음", linkSkipped) : ""));
+            cancel.Text = L.T("닫기"); cancel.Enabled = true;
         }
     }
 
@@ -273,8 +271,8 @@ namespace KanKan
                 if (cancelled()) return plans;
                 DateTime? ex = ReadExif(f);
                 DateTime t; string src;
-                if (ex.HasValue) { t = ex.Value; src = "찍은 날짜"; }
-                else { try { t = File.GetLastWriteTime(f); } catch { continue; } src = "수정 날짜"; }
+                if (ex.HasValue) { t = ex.Value; src = L.T("찍은 날짜"); }
+                else { try { t = File.GetLastWriteTime(f); } catch { continue; } src = L.T("수정 날짜"); }
                 dated.Add(new KeyValuePair<string, KeyValuePair<DateTime, string>>(f, new KeyValuePair<DateTime, string>(t, src)));
             }
             foreach (var item in dated.OrderBy(x => x.Value.Key).ThenBy(x => x.Key, StringComparer.CurrentCultureIgnoreCase))
@@ -369,11 +367,11 @@ namespace KanKan
         private readonly string root;
         private readonly ListView list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true };
         private readonly Label status = new Label { Dock = DockStyle.Top, Height = 40, Padding = new Padding(6, 4, 6, 0) };
-        private readonly CheckBox subBox = new CheckBox { Text = "하위 폴더 사진까지 (기본: 이 폴더만)", AutoSize = true, Left = 8, Top = 8 };
-        private readonly CheckBox folderBox = new CheckBox { Text = "날짜별 폴더(예: 2026-12)로 옮기기", AutoSize = true, Left = 8, Top = 32, Checked = true };
-        private readonly RoundedButton run = new RoundedButton { Text = "실행", Width = 96, Height = 36, Enabled = false, Kind = Kind.Primary };
-        private readonly RoundedButton undo = new RoundedButton { Text = "되돌리기", Width = 112, Height = 36 };
-        private readonly RoundedButton close = new RoundedButton { Text = "닫기", Width = 88, Height = 36 };
+        private readonly CheckBox subBox = new CheckBox { Text = L.T("하위 폴더 사진까지 (기본: 이 폴더만)"), AutoSize = true, Left = 8, Top = 8 };
+        private readonly CheckBox folderBox = new CheckBox { Text = L.T("날짜별 폴더(예: 2026-12)로 옮기기"), AutoSize = true, Left = 8, Top = 32, Checked = true };
+        private readonly RoundedButton run = new RoundedButton { Text = L.T("실행"), Width = 96, Height = 36, Enabled = false, Kind = Kind.Primary };
+        private readonly RoundedButton undo = new RoundedButton { Text = L.T("되돌리기"), Width = 112, Height = 36 };
+        private readonly RoundedButton close = new RoundedButton { Text = L.T("닫기"), Width = 88, Height = 36 };
         private List<PhotoPlan> plans = new List<PhotoPlan>();
         private int version;
         private volatile bool closing;
@@ -381,14 +379,14 @@ namespace KanKan
         internal PhotoDateDialog(string folder)
         {
             root = folder;
-            Text = "사진 찍은 날짜로 정리 · " + Path.GetFileName(folder.TrimEnd('\\'));
+            Text = L.F("사진 찍은 날짜로 정리 · {0}", Path.GetFileName(folder.TrimEnd('\\')));
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(760, 480);
-            list.Columns.Add("지금 이름", 230);
-            list.Columns.Add("→ 새 이름 / 폴더", 330);
-            list.Columns.Add("날짜 출처", 90);
+            list.Columns.Add(L.T("지금 이름"), 230);
+            list.Columns.Add(L.T("→ 새 이름 / 폴더"), 330);
+            list.Columns.Add(L.T("날짜 출처"), 90);
             list.Columns.Add("", 80);
             var top = new Panel { Dock = DockStyle.Top, Height = 58 };
             top.Controls.Add(subBox); top.Controls.Add(folderBox);
@@ -411,7 +409,7 @@ namespace KanKan
         {
             int my = ++version;
             run.Enabled = false;
-            status.Text = "미리 보기 계산 중… (파일은 아직 안 바뀌어요)";
+            status.Text = L.T("미리 보기 계산 중… (파일은 아직 안 바뀌어요)");
             list.Items.Clear();
             bool sub = subBox.Checked, into = folderBox.Checked;
             ThreadPool.QueueUserWorkItem(delegate
@@ -439,13 +437,13 @@ namespace KanKan
             int todo = 0, exif = 0, mod = 0;
             foreach (PhotoPlan p in result)
             {
-                string nw = p.Skip ? "(이미 맞아요)" : Relative(p.NewPath);
+                string nw = p.Skip ? L.T("(이미 맞아요)") : Relative(p.NewPath);
                 list.Items.Add(new ListViewItem(new[] { Relative(p.Old), nw, p.Source, "" }));
                 if (!p.Skip) todo++;
-                if (p.Source == "찍은 날짜") exif++; else mod++;
+                if (L.Ko(p.Source) == "찍은 날짜") exif++; else mod++;
             }
             list.EndUpdate();
-            status.Text = "사진 " + result.Count + "장 · 바꿀 것 " + todo + "장 (찍은 날짜 " + exif + " · 수정 날짜 " + mod + ")\n표를 확인하고 [실행]을 누르세요. 지우기는 없고, [되돌리기]로 한 번에 원래대로 돌려요.";
+            status.Text = L.F("사진 {0}장 · 바꿀 것 {1}장 (찍은 날짜 {2} · 수정 날짜 {3})\n표를 확인하고 [실행]을 누르세요. 지우기는 없고, [되돌리기]로 한 번에 원래대로 돌려요.", result.Count, todo, exif, mod);
             run.Enabled = todo > 0;
             string lastLog = PhotoDate.LatestLog();
             undo.Enabled = lastLog != null;
@@ -461,25 +459,25 @@ namespace KanKan
         {
             int todo = plans.Count(p => !p.Skip);
             if (todo == 0) return;
-            if (MessageBox.Show(this, todo + "장의 이름을 바꾸고 옮길까요?\n(지우는 건 없고, 나중에 [되돌리기]로 원래대로 돌릴 수 있어요)", "사진 정리", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            if (MessageBox.Show(this, L.F("{0}장의 이름을 바꾸고 옮길까요?\n(지우는 건 없고, 나중에 [되돌리기]로 원래대로 돌릴 수 있어요)", todo), L.T("사진 정리"), MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             Cursor = Cursors.WaitCursor;
             int moved, failed;
             string log;
             try { log = PhotoDate.Execute(plans, root, out moved, out failed); }
             finally { Cursor = Cursors.Default; }
-            MessageBox.Show(this, moved + "장을 정리했어요." + (failed > 0 ? "\n못 한 것 " + failed + "장(그대로 있어요)" : "") + "\n되돌리려면 [되돌리기]를 누르세요.", "사진 정리", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, L.F("{0}장을 정리했어요.{1}\n되돌리려면 [되돌리기]를 누르세요.", moved, (failed > 0 ? L.F("\n못 한 것 {0}장(그대로 있어요)", failed) : "")), L.T("사진 정리"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             Reload();
         }
 
         private void DoUndo()
         {
             string log = PhotoDate.LatestLog();
-            if (log == null) { MessageBox.Show(this, "되돌릴 기록이 없어요.", "사진 정리"); return; }
+            if (log == null) { MessageBox.Show(this, L.T("되돌릴 기록이 없어요."), L.T("사진 정리")); return; }
             int lines = File.ReadAllLines(log, Encoding.UTF8).Count(l => l.StartsWith("MOVE\t"));
-            if (MessageBox.Show(this, "가장 최근 정리(" + lines + "장)를 한 번에 되돌릴까요?\n기록: " + Path.GetFileName(log), "사진 정리 되돌리기", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (MessageBox.Show(this, L.F("가장 최근 정리({0}장)를 한 번에 되돌릴까요?\n기록: {1}", lines, Path.GetFileName(log)), L.T("사진 정리 되돌리기"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             int restored, failed;
             PhotoDate.Undo(log, out restored, out failed);
-            MessageBox.Show(this, restored + "장을 원래대로 돌렸어요." + (failed > 0 ? "\n못 돌린 것 " + failed + "장" : ""), "사진 정리 되돌리기", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, L.F("{0}장을 원래대로 돌렸어요.{1}", restored, (failed > 0 ? L.F("\n못 돌린 것 {0}장", failed) : "")), L.T("사진 정리 되돌리기"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             Reload();
         }
     }

@@ -119,12 +119,12 @@ namespace KanKan
         // 이름 한 개가 Windows에서 쓸 수 있는지. 문제 있으면 이유 글, 괜찮으면 null.
         internal static string BadNameReason(string name)
         {
-            if (String.IsNullOrEmpty(name) || name.Trim().Length == 0) return "빈 이름";
-            if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return "금지 문자";
-            if (name.EndsWith(".") || name.EndsWith(" ")) return "끝에 점·빈칸";
+            if (String.IsNullOrEmpty(name) || name.Trim().Length == 0) return L.T("빈 이름");
+            if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return L.T("금지 문자");
+            if (name.EndsWith(".") || name.EndsWith(" ")) return L.T("끝에 점·빈칸");
             string stem = name.Split('.')[0].Trim().ToLowerInvariant();
-            if (Array.IndexOf(Reserved, stem) >= 0) return "Windows 예약 이름";
-            if (name.Length > 200) return "이름이 너무 김";
+            if (Array.IndexOf(Reserved, stem) >= 0) return L.T("Windows 예약 이름");
+            if (name.Length > 200) return L.T("이름이 너무 김");
             return null;
         }
 
@@ -133,8 +133,8 @@ namespace KanKan
         {
             int lim = isDir ? DirLimit : FileLimit;
             string dir = Path.GetDirectoryName(oldPath) ?? "";
-            if (newPath != null && newPath.Length > lim) return "경로가 너무 김(" + newPath.Length + "자 · 최대 " + lim + ")";
-            if (dir.Length + 1 + TmpNameLen > lim) return "임시 경로가 너무 김(폴더 경로가 길어요)";
+            if (newPath != null && newPath.Length > lim) return L.F("경로가 너무 김({0}자 · 최대 {1})", newPath.Length, lim);
+            if (dir.Length + 1 + TmpNameLen > lim) return L.T("임시 경로가 너무 김(폴더 경로가 길어요)");
             return null;
         }
 
@@ -175,18 +175,18 @@ namespace KanKan
             var staying = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (RenamePlan pl in plans)
             {
-                if (String.Equals(pl.NewName, pl.OldName, StringComparison.Ordinal)) { pl.Skip = true; pl.State = "그대로"; staying.Add(pl.Old); continue; }
+                if (String.Equals(pl.NewName, pl.OldName, StringComparison.Ordinal)) { pl.Skip = true; pl.State = L.T("그대로"); staying.Add(pl.Old); continue; }
                 string why = BadNameReason(pl.NewName);
                 if (why != null) { pl.Error = true; pl.State = "⚠ " + why; continue; }
                 pl.NewPath = Path.Combine(Path.GetDirectoryName(pl.Old), pl.NewName);
-                if (ProtectedFolders.IsBlocked(pl.NewPath)) { pl.Error = true; pl.State = "⚠ 보호 이름(쓸 수 없음)"; }
+                if (ProtectedFolders.IsBlocked(pl.NewPath)) { pl.Error = true; pl.State = L.T("⚠ 보호 이름(쓸 수 없음)"); }
             }
             foreach (RenamePlan pl in plans)
             {
                 if (pl.Skip) continue;
                 foreach (string other in sel)
                     if (!String.Equals(other, pl.Old, StringComparison.OrdinalIgnoreCase) && pl.Old.StartsWith(other + "\\", StringComparison.OrdinalIgnoreCase))
-                    { pl.Error = true; pl.State = "⚠ 위 폴더도 같이 골랐어요"; break; }
+                    { pl.Error = true; pl.State = L.T("⚠ 위 폴더도 같이 골랐어요"); break; }
             }
             // 2) 같은 이름 충돌 정리 (고른 순서대로)
             var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -199,18 +199,18 @@ namespace KanKan
                 int n = 1;
                 while (taken.Contains(target) || (Exists(target) && !sel.Contains(target)))
                 {
-                    if (o.BlockOnConflict) { pl.Error = true; pl.State = "⚠ 같은 이름이 있어요(막음)"; break; }
+                    if (o.BlockOnConflict) { pl.Error = true; pl.State = L.T("⚠ 같은 이름이 있어요(막음)"); break; }
                     n++;
                     string ext = (Directory.Exists(pl.Old) || o.WithExt) ? "" : Path.GetExtension(pl.NewName);
                     string stem = pl.NewName.Substring(0, pl.NewName.Length - ext.Length);
                     target = Path.Combine(Path.GetDirectoryName(pl.Old), stem + " (" + n + ")" + ext);
                     changed = true;
-                    if (n > 9999) { pl.Error = true; pl.State = "⚠ 번호를 못 붙여요"; break; }
+                    if (n > 9999) { pl.Error = true; pl.State = L.T("⚠ 번호를 못 붙여요"); break; }
                 }
                 if (pl.Error) continue;
                 taken.Add(target);
-                if (changed) { pl.NewPath = target; pl.NewName = Path.GetFileName(target); pl.State = "번호 붙임"; }
-                else pl.State = "바뀜";
+                if (changed) { pl.NewPath = target; pl.NewName = Path.GetFileName(target); pl.State = L.T("번호 붙임"); }
+                else pl.State = L.T("바뀜");
                 // 3) 경로 길이(새 경로·임시 경로) — 넘으면 이 줄은 실행 안 함
                 string lw = LengthReason(pl.Old, pl.NewPath, Directory.Exists(pl.Old));
                 if (lw != null) { pl.Error = true; pl.State = "⚠ " + lw; }
@@ -321,7 +321,7 @@ namespace KanKan
             lock (gate) { if (lockDepth > 0 && lockOwner == me) { lockDepth++; return new OpLock(); } }
             string lockPath;
             try { lockPath = Path.Combine(LogDir, "rename.lock"); }
-            catch (Exception ex) { error = "기록 폴더를 열 수 없어서 아무것도 바꾸지 않았어요. (" + ex.Message + ")"; return null; }
+            catch (Exception ex) { error = L.F("기록 폴더를 열 수 없어서 아무것도 바꾸지 않았어요. ({0})", ex.Message); return null; }
             var sw = System.Diagnostics.Stopwatch.StartNew();
             bool told = false;
             while (true)
@@ -336,13 +336,13 @@ namespace KanKan
                             lockOwner = me; lockDepth = 1;
                             return new OpLock();
                         }
-                        catch (UnauthorizedAccessException ex) { error = "기록 폴더에 쓸 수 없어서 아무것도 바꾸지 않았어요. (" + ex.Message + ")"; return null; }
+                        catch (UnauthorizedAccessException ex) { error = L.F("기록 폴더에 쓸 수 없어서 아무것도 바꾸지 않았어요. ({0})", ex.Message); return null; }
                         catch (IOException) { }   // 다른 칸칸이 쓰는 중
                     }
                 }
                 if (sw.ElapsedMilliseconds > LockWaitMs)
                 {
-                    error = "다른 이름 바꾸기 작업(복구·되돌리기 또는 다른 칸칸 창)이 아직 끝나지 않아서 아무것도 바꾸지 않았어요. 잠시 뒤 다시 해 주세요.";
+                    error = L.T("다른 이름 바꾸기 작업(복구·되돌리기 또는 다른 칸칸 창)이 아직 끝나지 않아서 아무것도 바꾸지 않았어요. 잠시 뒤 다시 해 주세요.");
                     return null;
                 }
                 if (!told) { told = true; if (progress != null) { try { progress(0, 0); } catch { } } }
@@ -438,7 +438,7 @@ namespace KanKan
                 string p = Path.Combine(d, DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture) + "_" + (Interlocked.Increment(ref logSeq) % 10000).ToString("D4") + ".tsv");
                 if (!File.Exists(p)) return p;
             }
-            throw new IOException("기록 이름을 만들 수 없어요");
+            throw new IOException(L.T("기록 이름을 만들 수 없어요"));
         }
 
         private static readonly string[] ClosedSuffix = { "_undone.tsv", "_failed.tsv", "_undojob.tsv", "_recovered.tsv" };
@@ -488,10 +488,10 @@ namespace KanKan
                         it.State = 1; if (j != null) j.TryLine("S\t" + it.I + "\t1");
                     }
                     catch (RenameCrashSim) { throw; }
-                    catch (Exception ex) { notes.Add(Path.GetFileName(it.New) + ": 원래대로 못 돌림(" + ex.Message + ")"); }
+                    catch (Exception ex) { notes.Add(L.F("{0}: 원래대로 못 돌림({1})", Path.GetFileName(it.New), ex.Message)); }
                 }
-                else if (a == Ident.Unknown) notes.Add("확인 필요: " + Path.GetFileName(it.New) + " — 같은 파일인지 확인 못 해 그대로 둠(원래 이름 " + Path.GetFileName(it.Old) + ")");
-                else if (it.State == 2) notes.Add(Path.GetFileName(it.New) + ": 그 자리에 다른 파일이 있어 원래대로 못 돌림");
+                else if (a == Ident.Unknown) notes.Add(L.F("확인 필요: {0} — 같은 파일인지 확인 못 해 그대로 둠(원래 이름 {1})", Path.GetFileName(it.New), Path.GetFileName(it.Old)));
+                else if (it.State == 2) notes.Add(L.F("{0}: 그 자리에 다른 파일이 있어 원래대로 못 돌림", Path.GetFileName(it.New)));
             }
             // B: 임시 이름 → 원래 이름(임시 이름 파일이 그 파일일 때만 · 원래 자리에 다른 게 있으면 덮지 않음)
             foreach (RenItem it in items)
@@ -500,10 +500,10 @@ namespace KanKan
                 Ident b = Identify(it.Tmp, it);
                 if (b != Ident.Same)
                 {
-                    notes.Add("확인 필요: 임시 이름 " + Path.GetFileName(it.Tmp) + " 자리에 " + (b == Ident.Different ? "다른 파일이 있어" : "같은 파일인지 확인 못 해") + " 옮기지 않음(원래 이름 " + Path.GetFileName(it.Old) + ")");
+                    notes.Add(L.F("확인 필요: 임시 이름 {0} 자리에 {1} 옮기지 않음(원래 이름 {2})", Path.GetFileName(it.Tmp), (b == Ident.Different ? L.T("다른 파일이 있어") : L.T("같은 파일인지 확인 못 해")), Path.GetFileName(it.Old)));
                     continue;
                 }
-                if (Exists(it.Old)) { notes.Add(Path.GetFileName(it.Old) + ": 원래 자리에 다른 파일이 있어 임시 이름(" + Path.GetFileName(it.Tmp) + ")으로 남겨 둠"); continue; }
+                if (Exists(it.Old)) { notes.Add(L.F("{0}: 원래 자리에 다른 파일이 있어 임시 이름({1})으로 남겨 둠", Path.GetFileName(it.Old), Path.GetFileName(it.Tmp))); continue; }
                 try
                 {
                     MoveAny(it.Tmp, it.Old);
@@ -511,7 +511,7 @@ namespace KanKan
                     it.State = 0; if (j != null) j.TryLine("S\t" + it.I + "\t0");
                 }
                 catch (RenameCrashSim) { throw; }
-                catch (Exception ex) { notes.Add(Path.GetFileName(it.Old) + ": 임시 이름에서 못 돌림(" + ex.Message + ")"); }
+                catch (Exception ex) { notes.Add(L.F("{0}: 임시 이름에서 못 돌림({1})", Path.GetFileName(it.Old), ex.Message)); }
             }
             for (int k = 0; k < items.Count; k++)
             {
@@ -541,7 +541,7 @@ namespace KanKan
             for (int k = 0; k < pairs.Count; k++)
             {
                 string oldp = pairs[k].Key, newp = pairs[k].Value;
-                if (!Exists(oldp)) { r.Error = "파일이 없어졌어요: " + Path.GetFileName(oldp); return r; }
+                if (!Exists(oldp)) { r.Error = L.F("파일이 없어졌어요: {0}", Path.GetFileName(oldp)); return r; }
                 var it = new RenItem { I = k, Old = oldp, New = newp };
                 it.Tmp = Path.Combine(Path.GetDirectoryName(oldp), ".kk_rn_" + Guid.NewGuid().ToString("N").Substring(0, 10) + ".tmp");
                 if (expect != null)
@@ -551,7 +551,7 @@ namespace KanKan
                 }
                 else
                 {
-                    try { Capture(it, oldp); } catch (Exception ex) { r.Error = "파일 정보를 못 읽었어요: " + Path.GetFileName(oldp) + " (" + ex.Message + ")"; return r; }
+                    try { Capture(it, oldp); } catch (Exception ex) { r.Error = L.F("파일 정보를 못 읽었어요: {0} ({1})", Path.GetFileName(oldp), ex.Message); return r; }
                 }
                 string lw = LengthReason(oldp, newp, it.IsDir);
                 if (lw != null) { r.Error = Path.GetFileName(oldp) + ": " + lw; return r; }
@@ -573,7 +573,7 @@ namespace KanKan
                 }
                 catch { j.Dispose(); try { File.Delete(log); } catch { } throw; }
             }
-            catch (Exception ex) { r.Error = "기록 파일을 저장하지 못해서 아무것도 바꾸지 않았어요. (" + ex.Message + ")"; return r; }
+            catch (Exception ex) { r.Error = L.F("기록 파일을 저장하지 못해서 아무것도 바꾸지 않았어요. ({0})", ex.Message); return r; }
             r.Log = log;
             int total = items.Count * 2, step = 0;
             bool crashed = false;
@@ -589,7 +589,7 @@ namespace KanKan
                         if (idn == Ident.Different || (expect != null && idn != Ident.Same))
                         {
                             it.Skipped = true; r.Skipped++;
-                            r.Notes.Add(Path.GetFileName(it.Old) + (idn == Ident.Different ? ": 옮기기 직전에 보니 그때 파일이 아니라서 건너뜀" : ": 확인 필요(같은 파일인지 확인 못 해 건너뜀)"));
+                            r.Notes.Add(Path.GetFileName(it.Old) + (idn == Ident.Different ? L.T(": 옮기기 직전에 보니 그때 파일이 아니라서 건너뜀") : L.T(": 확인 필요(같은 파일인지 확인 못 해 건너뜀)")));
                             step += 2; if (progress != null) progress(step, total);
                             continue;
                         }
@@ -602,7 +602,7 @@ namespace KanKan
                     foreach (RenItem it in items)
                     {
                         if (it.Skipped) continue;
-                        if (Exists(it.New)) throw new IOException("같은 이름이 생겼어요: " + Path.GetFileName(it.New));
+                        if (Exists(it.New)) throw new IOException(L.F("같은 이름이 생겼어요: {0}", Path.GetFileName(it.New)));
                         MoveAny(it.Tmp, it.New); it.State = 2;
                         j.Line("S\t" + it.I + "\t2");
                         if (origJ != null) origJ.Line("U\t" + it.OrigI);   // 되돌리기: 옮긴 직후 바로 표시
@@ -705,8 +705,8 @@ namespace KanKan
         {
             var u = new RenameUndoResult();
             JournalInfo ji;
-            try { ji = ReadJournal(log); } catch (Exception ex) { u.Error = "기록을 못 읽었어요: " + ex.Message; return u; }
-            if (ji.Kind != "RUN" || !ji.EndOk) { u.Error = "되돌릴 수 있는 기록이 아니에요."; return u; }
+            try { ji = ReadJournal(log); } catch (Exception ex) { u.Error = L.F("기록을 못 읽었어요: {0}", ex.Message); return u; }
+            if (ji.Kind != "RUN" || !ji.EndOk) { u.Error = L.T("되돌릴 수 있는 기록이 아니에요."); return u; }
             var cands = ji.Items.Where(i => i.State == 2 && !i.Undone).ToList();
             // 이 기록의 되돌리기가 지난번에 중간에 멈춘 채면 먼저 복구해야 정확함
             foreach (string p in FindPending())
@@ -715,7 +715,7 @@ namespace KanKan
                 {
                     JournalInfo pj = ReadJournal(p);
                     if (pj.Kind == "UNDO" && String.Equals(pj.Orig, log, StringComparison.OrdinalIgnoreCase) && NeedsRecovery(p))
-                    { u.Error = "이 기록의 되돌리기가 지난번에 중간에 멈춘 채예요. 칸칸을 다시 켜서 복구를 먼저 해 주세요."; u.Remaining = cands.Count; return u; }
+                    { u.Error = L.T("이 기록의 되돌리기가 지난번에 중간에 멈춘 채예요. 칸칸을 다시 켜서 복구를 먼저 해 주세요."); u.Remaining = cands.Count; return u; }
                 }
                 catch { }
             }
@@ -726,17 +726,17 @@ namespace KanKan
             var verified = new List<RenItem>();
             foreach (RenItem c in cands)
             {
-                if (!Exists(c.New)) { u.Missing++; u.Notes.Add(Path.GetFileName(c.New) + ": 없어졌어요(이름이 또 바뀌었거나 옮겨짐)"); continue; }
+                if (!Exists(c.New)) { u.Missing++; u.Notes.Add(L.F("{0}: 없어졌어요(이름이 또 바뀌었거나 옮겨짐)", Path.GetFileName(c.New))); continue; }
                 Ident idn = (c.Size == -2 || String.IsNullOrEmpty(c.FileId)) ? Ident.Unknown : Identify(c.New, c);
-                if (idn == Ident.Unknown) { u.NeedCheck++; u.Notes.Add("확인 필요: 지금 '" + Path.GetFileName(c.New) + "' → 원래 '" + Path.GetFileName(c.Old) + "' (같은 파일인지 확인할 수 없어 자동으로 안 옮김)"); continue; }
-                if (idn == Ident.Different) { u.Mismatch++; u.Notes.Add(Path.GetFileName(c.New) + ": 그때 바꾼 파일이 아니라서 건너뜀"); continue; }
+                if (idn == Ident.Unknown) { u.NeedCheck++; u.Notes.Add(L.F("확인 필요: 지금 '{0}' → 원래 '{1}' (같은 파일인지 확인할 수 없어 자동으로 안 옮김)", Path.GetFileName(c.New), Path.GetFileName(c.Old))); continue; }
+                if (idn == Ident.Different) { u.Mismatch++; u.Notes.Add(L.F("{0}: 그때 바꾼 파일이 아니라서 건너뜀", Path.GetFileName(c.New))); continue; }
                 verified.Add(c);
             }
             var movingFrom = new HashSet<string>(verified.Select(v => v.New), StringComparer.OrdinalIgnoreCase);
             var ok = new List<RenItem>();
             foreach (RenItem v in verified)
             {
-                if (Exists(v.Old) && !movingFrom.Contains(v.Old)) { u.Occupied++; u.Notes.Add(Path.GetFileName(v.Old) + ": 원래 이름 자리에 다른 파일이 있어 덮지 않음"); continue; }
+                if (Exists(v.Old) && !movingFrom.Contains(v.Old)) { u.Occupied++; u.Notes.Add(L.F("{0}: 원래 이름 자리에 다른 파일이 있어 덮지 않음", Path.GetFileName(v.Old))); continue; }
                 ok.Add(v);
             }
             if (ok.Count > 0)
@@ -749,7 +749,7 @@ namespace KanKan
                         r = RunJournaled("UNDO", log, pairs, progress, ok, oj);   // 확인한 ID를 그대로 넘김
                 }
                 catch (RenameCrashSim) { throw; }
-                catch (Exception ex) { r = new RenameRunResult { Error = "기록을 열 수 없어 되돌리지 않았어요: " + ex.Message }; }
+                catch (Exception ex) { r = new RenameRunResult { Error = L.F("기록을 열 수 없어 되돌리지 않았어요: {0}", ex.Message) }; }
                 u.Mismatch += r.Skipped;
                 u.Notes.AddRange(r.Notes);
                 if (r.Ok)
@@ -809,7 +809,7 @@ namespace KanKan
             {
                 if (lk == null) { r.Error = le; return r; }
                 JournalInfo ji;
-                try { ji = ReadJournal(log); } catch (Exception ex) { r.Error = "기록을 못 읽었어요: " + ex.Message; return r; }
+                try { ji = ReadJournal(log); } catch (Exception ex) { r.Error = L.F("기록을 못 읽었어요: {0}", ex.Message); return r; }
                 if (ji.Legacy || ji.EndOk || ji.EndRollback || ji.Closed) { r.Ok = true; r.Log = null; return r; }   // 그새 끝난 기록
                 r.Total = ji.Items.Count;
                 var all = new List<string>();
@@ -820,7 +820,7 @@ namespace KanKan
                 if (ji.Kind == "UNDO" && !String.IsNullOrEmpty(ji.Orig) && File.Exists(ji.Orig))
                 {
                     try { oj = Journal.Append(ji.Orig); }
-                    catch (Exception ex) { r.Error = "되돌리기 기록을 열 수 없어요: " + ex.Message; return r; }
+                    catch (Exception ex) { r.Error = L.F("되돌리기 기록을 열 수 없어요: {0}", ex.Message); return r; }
                 }
                 int rs, rf;
                 try
@@ -832,7 +832,7 @@ namespace KanKan
                     }
                 }
                 catch (RenameCrashSim) { throw; }
-                catch (Exception ex) { r.Error = "기록을 열 수 없어요: " + ex.Message; return r; }
+                catch (Exception ex) { r.Error = L.F("기록을 열 수 없어요: {0}", ex.Message); return r; }
                 finally { if (oj != null) oj.Dispose(); }
                 r.Restored = rs; r.RestoreFailed = rf; r.Ok = rf == 0;
                 if (rf == 0) { RenameLog(log, "_recovered.tsv"); r.Log = null; }
@@ -854,8 +854,8 @@ namespace KanKan
                 msgOpen = true;
                 owner.BeginInvoke((MethodInvoker)delegate
                 {
-                    MessageBox.Show(owner, "'이름 한꺼번에 바꾸기' 복구(또는 이름 바꾸기)가 진행 중이에요.\n중간에 끄면 파일 이름이 섞일 수 있어서, 끝날 때까지 기다렸다가 칸칸을 저절로 닫을게요.",
-                        "이름 한꺼번에 바꾸기 · 진행 중", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(owner, L.T("'이름 한꺼번에 바꾸기' 복구(또는 이름 바꾸기)가 진행 중이에요.\n중간에 끄면 파일 이름이 섞일 수 있어서, 끝날 때까지 기다렸다가 칸칸을 저절로 닫을게요."),
+                        L.T("이름 한꺼번에 바꾸기 · 진행 중"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                     msgOpen = false;
                     if (!Busy) owner.Close();
                 });
@@ -889,8 +889,8 @@ namespace KanKan
                     {
                         owner.BeginInvoke((MethodInvoker)delegate
                         {
-                            if (MessageBox.Show(owner, "지난번 '이름 한꺼번에 바꾸기'가 중간에 멈췄어요.\n(칸칸이 꺼졌거나 원래대로 돌리기가 덜 됐어요)\n\n바뀐 채 남은 " + n + "개를 원래 이름으로 돌릴까요?\n기록: " + Path.GetFileName(lg) + "\n\n[아니요]를 누르면 다음에 켤 때 다시 물어요.",
-                                "이름 한꺼번에 바꾸기 · 복구", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                            if (MessageBox.Show(owner, L.F("지난번 '이름 한꺼번에 바꾸기'가 중간에 멈췄어요.\n(칸칸이 꺼졌거나 원래대로 돌리기가 덜 됐어요)\n\n바뀐 채 남은 {0}개를 원래 이름으로 돌릴까요?\n기록: {1}\n\n[아니요]를 누르면 다음에 켤 때 다시 물어요.", n, Path.GetFileName(lg)),
+                                L.T("이름 한꺼번에 바꾸기 · 복구"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
                             ThreadPool.QueueUserWorkItem(delegate
                             {
                                 RenameRunResult rr;
@@ -900,9 +900,9 @@ namespace KanKan
                                     owner.BeginInvoke((MethodInvoker)delegate
                                     {
                                         if (closeWanted) return;   // 닫기를 기다리는 중이면 결과 창 없이 닫힘(기록은 남음)
-                                        MessageBox.Show(owner, rr.Error != null ? "복구하지 못했어요: " + rr.Error
-                                            : rr.Restored + "개를 원래 이름으로 돌렸어요." + (rr.RestoreFailed > 0 ? "\n못 돌린 것 " + rr.RestoreFailed + "개(기록을 남겨 뒀어요 · 다음에 켤 때 다시 물어요)\n" + String.Join("\n", rr.Notes.Take(8).ToArray()) : ""),
-                                            "이름 한꺼번에 바꾸기 · 복구");
+                                        MessageBox.Show(owner, rr.Error != null ? L.F("복구하지 못했어요: {0}", rr.Error)
+                                            : L.F("{0}개를 원래 이름으로 돌렸어요.{1}", rr.Restored, (rr.RestoreFailed > 0 ? L.F("\n못 돌린 것 {0}개(기록을 남겨 뒀어요 · 다음에 켤 때 다시 물어요)\n{1}", rr.RestoreFailed, String.Join("\n", rr.Notes.Take(8).ToArray())) : "")),
+                                            L.T("이름 한꺼번에 바꾸기 · 복구"));
                                     });
                                 }
                                 catch { }
@@ -918,28 +918,28 @@ namespace KanKan
     internal sealed class RenameDialog : Form
     {
         private readonly string[] paths;
-        private readonly RadioButton rbFind = new RadioButton { Text = "찾아서 바꾸기", AutoSize = true, Checked = true, Left = 12, Top = 10 };
-        private readonly RadioButton rbNum = new RadioButton { Text = "번호 다시 매기기", AutoSize = true, Left = 160, Top = 10 };
+        private readonly RadioButton rbFind = new RadioButton { Text = L.T("찾아서 바꾸기"), AutoSize = true, Checked = true, Left = 12, Top = 10 };
+        private readonly RadioButton rbNum = new RadioButton { Text = L.T("번호 다시 매기기"), AutoSize = true, Left = 160, Top = 10 };
         private readonly Panel findPanel = new Panel { Left = 0, Top = 38, Width = 760, Height = 56 };
         private readonly Panel numPanel = new Panel { Left = 0, Top = 38, Width = 760, Height = 56, Visible = false };
         private readonly TextBox tbFind = new TextBox { Left = 84, Top = 4, Width = 200 };
         private readonly TextBox tbRepl = new TextBox { Left = 372, Top = 4, Width = 200 };
-        private readonly CheckBox cbCase = new CheckBox { Text = "대소문자 구분", AutoSize = true, Left = 84, Top = 32 };
-        private readonly CheckBox cbExt = new CheckBox { Text = "확장자도 같이 바꾸기", AutoSize = true, Left = 220, Top = 32 };
+        private readonly CheckBox cbCase = new CheckBox { Text = L.T("대소문자 구분"), AutoSize = true, Left = 84, Top = 32 };
+        private readonly CheckBox cbExt = new CheckBox { Text = L.T("확장자도 같이 바꾸기"), AutoSize = true, Left = 220, Top = 32 };
         private readonly TextBox tbBase = new TextBox { Left = 12, Top = 26, Width = 220 };
         private readonly NumericUpDown nudStart = new NumericUpDown { Left = 256, Top = 26, Width = 70, Minimum = 0, Maximum = 999999, Value = 1 };
         private readonly NumericUpDown nudDigits = new NumericUpDown { Left = 348, Top = 26, Width = 50, Minimum = 1, Maximum = 9, Value = 3 };
-        private readonly RadioButton rbBack = new RadioButton { Text = "이름 뒤", AutoSize = true, Checked = true, Left = 420, Top = 26 };
-        private readonly RadioButton rbFront = new RadioButton { Text = "이름 앞", AutoSize = true, Left = 500, Top = 26 };
-        private readonly RadioButton rbAuto = new RadioButton { Text = "같은 이름이면 번호 붙이기", AutoSize = true, Checked = true, Left = 150, Top = 100 };
-        private readonly RadioButton rbBlock = new RadioButton { Text = "막기", AutoSize = true, Left = 340, Top = 100 };
+        private readonly RadioButton rbBack = new RadioButton { Text = L.T("이름 뒤"), AutoSize = true, Checked = true, Left = 420, Top = 26 };
+        private readonly RadioButton rbFront = new RadioButton { Text = L.T("이름 앞"), AutoSize = true, Left = 500, Top = 26 };
+        private readonly RadioButton rbAuto = new RadioButton { Text = L.T("같은 이름이면 번호 붙이기"), AutoSize = true, Checked = true, Left = 150, Top = 100 };
+        private readonly RadioButton rbBlock = new RadioButton { Text = L.T("막기"), AutoSize = true, Left = 340, Top = 100 };
         private readonly ListView list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true };
         private readonly Label status = new Label { Dock = DockStyle.Top, Height = 44, Padding = new Padding(8, 4, 8, 0) };
-        private readonly RoundedButton run = new RoundedButton { Text = "실행", Width = 96, Height = 36, Enabled = false, Kind = Kind.Primary };
-        private readonly RoundedButton undo = new RoundedButton { Text = "되돌리기", Width = 112, Height = 36 };
-        private readonly RoundedButton close = new RoundedButton { Text = "닫기", Width = 88, Height = 36 };
-        internal readonly RoundedButton again = new RoundedButton { Text = "지난번 규칙 다시", Width = 140, Height = 30, Left = 290, Top = 5, Enabled = false };
-        private readonly Label againHint = new Label { Text = "한 번 실행하면 켜져요", AutoSize = true, Left = 436, Top = 12 };
+        private readonly RoundedButton run = new RoundedButton { Text = L.T("실행"), Width = 96, Height = 36, Enabled = false, Kind = Kind.Primary };
+        private readonly RoundedButton undo = new RoundedButton { Text = L.T("되돌리기"), Width = 112, Height = 36 };
+        private readonly RoundedButton close = new RoundedButton { Text = L.T("닫기"), Width = 88, Height = 36 };
+        internal readonly RoundedButton again = new RoundedButton { Text = L.T("지난번 규칙 다시"), Width = 140, Height = 30, Left = 290, Top = 5, Enabled = false };
+        private readonly Label againHint = new Label { Text = L.T("한 번 실행하면 켜져요"), AutoSize = true, Left = 436, Top = 12 };
         private readonly ToolTip tips = new ToolTip { AutoPopDelay = 20000 };
         private readonly ProgressBar bar = new ProgressBar { Width = 220, Height = 20, Visible = false, Margin = new Padding(8, 8, 8, 0) };
         private readonly System.Windows.Forms.Timer debounce = new System.Windows.Forms.Timer { Interval = 250 };   // 입력 멈추면 계산
@@ -955,43 +955,43 @@ namespace KanKan
         internal RenameDialog(string[] selected)
         {
             paths = selected;
-            Text = "이름 한꺼번에 바꾸기 · " + selected.Length + "개";
+            Text = L.F("이름 한꺼번에 바꾸기 · {0}개", selected.Length);
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(760, 560);
             MinimumSize = new Size(640, 480);
-            list.Columns.Add("지금 이름", 270);
-            list.Columns.Add("→ 새 이름", 300);
-            list.Columns.Add("상태", 160);
+            list.Columns.Add(L.T("지금 이름"), 270);
+            list.Columns.Add(L.T("→ 새 이름"), 300);
+            list.Columns.Add(L.T("상태"), 160);
 
-            findPanel.Controls.Add(new Label { Text = "찾을 글자", AutoSize = true, Left = 12, Top = 8 });
+            findPanel.Controls.Add(new Label { Text = L.T("찾을 글자"), AutoSize = true, Left = 12, Top = 8 });
             findPanel.Controls.Add(tbFind);
-            findPanel.Controls.Add(new Label { Text = "바꿀 글자", AutoSize = true, Left = 300, Top = 8 });
+            findPanel.Controls.Add(new Label { Text = L.T("바꿀 글자"), AutoSize = true, Left = 300, Top = 8 });
             findPanel.Controls.Add(tbRepl);
             findPanel.Controls.Add(cbCase); findPanel.Controls.Add(cbExt);
-            numPanel.Controls.Add(new Label { Text = "이름 (비우면 지금 이름 그대로)", AutoSize = true, Left = 12, Top = 6 });
+            numPanel.Controls.Add(new Label { Text = L.T("이름 (비우면 지금 이름 그대로)"), AutoSize = true, Left = 12, Top = 6 });
             numPanel.Controls.Add(tbBase);
-            numPanel.Controls.Add(new Label { Text = "시작 번호", AutoSize = true, Left = 256, Top = 6 });
+            numPanel.Controls.Add(new Label { Text = L.T("시작 번호"), AutoSize = true, Left = 256, Top = 6 });
             numPanel.Controls.Add(nudStart);
-            numPanel.Controls.Add(new Label { Text = "자릿수", AutoSize = true, Left = 348, Top = 6 });
+            numPanel.Controls.Add(new Label { Text = L.T("자릿수"), AutoSize = true, Left = 348, Top = 6 });
             numPanel.Controls.Add(nudDigits);
-            numPanel.Controls.Add(new Label { Text = "번호 자리", AutoSize = true, Left = 420, Top = 6 });
+            numPanel.Controls.Add(new Label { Text = L.T("번호 자리"), AutoSize = true, Left = 420, Top = 6 });
             numPanel.Controls.Add(rbBack); numPanel.Controls.Add(rbFront);
 
             var top = new Panel { Dock = DockStyle.Top, Height = 130 };
             top.Controls.Add(rbFind); top.Controls.Add(rbNum);
             top.Controls.Add(findPanel); top.Controls.Add(numPanel);
-            top.Controls.Add(new Label { Text = "이름이 겹치면", AutoSize = true, Left = 12, Top = 102 });
+            top.Controls.Add(new Label { Text = L.T("이름이 겹치면"), AutoSize = true, Left = 12, Top = 102 });
             // 라디오 단추는 같은 판에 있으면 한 묶음: '겹치면' 선택이 '바꾸는 방법' 선택을 풀지 않게 판을 따로 둔다
             var dupPanel = new Panel { Left = 150, Top = 100, Width = 300, Height = 28 };
             rbAuto.Left = 0; rbBlock.Left = 190; rbAuto.Top = rbBlock.Top = 0;
             dupPanel.Controls.Add(rbAuto); dupPanel.Controls.Add(rbBlock);
             top.Controls.Add(dupPanel);
             top.Controls.Add(again); top.Controls.Add(againHint);
-            string againTip = "지난번에 실행한 규칙(찾을 글자·바꿀 글자·번호 설정)을 다시 채워요.\n예: 지난주 사진 정리 때와 같은 규칙으로 또 바꿀 때.\n채우기만 해요. 이름은 [실행]을 눌러야 바뀌어요.";
+            string againTip = L.T("지난번에 실행한 규칙(찾을 글자·바꿀 글자·번호 설정)을 다시 채워요.\n예: 지난주 사진 정리 때와 같은 규칙으로 또 바꿀 때.\n채우기만 해요. 이름은 [실행]을 눌러야 바뀌어요.");
             tips.SetToolTip(again, againTip);
-            tips.SetToolTip(againHint, "아직 저장된 규칙이 없어요.\n" + againTip);
+            tips.SetToolTip(againHint, L.F("아직 저장된 규칙이 없어요.\n{0}", againTip));
             var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
             bottom.Controls.Add(close); bottom.Controls.Add(undo); bottom.Controls.Add(run); bottom.Controls.Add(bar);
             Controls.Add(list); Controls.Add(status); Controls.Add(top); Controls.Add(bottom);
@@ -1095,7 +1095,7 @@ namespace KanKan
             string[] ps = paths;
             bool needProt = !protectChecked;
             run.Enabled = false;
-            status.Text = "미리 보기 계산 중…";
+            status.Text = L.T("미리 보기 계산 중…");
             ThreadPool.QueueUserWorkItem(delegate
             {
                 List<RenamePlan> res = null; string why = null; Exception err = null;
@@ -1112,7 +1112,7 @@ namespace KanKan
 
         private void ApplyPreview(List<RenamePlan> res, Exception err)
         {
-            if (err != null) { status.Text = "미리 보기를 못 만들었어요: " + err.Message; run.Enabled = false; PreviewReady = true; return; }
+            if (err != null) { status.Text = L.F("미리 보기를 못 만들었어요: {0}", err.Message); run.Enabled = false; PreviewReady = true; return; }
             plans = res;
             list.BeginUpdate();
             list.Items.Clear();
@@ -1121,19 +1121,19 @@ namespace KanKan
             for (int k = 0; k < plans.Count; k++)
             {
                 RenamePlan p = plans[k];
-                string nw = p.Skip ? "(그대로)" : p.NewName;
+                string nw = p.Skip ? L.T("(그대로)") : p.NewName;
                 var it = new ListViewItem(new[] { p.OldName, nw, p.State });
                 if (p.Error) { it.ForeColor = TodayColors.Ensure(Color.FromArgb(0xe5, 0x53, 0x4b), ExplorerTheme.Field, 4.5); bad++; }
-                else if (p.State == "번호 붙임") { it.ForeColor = TodayColors.Ensure(Color.FromArgb(0xe0, 0xa1, 0x00), ExplorerTheme.Field, 4.5); numbered++; todo++; }
+                else if (L.Ko(p.State) == "번호 붙임") { it.ForeColor = TodayColors.Ensure(Color.FromArgb(0xe0, 0xa1, 0x00), ExplorerTheme.Field, 4.5); numbered++; todo++; }
                 else if (!p.Skip) todo++;
                 items[k] = it;
             }
             list.Items.AddRange(items);
             list.EndUpdate();
-            string head = "고른 " + plans.Count + "개 · 바뀔 것 " + todo + "개" + (numbered > 0 ? " (같은 이름이라 번호 붙임 " + numbered + ")" : "");
+            string head = L.F("고른 {0}개 · 바뀔 것 {1}개{2}", plans.Count, todo, (numbered > 0 ? L.F(" (같은 이름이라 번호 붙임 {0})", numbered) : ""));
             if (protectWhy != null) status.Text = head + "\n⛔ " + protectWhy;
-            else if (bad > 0) status.Text = head + "\n⚠ 문제 있는 줄(빨간 줄)이 " + bad + "개예요. 고치기 전엔 실행할 수 없어요.";
-            else status.Text = head + "\n표를 확인하고 [실행]을 누르세요. 지우기는 없고, [되돌리기]로 한 번에 원래대로 돌려요.";
+            else if (bad > 0) status.Text = L.F("{0}\n⚠ 문제 있는 줄(빨간 줄)이 {1}개예요. 고치기 전엔 실행할 수 없어요.", head, bad);
+            else status.Text = L.F("{0}\n표를 확인하고 [실행]을 누르세요. 지우기는 없고, [되돌리기]로 한 번에 원래대로 돌려요.", head);
             run.Enabled = !busy && todo > 0 && bad == 0 && protectWhy == null;
             undo.Enabled = !busy && RenameBatch.LatestLog() != null;
             PreviewReady = true;
@@ -1155,14 +1155,14 @@ namespace KanKan
             int last = 0;
             return delegate(int d, int t)
             {
-                if (t <= 0) { Post(delegate { status.Text = "다른 이름 바꾸기 작업(복구 등)이 끝나길 기다리는 중… (끝나면 바로 시작해요)"; }); return; }
+                if (t <= 0) { Post(delegate { status.Text = L.T("다른 이름 바꾸기 작업(복구 등)이 끝나길 기다리는 중… (끝나면 바로 시작해요)"); }); return; }
                 int now = Environment.TickCount;
                 if (d < t && unchecked(now - last) < 60) return;
                 last = now;
                 Post(delegate
                 {
                     bar.Maximum = Math.Max(1, t); bar.Value = Math.Min(d, bar.Maximum);
-                    status.Text = verb + " " + d + " / " + t + " 단계 (창은 닫지 마세요)";
+                    status.Text = L.F("{0} {1} / {2} 단계 (창은 닫지 마세요)", verb, d, t);
                 });
             };
         }
@@ -1171,7 +1171,7 @@ namespace KanKan
         {
             int todo = plans.Count(p => !p.Skip && !p.Error);
             if (todo == 0) return;
-            if (MessageBox.Show(this, todo + "개의 이름을 바꿀까요?\n(지우는 건 없고, 나중에 [되돌리기]로 원래대로 돌릴 수 있어요)", "이름 한꺼번에 바꾸기", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            if (MessageBox.Show(this, L.F("{0}개의 이름을 바꿀까요?\n(지우는 건 없고, 나중에 [되돌리기]로 원래대로 돌릴 수 있어요)", todo), L.T("이름 한꺼번에 바꾸기"), MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             StartRun();
         }
 
@@ -1179,7 +1179,7 @@ namespace KanKan
         {
             List<RenamePlan> snapshot = plans;
             SetBusy(true);
-            Action<int, int> sink = ProgressSink("바꾸는 중…");
+            Action<int, int> sink = ProgressSink(L.T("바꾸는 중…"));
             ThreadPool.QueueUserWorkItem(delegate
             {
                 RenameRunResult r;
@@ -1191,15 +1191,15 @@ namespace KanKan
 
         internal static string RunMessage(RenameRunResult r)
         {
-            if (r.Ok) return r.Moved + "개의 이름을 바꿨어요.\n되돌리려면 [되돌리기]를 누르세요.";
-            if (r.Failed == 0) return "아무것도 바꾸지 않았어요.\n이유: " + r.Error;
+            if (r.Ok) return L.F("{0}개의 이름을 바꿨어요.\n되돌리려면 [되돌리기]를 누르세요.", r.Moved);
+            if (r.Failed == 0) return L.F("아무것도 바꾸지 않았어요.\n이유: {0}", r.Error);
             var sb = new StringBuilder();
-            sb.Append("중간에 실패해서, 그때까지 바꾼 것을 바로 원래대로 돌렸어요.\n");
-            sb.Append("· 실패: " + r.Failed + "개 (" + r.Error + ")\n");
-            sb.Append("· 원래대로 돌린 것: " + r.Restored + "개\n");
-            sb.Append("· 못 돌린 것: " + r.RestoreFailed + "개");
-            if (r.RestoreFailed > 0) sb.Append("\n기록을 남겨 뒀어요. 다음에 칸칸을 켜면 다시 돌리기를 물어봐요.\n" + String.Join("\n", r.Notes.Take(5).ToArray()));
-            else sb.Append("\n(바뀐 이름은 하나도 남지 않았어요)");
+            sb.Append(L.T("중간에 실패해서, 그때까지 바꾼 것을 바로 원래대로 돌렸어요.\n"));
+            sb.Append(L.F("· 실패: {0}개 ({1})\n", r.Failed, r.Error));
+            sb.Append(L.F("· 원래대로 돌린 것: {0}개\n", r.Restored));
+            sb.Append(L.F("· 못 돌린 것: {0}개", r.RestoreFailed));
+            if (r.RestoreFailed > 0) sb.Append(L.F("\n기록을 남겨 뒀어요. 다음에 칸칸을 켜면 다시 돌리기를 물어봐요.\n{0}", String.Join("\n", r.Notes.Take(5).ToArray())));
+            else sb.Append(L.T("\n(바뀐 이름은 하나도 남지 않았어요)"));
             return sb.ToString();
         }
 
@@ -1209,7 +1209,7 @@ namespace KanKan
             if (r.Ok) SaveRule(Options());   // 바꾸는 동안 칸은 잠겨 있어서 지금 값 = 실행한 값
             SetBusy(false);
             if (Quiet) return;
-            MessageBox.Show(this, RunMessage(r), "이름 한꺼번에 바꾸기", MessageBoxButtons.OK, r.Ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            MessageBox.Show(this, RunMessage(r), L.T("이름 한꺼번에 바꾸기"), MessageBoxButtons.OK, r.Ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
             if (r.Ok || r.Failed > 0) { DialogResult = DialogResult.OK; Close(); }   // 바뀐 이름으로 다시 고르지 않아도 되게
             else StartPreview();
         }
@@ -1217,15 +1217,15 @@ namespace KanKan
         private void DoUndo()
         {
             string log = RenameBatch.LatestLog();
-            if (log == null) { MessageBox.Show(this, "되돌릴 기록이 없어요.", "이름 한꺼번에 바꾸기"); return; }
-            if (MessageBox.Show(this, "가장 최근에 바꾼 " + RenameBatch.CountMoves(log) + "개를 한 번에 되돌릴까요?\n(그때 바꾼 파일이 맞는지 하나씩 확인하고, 다른 파일은 건너뛰어요)\n기록: " + Path.GetFileName(log), "이름 되돌리기", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            if (log == null) { MessageBox.Show(this, L.T("되돌릴 기록이 없어요."), L.T("이름 한꺼번에 바꾸기")); return; }
+            if (MessageBox.Show(this, L.F("가장 최근에 바꾼 {0}개를 한 번에 되돌릴까요?\n(그때 바꾼 파일이 맞는지 하나씩 확인하고, 다른 파일은 건너뛰어요)\n기록: {1}", RenameBatch.CountMoves(log), Path.GetFileName(log)), L.T("이름 되돌리기"), MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             StartUndo(log);
         }
 
         private void StartUndo(string log)
         {
             SetBusy(true);
-            Action<int, int> sink = ProgressSink("되돌리는 중…");
+            Action<int, int> sink = ProgressSink(L.T("되돌리는 중…"));
             ThreadPool.QueueUserWorkItem(delegate
             {
                 RenameUndoResult u;
@@ -1238,15 +1238,15 @@ namespace KanKan
         internal static string UndoMessage(RenameUndoResult u)
         {
             var sb = new StringBuilder();
-            sb.Append(u.Restored + "개를 원래 이름으로 돌렸어요.");
+            sb.Append(L.F("{0}개를 원래 이름으로 돌렸어요.", u.Restored));
             if (u.Error != null) sb.Append("\n⚠ " + u.Error);
-            if (u.Mismatch > 0) sb.Append("\n· 건너뜀 " + u.Mismatch + "개: 그때 바꾼 파일이 아니에요(다른 파일로 바뀜)");
-            if (u.Occupied > 0) sb.Append("\n· 건너뜀 " + u.Occupied + "개: 원래 이름 자리에 다른 파일이 있어 덮지 않았어요");
-            if (u.Missing > 0) sb.Append("\n· 못 찾음 " + u.Missing + "개: 이름이 또 바뀌었거나 옮겨졌어요");
-            if (u.NeedCheck > 0) sb.Append("\n· 확인 필요 " + u.NeedCheck + "개: 같은 파일인지 확인할 수 없어서(옛 기록·파일 ID 없음) 자동으로 옮기지 않았어요. 아래 목록을 보고 하나씩 직접 바꿔 주세요.");
-            if (u.Failed > 0) sb.Append("\n· 실패 " + u.Failed + "개 (모두 되돌리기 전 이름 그대로)");
-            if (!u.Closed && u.Remaining > 0) sb.Append("\n남은 " + u.Remaining + "개는 기록에 그대로 남겨 뒀어요. 정리한 뒤 다시 [되돌리기]를 누를 수 있어요.");
-            if (u.Notes.Count > 0) sb.Append("\n\n" + String.Join("\n", u.Notes.Take(10).ToArray()) + (u.Notes.Count > 10 ? "\n…외 " + (u.Notes.Count - 10) + "개" : ""));
+            if (u.Mismatch > 0) sb.Append(L.F("\n· 건너뜀 {0}개: 그때 바꾼 파일이 아니에요(다른 파일로 바뀜)", u.Mismatch));
+            if (u.Occupied > 0) sb.Append(L.F("\n· 건너뜀 {0}개: 원래 이름 자리에 다른 파일이 있어 덮지 않았어요", u.Occupied));
+            if (u.Missing > 0) sb.Append(L.F("\n· 못 찾음 {0}개: 이름이 또 바뀌었거나 옮겨졌어요", u.Missing));
+            if (u.NeedCheck > 0) sb.Append(L.F("\n· 확인 필요 {0}개: 같은 파일인지 확인할 수 없어서(옛 기록·파일 ID 없음) 자동으로 옮기지 않았어요. 아래 목록을 보고 하나씩 직접 바꿔 주세요.", u.NeedCheck));
+            if (u.Failed > 0) sb.Append(L.F("\n· 실패 {0}개 (모두 되돌리기 전 이름 그대로)", u.Failed));
+            if (!u.Closed && u.Remaining > 0) sb.Append(L.F("\n남은 {0}개는 기록에 그대로 남겨 뒀어요. 정리한 뒤 다시 [되돌리기]를 누를 수 있어요.", u.Remaining));
+            if (u.Notes.Count > 0) sb.Append("\n\n" + String.Join("\n", u.Notes.Take(10).ToArray()) + (u.Notes.Count > 10 ? L.F("\n…외 {0}개", (u.Notes.Count - 10)) : ""));
             return sb.ToString();
         }
 
@@ -1255,7 +1255,7 @@ namespace KanKan
             LastUndo = u;
             SetBusy(false);
             if (Quiet) return;
-            MessageBox.Show(this, UndoMessage(u), "이름 되돌리기", MessageBoxButtons.OK, (u.Error == null && u.Closed) ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            MessageBox.Show(this, UndoMessage(u), L.T("이름 되돌리기"), MessageBoxButtons.OK, (u.Error == null && u.Closed) ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
             DialogResult = DialogResult.OK;
             Close();
         }

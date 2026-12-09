@@ -26,11 +26,11 @@ Each item points at real code. [Open an issue](https://github.com/bbangmioppa/ka
 - Task: Give the test-only fields explicit default values.
 - Done when: `build.bat` prints no CS0649 warnings.
 
-## 5. Translate the in-app help to English
+## 5. Translate the remaining Korean text
 
-- Where: `KanKanHelp.cs`
-- Task: Start with the tab and search entries and propose a simple way to switch language.
-- Done when: those entries can be shown in English and Korean stays the default.
+- Where: `lang_en.tsv`, `KanKanLang.cs` (`L.T`, `L.F`), `CHANGELOG.md`
+- Task: Some messages still show in Korean when the UI is set to English. Wrap one group of them and add the English lines.
+- Done when: that group shows in English and the Korean UI text is unchanged.
 
 ## 6. Move one dialog out of `KanKan.cs`
 
@@ -58,7 +58,7 @@ Each item points at real code. [Open an issue](https://github.com/bbangmioppa/ka
 2. 안 쓰는 leaving 칸 지우기
 3. 시험이 진짜 드라이브를 안 건드리게 하는 스위치 연결
 4. 컴파일러 경고 줄이기
-5. 앱 안 도움말 영어 번역 시작하기
+5. 아직 한국어로 남은 글 영어로 옮기기
 6. KanKan.cs에서 창 하나를 새 파일로 나누기
 7. 시험 결과 형식을 하나로 맞추기
 8. PDF 안 글 찾기 시험이 예제 PDF를 스스로 만들게 하기

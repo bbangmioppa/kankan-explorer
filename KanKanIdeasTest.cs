@@ -177,6 +177,7 @@ namespace KanKan
                 else if (part == "desktop6") Desktop6();
                 else if (part == "desktop6slow") Desktop6Slow();
                 else if (part == "version") VersionShots();
+                else if (part == "lang") LangCheck();
                 else Check("모르는 시험", false, part);
             }
             catch (Exception ex) { Check("시험이 끝까지 돎", false, ex.ToString()); }

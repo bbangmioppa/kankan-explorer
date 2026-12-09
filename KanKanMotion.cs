@@ -172,7 +172,7 @@ namespace KanKan
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             SetStyle(ControlStyles.Selectable, false);
             TabStop = false; Visible = false; Enabled = false;
-            AccessibleName = "알림";
+            AccessibleName = L.T("알림");
             AccessibleRole = AccessibleRole.Alert;
             hold.Tick += delegate { hold.Stop(); Dismiss(); };
         }
@@ -369,7 +369,7 @@ namespace KanKan
             {
                 if (Fx.IntroSeen) return;
                 Fx.IntroSeen = true;
-                if (FxIntroEnabled && Fx.Allowed) ShowFxNotice("✨ 새로 생겼어요: 탭·알림·카드에 은은한 움직임. 설정 › 모양에서 끌 수 있어요", 6000);
+                if (FxIntroEnabled && Fx.Allowed) ShowFxNotice(L.T("✨ 새로 생겼어요: 탭·알림·카드에 은은한 움직임. 설정 › 모양에서 끌 수 있어요"), 6000);
             };
         }
 

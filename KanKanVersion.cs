@@ -13,8 +13,8 @@ namespace KanKan
 {
     internal static class AppVersion
     {
-        internal const string Number = "0.4.0";
-        internal const string Date = "2026-12-09";
+        internal const string Number = "0.5.0";
+        internal const string Date = "2026-12-10";
         internal const string Label = "v" + Number + " (" + Date + ")";
 
         internal static string Changes()
@@ -34,13 +34,13 @@ namespace KanKan
 
         internal ChangesDialog(Font font, Rectangle screen)
         {
-            Text = "칸칸 탐색기 · 바뀐 내용 · " + AppVersion.Label;
+            Text = L.T("칸칸 탐색기 · 바뀐 내용 · ") + AppVersion.Label;
             Font = font;
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false; MinimizeBox = false; MaximizeBox = false; ShowIcon = false;
             ClientSize = new Size(Math.Min((int)(720 * ExplorerTheme.Zoom), screen.Width - 55), Math.Min((int)(620 * ExplorerTheme.Zoom), screen.Height - 85));
             Padding = new Padding(14, 10, 14, 10);
-            var close = new RoundedButton { Text = "닫기", Dock = DockStyle.Bottom, Height = 36, DialogResult = DialogResult.OK, Kind = Kind.Normal };
+            var close = new RoundedButton { Text = L.T("닫기"), Dock = DockStyle.Bottom, Height = 36, DialogResult = DialogResult.OK, Kind = Kind.Normal };
             CancelButton = close;
             Body.Text = AppVersion.Changes().Replace("\n### ", "\n◆ ").Replace("\n## ", "\n■ ").Replace("# ", "");
             Controls.Add(Body);

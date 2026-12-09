@@ -104,7 +104,7 @@ namespace KanKan
             if (!UndoBarOn)
             {   // 되돌리기 알림줄을 꺼 둔 사람에게는 '옮긴 곳 열기'만
                 foreach (Control c in undoBar.Controls) c.Visible = !(c is RoundedButton) || c.Text == "✕";
-                undoText.Text = "✔ " + moved.Files.Length + "개를 옮겼어요 → " + Places.ShortName(moved.Folder);
+                undoText.Text = L.F("✔ {0}개를 옮겼어요 → {1}", moved.Files.Length, Places.ShortName(moved.Folder));
                 PaintUndoBar();
             }
             movedButton.Visible = true;
@@ -126,10 +126,10 @@ namespace KanKan
         internal void OpenMovedPlace()
         {
             MovedInfo moved = LastMove.Value;
-            if (moved == null) { status.Text = "  이번에 칸칸을 켠 뒤로 옮긴 파일이 아직 없어요"; return; }
+            if (moved == null) { status.Text = L.T("  이번에 칸칸을 켠 뒤로 옮긴 파일이 아직 없어요"); return; }
             string folder = moved.Folder;
             int ticket = ++movedTicket;
-            status.Text = "  옮긴 곳을 확인 중이에요…";
+            status.Text = L.T("  옮긴 곳을 확인 중이에요…");
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
                 bool? there = RecentOpened.Timed<bool?>(() => Directory.Exists(folder), 1500, null);
@@ -142,19 +142,19 @@ namespace KanKan
                     if (there == false)
                     {
                         status.Text = "";
-                        TodayMessage(this, "옮긴 폴더가 지금은 없어요.\n지웠거나 이름을 바꿨거나, USB를 뺀 것 같아요.\n\n" + folder);
+                        TodayMessage(this, L.F("옮긴 폴더가 지금은 없어요.\n지웠거나 이름을 바꿨거나, USB를 뺀 것 같아요.\n\n{0}", folder));
                         return;
                     }
                     if (present == null)
                     {
                         status.Text = "";
-                        TodayMessage(this, "지금은 옮긴 곳을 확인하지 못했어요(USB·네트워크가 답이 없어요).\n잠시 뒤 다시 해 보세요.\n\n" + folder);
+                        TodayMessage(this, L.F("지금은 옮긴 곳을 확인하지 못했어요(USB·네트워크가 답이 없어요).\n잠시 뒤 다시 해 보세요.\n\n{0}", folder));
                         return;
                     }
                     RevealFiles(folder, present);
-                    status.Text = present.Length == 0 ? "  옮긴 폴더를 열었어요. 옮긴 파일은 지금 거기에 없어요."
-                        : present.Length < moved.Files.Length ? "  옮긴 " + moved.Files.Length + "개 중 지금 있는 " + present.Length + "개를 골라 두었어요"
-                        : "  옮긴 파일 " + present.Length + "개를 골라 두었어요";
+                    status.Text = present.Length == 0 ? L.T("  옮긴 폴더를 열었어요. 옮긴 파일은 지금 거기에 없어요.")
+                        : present.Length < moved.Files.Length ? L.F("  옮긴 {0}개 중 지금 있는 {1}개를 골라 두었어요", moved.Files.Length, present.Length)
+                        : L.F("  옮긴 파일 {0}개를 골라 두었어요", present.Length);
                 };
                 try { if (!IsDisposed && IsHandleCreated) BeginInvoke(show); }
                 catch (InvalidOperationException) { }

@@ -54,7 +54,7 @@ namespace KanKan
         internal static LinkResult Check(string link, string target, HashSet<string> deadRoots)
         {
             var result = new LinkResult { Link = link, Target = target ?? "", State = LinkState.Fine };
-            if (target == null) return Unknown(result, "바로가기 파일을 읽지 못했어요");
+            if (target == null) return Unknown(result, L.T("바로가기 파일을 읽지 못했어요"));
             string path = Environment.ExpandEnvironmentVariables(target).Trim();
             // 제어판·앱·인터넷 주소처럼 파일 경로가 아닌 바로가기는 대상이 아님
             if (path.Length < 3 || path.IndexOf('%') >= 0 || !(path.StartsWith(@"\\") || (path[1] == ':' && path[2] == '\\'))) return result;
@@ -65,16 +65,16 @@ namespace KanKan
                 {
                     string[] parts = path.Substring(2).Split('\\');
                     string share = @"\\" + parts[0] + (parts.Length > 1 ? "\\" + parts[1] : "");
-                    return Remote(result, path, share, deadRoots, "네트워크 위치라 지금은 확인할 수 없어요");
+                    return Remote(result, path, share, deadRoots, L.T("네트워크 위치라 지금은 확인할 수 없어요"));
                 }
                 string root = path.Substring(0, 3);
                 DriveType kind = DriveKind(root);
-                if (kind == DriveType.NoRootDirectory) return Unknown(result, root.Substring(0, 2) + " 드라이브가 지금 없어요(USB를 뺐거나 연결 끊김)");
+                if (kind == DriveType.NoRootDirectory) return Unknown(result, L.F("{0} 드라이브가 지금 없어요(USB를 뺐거나 연결 끊김)", root.Substring(0, 2)));
                 if (kind != DriveType.Fixed && kind != DriveType.Ram)
-                    return Remote(result, path, root, deadRoots, kind == DriveType.Network ? "네트워크 드라이브라 지금은 확인할 수 없어요" : "USB·CD에서 못 찾았어요(다른 것을 꽂았을 수 있어요)");
+                    return Remote(result, path, root, deadRoots, kind == DriveType.Network ? L.T("네트워크 드라이브라 지금은 확인할 수 없어요") : L.T("USB·CD에서 못 찾았어요(다른 것을 꽂았을 수 있어요)"));
                 int error = Probe(path);
                 if (error == 0) return result;
-                if (error != 2 && error != 3) return Unknown(result, "권한이 없거나 응답이 없어 확인 못 했어요");
+                if (error != 2 && error != 3) return Unknown(result, L.T("권한이 없거나 응답이 없어 확인 못 했어요"));
                 // 64비트 설치 위치에 있는데 바로가기에는 (x86)으로 적힌 경우
                 if (path.IndexOf(" (x86)\\", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
@@ -86,16 +86,16 @@ namespace KanKan
                     // 외장 하드는 '고정 드라이브'로 보이기도 함: 바로 위 폴더가 있을 때만 깨짐이라고 말한다
                     string parent = Path.GetDirectoryName(path);
                     if (parent == null || parent.Length <= 3 || Probe(parent) != 0)
-                        return Unknown(result, "다른 드라이브에서 못 찾았어요(외장 하드가 바뀌었을 수 있어요)");
+                        return Unknown(result, L.T("다른 드라이브에서 못 찾았어요(외장 하드가 바뀌었을 수 있어요)"));
                 }
                 result.State = LinkState.Broken;
-                result.Why = "가리키던 파일·폴더가 없어요";
+                result.Why = L.T("가리키던 파일·폴더가 없어요");
                 return result;
             }
             catch (Exception ex)
             {
                 if (!(ex is ArgumentException || ex is IOException || ex is NotSupportedException || ex is UnauthorizedAccessException)) throw;
-                return Unknown(result, "대상 이름을 읽지 못했어요");
+                return Unknown(result, L.T("대상 이름을 읽지 못했어요"));
             }
         }
 
@@ -176,7 +176,7 @@ namespace KanKan
     internal sealed class BrokenLinkDialog : Form
     {
         private readonly Label folderLabel = new Label { UseMnemonic = false }, status = new Label { UseMnemonic = false };
-        private readonly CheckBox deep = new CheckBox { Text = "아래 폴더까지", Checked = true, AutoSize = true };
+        private readonly CheckBox deep = new CheckBox { Text = L.T("아래 폴더까지"), Checked = true, AutoSize = true };
         private readonly ListView list = new ListView();
         private readonly Button choose, find, stop, delete, open, close;
         private readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer { Interval = 100 };
@@ -193,7 +193,7 @@ namespace KanKan
         {
             this.openFolder = openFolder;
             folder = startFolder;
-            Text = "깨진 바로가기 찾기";
+            Text = L.T("깨진 바로가기 찾기");
             StartPosition = FormStartPosition.CenterParent;
             AutoScaleMode = AutoScaleMode.Dpi;
             Font = ExplorerTheme.UiFont(9.5f);
@@ -209,11 +209,11 @@ namespace KanKan
             folderLabel.Width = 420;
             folderLabel.Height = Font.Height + 10;
             folderLabel.TextAlign = ContentAlignment.MiddleLeft;
-            choose = Button("폴더 바꾸기…", 120, "다른 폴더의 바로가기를 볼 때.");
-            find = Button("찾기", 80, "고른 폴더의 바로가기를 하나씩 확인해요.\n찾기만 하고 아무것도 안 지워요.");
-            stop = Button("멈추기", 80, "오래 걸릴 때. 지금까지 찾은 것은 남아요.");
+            choose = Button(L.T("폴더 바꾸기…"), 120, L.T("다른 폴더의 바로가기를 볼 때."));
+            find = Button(L.T("찾기"), 80, L.T("고른 폴더의 바로가기를 하나씩 확인해요.\n찾기만 하고 아무것도 안 지워요."));
+            stop = Button(L.T("멈추기"), 80, L.T("오래 걸릴 때. 지금까지 찾은 것은 남아요."));
             deep.Margin = new Padding(6, 6, 0, 0);
-            tips.SetToolTip(deep, "끄면 고른 폴더 바로 안의 바로가기만 봐요.");
+            tips.SetToolTip(deep, L.T("끄면 고른 폴더 바로 안의 바로가기만 봐요."));
             top.Controls.AddRange(new Control[] { folderLabel, choose, find, stop, deep });
 
             list.Dock = DockStyle.Fill;
@@ -222,18 +222,18 @@ namespace KanKan
             list.FullRowSelect = true;
             list.HideSelection = false;
             list.ShowItemToolTips = true;
-            list.Columns.Add("바로가기", 190);
-            list.Columns.Add("상태", 250);
-            list.Columns.Add("가리키던 곳", 250);
-            list.Columns.Add("바로가기가 있는 곳", 180);
+            list.Columns.Add(L.T("바로가기"), 190);
+            list.Columns.Add(L.T("상태"), 250);
+            list.Columns.Add(L.T("가리키던 곳"), 250);
+            list.Columns.Add(L.T("바로가기가 있는 곳"), 180);
 
             var bottom = new TableLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, ColumnCount = 1, RowCount = 2, Padding = new Padding(10, 4, 10, 8) };
             status.AutoSize = true;
             status.Margin = new Padding(0, 2, 0, 6);
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, FlowDirection = FlowDirection.RightToLeft };
-            close = Button("닫기", 80, "아무것도 지우지 않고 닫아요.");
-            delete = Button("고른 것 휴지통으로…", 170, "체크한 바로가기를 지울 때.\n먼저 물어보고, 원래 파일은 안 건드려요.");
-            open = Button("있는 폴더 열기", 130, "지우기 전에 어디 있는 바로가기인지 볼 때.");
+            close = Button(L.T("닫기"), 80, L.T("아무것도 지우지 않고 닫아요."));
+            delete = Button(L.T("고른 것 휴지통으로…"), 170, L.T("체크한 바로가기를 지울 때.\n먼저 물어보고, 원래 파일은 안 건드려요."));
+            open = Button(L.T("있는 폴더 열기"), 130, L.T("지우기 전에 어디 있는 바로가기인지 볼 때."));
             buttons.Controls.AddRange(new Control[] { close, delete, open });
             bottom.Controls.Add(status, 0, 0);
             bottom.Controls.Add(buttons, 0, 1);
@@ -263,28 +263,28 @@ namespace KanKan
             list.BackColor = ExplorerTheme.Field;
             list.ForeColor = ExplorerTheme.Text;
             ShowFolderName();
-            status.Text = "[찾기]를 누르면 바로가기를 확인해요. 찾기만 하고 아무것도 안 지워요.";
+            status.Text = L.T("[찾기]를 누르면 바로가기를 확인해요. 찾기만 하고 아무것도 안 지워요.");
             UpdateButtons();
         }
 
         private Button Button(string text, int width, string tip)
         {
             var button = new RoundedButton { Text = text, AutoSize = true, MinimumSize = new Size(width, Math.Max(36, Font.Height + 14)), Margin = new Padding(0, 0, 8, 0),
-                Kind = text == "찾기" ? Kind.Primary : text.Contains("휴지통") ? Kind.Danger : Kind.Auto };
-            if (text.Contains("휴지통")) button.Icon = "trash";
+                Kind = L.Ko(text) == "찾기" ? Kind.Primary : L.Ko(text).Contains("휴지통") ? Kind.Danger : Kind.Auto };
+            if (L.Ko(text).Contains("휴지통")) button.Icon = "trash";
             tips.SetToolTip(button, tip);
             return button;
         }
 
         private void ShowFolderName()
         {
-            folderLabel.Text = "폴더: " + (folder ?? "(먼저 골라 주세요)");
+            folderLabel.Text = L.F("폴더: {0}", (folder ?? L.T("(먼저 골라 주세요)")));
             tips.SetToolTip(folderLabel, folder);
         }
 
         private void ChooseFolder()
         {
-            using (var picker = new FolderBrowserDialog { Description = "깨진 바로가기를 찾을 폴더", ShowNewFolderButton = false })
+            using (var picker = new FolderBrowserDialog { Description = L.T("깨진 바로가기를 찾을 폴더"), ShowNewFolderButton = false })
             {
                 if (folder != null) picker.SelectedPath = folder;
                 if (picker.ShowDialog(this) != DialogResult.OK) return;
@@ -329,19 +329,16 @@ namespace KanKan
             {
                 finished = true;
                 tick.Stop();
-                status.Text = (scan.Cancelled ? "멈췄어요" : "다 봤어요") + " · 바로가기 " + scan.Checked + "개 확인 · 깨짐 " + broken + " · 확인 안 됨 " + unknown +
-                    (scan.FoldersFailed > 0 ? " · 못 연 폴더 " + scan.FoldersFailed : "") +
-                    (broken + unknown == 0 && !scan.Cancelled && scan.Checked > 0 ? " · 깨진 것이 없어요" : "") +
-                    (unknown > 0 ? "  (확인 안 됨은 체크 안 해 뒀어요)" : "");
+                status.Text = L.F("{0} · 바로가기 {1}개 확인 · 깨짐 {2} · 확인 안 됨 {3}{4}{5}{6}", (scan.Cancelled ? L.T("멈췄어요") : L.T("다 봤어요")), scan.Checked, broken, unknown, (scan.FoldersFailed > 0 ? L.F(" · 못 연 폴더 {0}", scan.FoldersFailed) : ""), (broken + unknown == 0 && !scan.Cancelled && scan.Checked > 0 ? L.T(" · 깨진 것이 없어요") : ""), (unknown > 0 ? L.T("  (확인 안 됨은 체크 안 해 뒀어요)") : ""));
                 UpdateButtons();
             }
-            else status.Text = "확인 중… 바로가기 " + scan.Checked + "개 · 깨짐 " + broken + " · 확인 안 됨 " + unknown;
+            else status.Text = L.F("확인 중… 바로가기 {0}개 · 깨짐 {1} · 확인 안 됨 {2}", scan.Checked, broken, unknown);
         }
 
         private void AddRow(LinkResult result)
         {
             var item = new ListViewItem(new[] { Path.GetFileNameWithoutExtension(result.Link),
-                (result.State == LinkState.Broken ? "깨짐 · " : "확인 안 됨 · ") + result.Why, result.Target, Path.GetDirectoryName(result.Link) })
+                (result.State == LinkState.Broken ? L.T("깨짐 · ") : L.T("확인 안 됨 · ")) + result.Why, result.Target, Path.GetDirectoryName(result.Link) })
             {
                 Tag = result,
                 Checked = result.State == LinkState.Broken,
@@ -375,17 +372,14 @@ namespace KanKan
                 if (was.State != LinkState.Broken || BrokenLinks.Check(was.Link, BrokenLinks.ReadTarget(was.Link), dead).State != LinkState.Fine) continue;
                 row.Checked = false;
                 rows.Remove(row);
-                row.SubItems[1].Text = "지금은 정상이에요";
+                row.SubItems[1].Text = L.T("지금은 정상이에요");
                 revived++;
             }
-            if (rows.Count == 0) { status.Text = "다시 확인하니 모두 정상이에요. 지운 것은 없어요."; return; }
+            if (rows.Count == 0) { status.Text = L.T("다시 확인하니 모두 정상이에요. 지운 것은 없어요."); return; }
             var paths = rows.Select(r => ((LinkResult)r.Tag).Link).ToArray();
             int unknown = rows.Count(r => ((LinkResult)r.Tag).State == LinkState.Unknown);
             bool network = paths.Any(NetworkDelete.IsNetworkPath);
-            string question = "바로가기 " + paths.Length + "개를 휴지통으로 보낼까요?\n바로가기만 지워지고, 원래 파일·폴더는 건드리지 않아요." +
-                (unknown > 0 ? "\n\n⚠ '확인 안 됨' " + unknown + "개가 들어 있어요. USB·네트워크를 연결하면 멀쩡할 수 있어요." : "") +
-                (network ? "\n\n⚠ 네트워크 폴더의 바로가기는 휴지통 없이 바로 지워질 수 있어요." : "") +
-                (revived > 0 ? "\n\n(다시 확인하니 정상인 " + revived + "개는 뺐어요)" : "");
+            string question = L.F("바로가기 {0}개를 휴지통으로 보낼까요?\n바로가기만 지워지고, 원래 파일·폴더는 건드리지 않아요.{1}{2}{3}", paths.Length, (unknown > 0 ? L.F("\n\n⚠ '확인 안 됨' {0}개가 들어 있어요. USB·네트워크를 연결하면 멀쩡할 수 있어요.", unknown) : ""), (network ? L.T("\n\n⚠ 네트워크 폴더의 바로가기는 휴지통 없이 바로 지워질 수 있어요.") : ""), (revived > 0 ? L.F("\n\n(다시 확인하니 정상인 {0}개는 뺐어요)", revived) : ""));
             bool yes = Confirm != null ? Confirm(question)
                 : MessageBox.Show(this, question, Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
             if (!yes) return;
@@ -393,9 +387,9 @@ namespace KanKan
             int gone = 0;
             foreach (var row in rows)
                 if (!File.Exists(((LinkResult)row.Tag).Link)) { list.Items.Remove(row); gone++; }
-            status.Text = gone == paths.Length ? "바로가기 " + gone + "개를 지웠어요(휴지통에서 되살릴 수 있어요)."
-                : gone + "개를 지웠고 " + (paths.Length - gone) + "개는 못 지웠어요(쓰는 중이거나 권한 없음).";
-            if (network && gone > 0) status.Text = status.Text.Replace("(휴지통에서 되살릴 수 있어요)", "");
+            status.Text = gone == paths.Length ? L.F("바로가기 {0}개를 지웠어요(휴지통에서 되살릴 수 있어요).", gone)
+                : L.F("{0}개를 지웠고 {1}개는 못 지웠어요(쓰는 중이거나 권한 없음).", gone, (paths.Length - gone));
+            if (network && gone > 0) status.Text = status.Text.Replace("(휴지통에서 되살릴 수 있어요)", "").Replace(" (recoverable from the Recycle Bin)", "");
             UpdateButtons();
         }
 

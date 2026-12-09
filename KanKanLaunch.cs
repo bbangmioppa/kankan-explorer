@@ -225,14 +225,14 @@ namespace KanKan
         {
             if (there != true)
             {   // 없거나 답이 늦으면 경로를 Windows 창에 넘기지 않고 안내만
-                MessageBox.Show(owner, (there == false ? "파일을 찾을 수 없어요.\n" : "지금은 그 파일을 확인하지 못했어요(USB·네트워크가 답이 없어요). 잠시 뒤 다시 해 보세요.\n") + path, "파일을 열 수 없어요");
+                MessageBox.Show(owner, (there == false ? L.T("파일을 찾을 수 없어요.\n") : L.T("지금은 그 파일을 확인하지 못했어요(USB·네트워크가 답이 없어요). 잠시 뒤 다시 해 보세요.\n")) + path, L.T("파일을 열 수 없어요"));
                 return;
             }
             // 1 = '항상 이 앱으로' 칸 보이기(고르는 건 사람) · 4 = 고르면 바로 열기
             var info = new OpenAsInfo { File = path, Flags = 1 | 4 };
             int hr = SHOpenWithDialog(owner.Handle, ref info);
             if (hr < 0 && hr != unchecked((int)0x800704C7))
-                MessageBox.Show(owner, new System.ComponentModel.Win32Exception(err).Message, "파일을 열 수 없어요");
+                MessageBox.Show(owner, new System.ComponentModel.Win32Exception(err).Message, L.T("파일을 열 수 없어요"));
         }
     }
 }

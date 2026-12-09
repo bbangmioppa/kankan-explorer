@@ -141,7 +141,7 @@ namespace KanKan
                 if (!h.IsInvalid) return StampOf(h, path);
                 int error = Marshal.GetLastWin32Error();
                 if (error == 2 || error == 3) return null;
-                throw new IOException("파일을 확인하지 못했어요(Windows 오류 " + error + ")");
+                throw new IOException(L.F("파일을 확인하지 못했어요(Windows 오류 {0})", error));
             }
         }
 
@@ -218,7 +218,7 @@ namespace KanKan
                 h.Dispose();
                 if (error == 2 || error == 3) return null;
                 if (error == 5 || error == 32 || error == 33) return new HeldFile();   // 권한 없음 · 다른 프로그램이 쓰는 중
-                throw new IOException("파일을 확인하지 못했어요(Windows 오류 " + error + ")");
+                throw new IOException(L.F("파일을 확인하지 못했어요(Windows 오류 {0})", error));
             }
             try { return new HeldFile { Handle = h, Stamp = StampOf(h, path) }; }
             catch { h.Dispose(); throw; }
@@ -705,10 +705,10 @@ namespace KanKan
         {
             get
             {
-                if (State == 0) return "확인 중…";
-                if (State == 2) return "네트워크 · 안 봐요";
-                if (State == 3) return "읽지 못했어요";
-                return (Low ? "부족 · " : "") + SizeText(Free) + " 남음";
+                if (State == 0) return L.T("확인 중…");
+                if (State == 2) return L.T("네트워크 · 안 봐요");
+                if (State == 3) return L.T("읽지 못했어요");
+                return L.F("{0}{1} 남음", Low ? L.T("부족 · ") : "", SizeText(Free));
             }
         }
         internal static string SizeText(long bytes)
@@ -1017,7 +1017,7 @@ namespace KanKan
             fxTimer.Tick += delegate { FxStep(); };
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             SetStyle(ControlStyles.Selectable, false);
-            AccessibleName = "오늘 판";
+            AccessibleName = L.T("오늘 판");
             TabStop = false;
             AllowDrop = true;   // 12/7 사용자: 머리글 '휴지통'에 파일을 끌어 놓으면 휴지통으로
         }
@@ -1063,7 +1063,7 @@ namespace KanKan
             bool hot = Droppable(e);
             e.Effect = hot ? DragDropEffects.Copy : DragDropEffects.None;
             SetTrashHot(hot);
-            if (hot) form.Tip.SetToolTip(this, "여기에 놓으면 휴지통으로 보내요(한 번 물어봐요)");
+            if (hot) form.Tip.SetToolTip(this, L.T("여기에 놓으면 휴지통으로 보내요(한 번 물어봐요)"));
         }
         protected override void OnDragLeave(EventArgs e) { base.OnDragLeave(e); SetTrashHot(false); }
         protected override void OnDragDrop(DragEventArgs e)
@@ -1097,9 +1097,9 @@ namespace KanKan
 
         internal static string WhenText(DateTime when, DateTime now)
         {
-            if (when.Date == now.Date) return "오늘 " + when.ToString("H:mm");
-            if (when.Date == now.Date.AddDays(-1)) return "어제 " + when.ToString("H:mm");
-            return when.ToString("M월 d일");
+            if (when.Date == now.Date) return L.F("오늘 {0}", when.ToString("H:mm"));
+            if (when.Date == now.Date.AddDays(-1)) return L.F("어제 {0}", when.ToString("H:mm"));
+            return when.ToString(L.T("M월 d일"));
         }
 
         private static string ParentName(string path)
@@ -1141,13 +1141,13 @@ namespace KanKan
             if (moved != null)
             {
                 const string movedTip = "방금 옮긴 파일이 잘 갔는지 볼 때 써요";
-                section("방금 옮긴 곳", movedTip);
+                section(L.T("방금 옮긴 곳"), movedTip);
                 int h = line + sub + S(12);
                 var item = new Item
                 {
                     Kind = Kind.Moved, Box = new Rectangle(pad - S(6), y, width + S(12), h), Text = Places.ShortName(moved.Folder),
-                    Sub = moved.Files.Length + "개 · " + WhenText(moved.When, DateTime.Now),
-                    Tip = moved.Folder + "\n누르면 그 폴더를 열고 옮긴 파일을 골라 둬요", ButtonText = "열기", ButtonTip = movedTip,
+                    Sub = L.F("{0}개 · {1}", moved.Files.Length, WhenText(moved.When, DateTime.Now)),
+                    Tip = L.F("{0}\n누르면 그 폴더를 열고 옮긴 파일을 골라 둬요", moved.Folder), ButtonText = L.T("열기"), ButtonTip = movedTip,
                     Click = form.OpenMovedPlace, ButtonClick = form.OpenMovedPlace
                 };
                 int bw = TextRenderer.MeasureText(item.ButtonText, small).Width + S(18), bh = sub + S(10);
@@ -1157,9 +1157,9 @@ namespace KanKan
             }
 
             const string openedTip = "닫아 버린 파일을 다시 열 때 써요";
-            keyed("방금 연 파일", openedTip, Shortcuts.Text(Shortcuts.Reopen));
-            if (!RecentOpened.Enabled) note("기록을 꺼 두었어요. 설정의 파일 작업에서 켤 수 있어요.", openedTip);
-            else if (Opened.Count == 0) note(OpenedRead ? "칸칸에서 파일을 열면 여기에 남아요." : "기록을 읽는 중…", openedTip);
+            keyed(L.T("방금 연 파일"), openedTip, Shortcuts.Text(Shortcuts.Reopen));
+            if (!RecentOpened.Enabled) note(L.T("기록을 꺼 두었어요. 설정의 파일 작업에서 켤 수 있어요."), openedTip);
+            else if (Opened.Count == 0) note(OpenedRead ? L.T("칸칸에서 파일을 열면 여기에 남아요.") : L.T("기록을 읽는 중…"), openedTip);
             else
                 foreach (OpenedFile file in Opened.Take(5))
                 {
@@ -1169,10 +1169,10 @@ namespace KanKan
                     {
                         Kind = Kind.File, Box = new Rectangle(pad - S(6), y, width + S(12), h), Text = NameOf(f.Path), Extension = ExtensionOf(f.Path),
                         Missing = f.Exists == false,
-                        Sub = (f.Exists == false ? "없어졌어요" : ParentName(f.Path)) + " · " + WhenText(f.When, DateTime.Now),
-                        Tip = f.Path + "\n누르면 이 파일이 있는 곳으로 가요",
-                        ButtonText = f.CanReopen ? "다시 열기" : "위치 보기",
-                        ButtonTip = f.CanReopen ? "닫아 버린 파일을 다시 열 때" : "이 기록은 바로 열지 않고 파일이 있는 곳만 보여 줘요",
+                        Sub = (f.Exists == false ? L.T("없어졌어요") : ParentName(f.Path)) + " · " + WhenText(f.When, DateTime.Now),
+                        Tip = L.F("{0}\n누르면 이 파일이 있는 곳으로 가요", f.Path),
+                        ButtonText = f.CanReopen ? L.T("다시 열기") : L.T("위치 보기"),
+                        ButtonTip = f.CanReopen ? L.T("닫아 버린 파일을 다시 열 때") : L.T("이 기록은 바로 열지 않고 파일이 있는 곳만 보여 줘요"),
                         Click = () => form.GoToFile(f.Path), ButtonClick = () => form.ReopenFile(f)
                     };
                     int bw = TextRenderer.MeasureText(item.ButtonText, small).Width + S(14), bh = sub + S(10);
@@ -1182,9 +1182,9 @@ namespace KanKan
                 }
 
             const string arrivedTip = "방금 받은 파일이 어디 갔는지 찾을 때 써요";
-            section("최근 30분에 받은 파일", arrivedTip);
-            if (!ArrivalsKnown) note("찾는 중…", arrivedTip);
-            else if (Arrivals.Count == 0) note("30분 안에 받은 파일이 없어요. 다운로드·바탕화면·열어 둔 폴더를 봐요.", arrivedTip);
+            section(L.T("최근 30분에 받은 파일"), arrivedTip);
+            if (!ArrivalsKnown) note(L.T("찾는 중…"), arrivedTip);
+            else if (Arrivals.Count == 0) note(L.T("30분 안에 받은 파일이 없어요. 다운로드·바탕화면·열어 둔 폴더를 봐요."), arrivedTip);
             else
             {
                 foreach (Arrival arrival in Arrivals.Take(RecentArrivals.Show))
@@ -1194,18 +1194,18 @@ namespace KanKan
                     items.Add(new Item
                     {
                         Kind = Kind.Arrived, Box = new Rectangle(pad - S(6), y, width + S(12), h), Text = NameOf(a.Path), Extension = ExtensionOf(a.Path),
-                        Sub = ParentName(a.Path) + " · " + a.Created.ToString("H:mm") + "에 받음",
-                        Tip = a.Path + "\n누르면 이 파일이 있는 곳으로 가요", Click = () => form.GoToFile(a.Path)
+                        Sub = L.F("{0} · {1}에 받음", ParentName(a.Path), a.Created.ToString("H:mm")),
+                        Tip = L.F("{0}\n누르면 이 파일이 있는 곳으로 가요", a.Path), Click = () => form.GoToFile(a.Path)
                     });
                     y += h + S(2);
                 }
-                if (Arrivals.Count > RecentArrivals.Show) note("그 밖에 " + (Arrivals.Count - RecentArrivals.Show) + "개가 더 있어요.", arrivedTip);
+                if (Arrivals.Count > RecentArrivals.Show) note(L.F("그 밖에 {0}개가 더 있어요.", (Arrivals.Count - RecentArrivals.Show)), arrivedTip);
             }
 
             const string favoriteTip = "자주 가는 폴더로 바로 갈 때 써요";
-            section("★ 즐겨찾기", favoriteTip);
+            section(L.T("★ 즐겨찾기"), favoriteTip);
             List<string[]> favorites = form.TodayFavorites;
-            if (favorites.Count == 0) note("Ctrl+D 로 지금 폴더를 넣으면 여기에 보여요.", favoriteTip);
+            if (favorites.Count == 0) note(L.T("Ctrl+D 로 지금 폴더를 넣으면 여기에 보여요."), favoriteTip);
             else
             {
                 int x = pad, chip = sub + S(12);
@@ -1217,16 +1217,16 @@ namespace KanKan
                     items.Add(new Item
                     {
                         Kind = Kind.Chip, Box = new Rectangle(x, y, w, chip), Text = f[0],
-                        Tip = f[1] + "\n누르면 지금 칸에서 열어요 · Ctrl+누르면 새 탭", Click = () => form.OpenTodayFavorite(f[1])
+                        Tip = L.F("{0}\n누르면 지금 칸에서 열어요 · Ctrl+누르면 새 탭", f[1]), Click = () => form.OpenTodayFavorite(f[1])
                     });
                     x += w + S(6);
                 }
                 y += chip + S(6);
-                if (favorites.Count > 12) note("그 밖의 " + (favorites.Count - 12) + "개는 즐겨찾기 메뉴에 있어요.", favoriteTip);
+                if (favorites.Count > 12) note(L.F("그 밖의 {0}개는 즐겨찾기 메뉴에 있어요.", (favorites.Count - 12)), favoriteTip);
             }
 
             const string diskTip = "저장할 자리가 남았는지 볼 때 써요";
-            section("디스크 여유", diskTip);
+            section(L.T("디스크 여유"), diskTip);
             foreach (DiskRow disk in Disks)
             {
                 DiskRow d = disk;
@@ -1241,8 +1241,8 @@ namespace KanKan
                 items.Add(new Item
                 {
                     Kind = Kind.Disk, Box = new Rectangle(pad - S(6), y, width + S(12), h), Text = d.Letter, Right = d.Right, Disk = d,
-                    Tip = d.State == 1 ? d.Letter + " 전체 " + DiskRow.SizeText(d.Total) + " 중 " + DiskRow.SizeText(d.Free) + " 남음 (" + (int)Math.Round(d.Used * 100) + "% 씀)\n누르면 그 드라이브를 열어요"
-                        : d.State == 2 ? d.Letter + " 네트워크 드라이브는 느릴 수 있어서 재지 않아요" : d.Letter + " 답을 기다리는 중이에요",
+                    Tip = d.State == 1 ? L.F("{0} 전체 {1} 중 {2} 남음 ({3}% 씀)\n누르면 그 드라이브를 열어요", d.Letter, DiskRow.SizeText(d.Total), DiskRow.SizeText(d.Free), (int)Math.Round(d.Used * 100))
+                        : d.State == 2 ? L.F("{0} 네트워크 드라이브는 느릴 수 있어서 재지 않아요", d.Letter) : L.F("{0} 답을 기다리는 중이에요", d.Letter),
                     Click = d.State == 1 ? (Action)(() => form.OpenTodayFavorite(d.Root)) : null
                 });
                 y += h + S(2);
@@ -1253,10 +1253,10 @@ namespace KanKan
             // 머리글의 닫기 버튼은 스크롤과 상관없이 고정(Box.Y 는 화면 좌표)
             int side = title.Height + S(6);
             var closeBox = new Rectangle(ClientSize.Width - side - S(8), (headHeight - side) / 2, side, side);
-            items.Add(new Item { Kind = Kind.Close, Box = closeBox, Text = "✕", Tip = "오늘 판 닫기" + form.TodayKeyTail, Click = form.CloseToday });
-            int trashWidth = S(16) + S(6) + TextRenderer.MeasureText("휴지통", small).Width + S(16);
-            items.Add(new Item { Kind = Kind.Trash, Box = new Rectangle(closeBox.Left - S(6) - trashWidth, closeBox.Top, trashWidth, side), Text = "휴지통",
-                Tip = "파일을 여기로 끌어 놓으면 휴지통으로 보내요(한 번 물어봐요)\n누르면 휴지통을 열어요", Click = form.OpenRecycleBin });
+            items.Add(new Item { Kind = Kind.Close, Box = closeBox, Text = "✕", Tip = L.F("오늘 판 닫기{0}", form.TodayKeyTail), Click = form.CloseToday });
+            int trashWidth = S(16) + S(6) + TextRenderer.MeasureText(L.T("휴지통"), small).Width + S(16);
+            items.Add(new Item { Kind = Kind.Trash, Box = new Rectangle(closeBox.Left - S(6) - trashWidth, closeBox.Top, trashWidth, side), Text = L.T("휴지통"),
+                Tip = L.T("파일을 여기로 끌어 놓으면 휴지통으로 보내요(한 번 물어봐요)\n누르면 휴지통을 열어요"), Click = form.OpenRecycleBin });
             hover = hoverKey == null ? null : items.FirstOrDefault(i => i.Kind + "|" + i.Text == hoverKey);
             Invalidate();
         }
@@ -1299,7 +1299,7 @@ namespace KanKan
                 else { lifts.Clear(); }
             }
             Cursor = next != null && (next.Click != null || button) ? Cursors.Hand : Cursors.Default;
-            string tip = next == null ? "당장 이어서 할 일을 한곳에서 볼 때 써요" : button ? next.ButtonTip : next.Tip;
+            string tip = next == null ? L.T("당장 이어서 할 일을 한곳에서 볼 때 써요") : button ? next.ButtonTip : next.Tip;
             form.Tip.SetToolTip(this, tip);
         }
 
@@ -1449,7 +1449,7 @@ namespace KanKan
                         Words(g, item.Text, bold, new Rectangle(box.Left + S(6), box.Top, letterWidth, box.Height), c.Text, TextFormatFlags.VerticalCenter);
                         var label = new Rectangle(box.Right - rightWidth - S(6), box.Top, rightWidth, box.Height);
                         double arrive = item.Disk.State == 1 ? ArrivalOf(item.Disk.Root) : 1;
-                        string rightText = arrive >= 1 ? item.Right : (item.Disk.Low ? "부족 · " : "") + DiskRow.SizeText((long)(item.Disk.Free * arrive)) + " 남음";
+                        string rightText = arrive >= 1 ? item.Right : L.F("{0}{1} 남음", item.Disk.Low ? L.T("부족 · ") : "", DiskRow.SizeText((long)(item.Disk.Free * arrive)));
                         Words(g, rightText, small, label, item.Disk.Low ? c.Low : over ? c.SubOnHover : c.Sub, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
                         if (item.Disk.State == 1)
                         {
@@ -1465,7 +1465,7 @@ namespace KanKan
             }
             g.ResetClip();
             // 머리글
-            string head = "▦ 오늘 판";
+            string head = L.T("▦ 오늘 판");
             int headWidth = TextRenderer.MeasureText(head, title, Size.Empty, TextFormatFlags.NoPadding).Width;
             Words(g, head, title, new Rectangle(S(14), 0, headWidth + S(4), headHeight), c.Heading, TextFormatFlags.VerticalCenter);
             Item close = items.LastOrDefault(i => i.Kind == Kind.Close);
@@ -1544,7 +1544,7 @@ namespace KanKan
         }
         internal int TodayWatcherCount { get { return todayWatch == null ? 0 : todayWatch.Count; } }
 
-        internal string TodayKeyHint { get { string k = Shortcuts.Text(Shortcuts.Today); return k.Length == 0 ? "" : k + "로 열고 닫기"; } }
+        internal string TodayKeyHint { get { string k = Shortcuts.Text(Shortcuts.Today); return k.Length == 0 ? "" : L.F("{0}로 열고 닫기", k); } }
         internal string TodayKeyTail { get { string k = Shortcuts.Text(Shortcuts.Today); return k.Length == 0 ? "" : " (" + k + ")"; } }
         internal List<string[]> TodayFavorites { get { return favorites; } }
 
@@ -1567,11 +1567,11 @@ namespace KanKan
         internal void RestoreTodayKey()
         {
             string reason = SetTodayKey(0);
-            TodayKeyWarning = reason == null ? null : "⚠ 오늘 판 키는 F12로 못 되돌렸어요: " + reason + ". 아래 단추에서 바꿔 주세요.";
+            TodayKeyWarning = reason == null ? null : L.F("⚠ 오늘 판 키는 F12로 못 되돌렸어요: {0}. 아래 단추에서 바꿔 주세요.", reason);
         }
 
         // F5·F6 설정이 켜져 있으면 파일을 고른 채 F5는 옆 칸 복사라서, 메뉴 표시에 조건을 적는다.
-        internal string RefreshKeyText { get { return SendWithF5F6 ? "F5 (고른 게 없을 때)" : "F5"; } }
+        internal string RefreshKeyText { get { return SendWithF5F6 ? L.T("F5 (고른 게 없을 때)") : "F5"; } }
 
         // 메뉴 오른쪽 단축키 글(바꾸면 같이 바뀜)
         private readonly List<KeyValuePair<ToolStripMenuItem, string>> shortcutItems = new List<KeyValuePair<ToolStripMenuItem, string>>();
@@ -1584,7 +1584,7 @@ namespace KanKan
             return item;
         }
 
-        private static string ShortcutLabel(string id) { string k = Shortcuts.Text(id); return k.Length > 0 ? k : "단축키 없음"; }
+        private static string ShortcutLabel(string id) { string k = Shortcuts.Text(id); return k.Length > 0 ? k : L.T("단축키 없음"); }
 
         // 단축키를 바꾸거나 설정을 읽은 뒤: 메뉴·툴팁·윗줄 버튼·오늘 판 표시를 새로 적는다.
         internal void ShortcutsChanged()
@@ -1598,10 +1598,10 @@ namespace KanKan
         private void SyncTodayButton()
         {
             if (todayButton == null) return;
-            HelpEntry entry = HelpTable.Find("오늘 판");
-            todayButton.ToolTipText = entry == null ? "오늘 판" : entry.Tip;
+            HelpEntry entry = HelpTable.Find(L.T("오늘 판"));
+            todayButton.ToolTipText = entry == null ? L.T("오늘 판") : entry.Tip;
             todayButton.AccessibleName = todayButton.ToolTipText;
-            todayButton.Text = "오늘 판" + TodayKeyTail;                     // 버튼 옆에 지금 단축키
+            todayButton.Text = L.T("오늘 판") + TodayKeyTail;                     // 버튼 옆에 지금 단축키
             todayButton.Checked = todayShown;
         }
 
@@ -2038,7 +2038,7 @@ namespace KanKan
             todaySettle.Start();
         }
 
-        internal static Action<Form, string> TodayMessage = (owner, text) => MessageBox.Show(owner, text, "칸칸 탐색기", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        internal static Action<Form, string> TodayMessage = (owner, text) => MessageBox.Show(owner, text, L.T("칸칸 탐색기"), MessageBoxButtons.OK, MessageBoxIcon.Information);
         internal static int ReopenCheckMs = 2000;   // 파일 확인을 이보다 오래 기다리지 않음(USB·네트워크가 답이 없을 때)
         private int reopenTicket, goTicket;
 
@@ -2050,48 +2050,48 @@ namespace KanKan
             if (f == null) return;
             if (!f.CanReopen)
             {
-                string why = !RecentOpened.Allowed(f.Path) ? "바로 열지 않는 종류(실행·바로가기·스크립트 등)라"
-                    : RecentOpened.IsShare(f.Path) ? "네트워크에 있는 파일이라"
-                    : f.Stamp == null ? "예전 방식 기록이라" : "파일 번호를 확인할 수 없는 곳이라";
-                GoToFile(f.Path, "  " + why + " 있는 곳만 보여 줘요: " + NameOnly(f.Path));
+                string why = !RecentOpened.Allowed(f.Path) ? L.T("바로 열지 않는 종류(실행·바로가기·스크립트 등)라")
+                    : RecentOpened.IsShare(f.Path) ? L.T("네트워크에 있는 파일이라")
+                    : f.Stamp == null ? L.T("예전 방식 기록이라") : L.T("파일 번호를 확인할 수 없는 곳이라");
+                GoToFile(f.Path, L.F("  {0} 있는 곳만 보여 줘요: {1}", why, NameOnly(f.Path)));
                 return;
             }
             int ticket = ++reopenTicket;
-            status.Text = "  확인 중이에요: " + NameOnly(f.Path);
+            status.Text = L.F("  확인 중이에요: {0}", NameOnly(f.Path));
             RecentOpened.Reopen(f, IsHandleCreated ? Handle : IntPtr.Zero, ReopenCheckMs, () => ticket == reopenTicket && !IsDisposed, verdict => OnUi(() =>
             {
                 if (ticket != reopenTicket) return;
                 switch (verdict)
                 {
                     case RecentOpened.Verdict.Same:
-                        status.Text = "  다시 열었어요: " + NameOnly(f.Path);
+                        status.Text = L.F("  다시 열었어요: {0}", NameOnly(f.Path));
                         break;
                     case RecentOpened.Verdict.Cancelled:
-                        status.Text = "  열기를 취소했어요: " + NameOnly(f.Path);
+                        status.Text = L.F("  열기를 취소했어요: {0}", NameOnly(f.Path));
                         break;
                     case RecentOpened.Verdict.NotLocal:
                         GoToFile(f.Path, "  네트워크·USB·ReFS·FAT·온라인 전용 파일은 바로 열지 않아요(이 PC의 NTFS 디스크만). 있는 곳을 골라 두었어요: " + NameOnly(f.Path));
                         break;
                     case RecentOpened.Verdict.Missing:
                         status.Text = "";
-                        TodayMessage(this, "그 파일이 지금은 없어요.\n옮겼거나 지웠거나 이름을 바꾼 것 같아요.\n\n" + f.Path + "\n\n목록에서는 뺄게요.");
+                        TodayMessage(this, L.F("그 파일이 지금은 없어요.\n옮겼거나 지웠거나 이름을 바꾼 것 같아요.\n\n{0}\n\n목록에서는 뺄게요.", f.Path));
                         RecentOpened.Remove(f.Path);
                         break;
                     case RecentOpened.Verdict.Changed:
                         TodayMessage(this, "기록한 뒤로 이 파일이 바뀌었어요(고쳐 저장했거나, 같은 이름의 다른 파일이에요).\n안전을 위해 바로 열지 않고 있는 곳을 보여 드릴게요.\n거기서 열면 새로 기록돼요.\n\n" + f.Path);
-                        GoToFile(f.Path, "  바뀐 파일이라 바로 열지 않았어요. 있는 곳을 골라 두었어요: " + NameOnly(f.Path));
+                        GoToFile(f.Path, L.F("  바뀐 파일이라 바로 열지 않았어요. 있는 곳을 골라 두었어요: {0}", NameOnly(f.Path)));
                         break;
                     case RecentOpened.Verdict.NotPinned:
                         TodayMessage(this, "지금은 이 파일을 안전하게 붙잡아 확인할 수 없어요(다른 프로그램이 쓰는 중이거나, 연결 폴더를 거치는 경로예요).\n안전을 위해 바로 열지 않고 있는 곳을 보여 드릴게요.\n\n" + f.Path);
-                        GoToFile(f.Path, "  바로 열지 않았어요. 있는 곳을 골라 두었어요: " + NameOnly(f.Path));
+                        GoToFile(f.Path, L.F("  바로 열지 않았어요. 있는 곳을 골라 두었어요: {0}", NameOnly(f.Path)));
                         break;
                     case RecentOpened.Verdict.NotLaunched:
                         TodayMessage(this, "Windows가 이 파일을 열지 못했어요(연결 프로그램이 없거나 깨졌을 수 있어요).\n있는 곳을 보여 드릴게요. 거기서 열면 연결 프로그램을 고를 수 있어요.\n\n" + f.Path);
-                        GoToFile(f.Path, "  열지 못했어요. 있는 곳을 골라 두었어요: " + NameOnly(f.Path));
+                        GoToFile(f.Path, L.F("  열지 못했어요. 있는 곳을 골라 두었어요: {0}", NameOnly(f.Path)));
                         break;
                     default:
                         status.Text = "";
-                        TodayMessage(this, "지금은 그 파일을 확인하지 못했어요(USB·네트워크가 답이 없어요).\n안전을 위해 열지 않았어요. 잠시 뒤 다시 해 보세요.\n\n" + f.Path);
+                        TodayMessage(this, L.F("지금은 그 파일을 확인하지 못했어요(USB·네트워크가 답이 없어요).\n안전을 위해 열지 않았어요. 잠시 뒤 다시 해 보세요.\n\n{0}", f.Path));
                         break;
                 }
             }));
@@ -2103,7 +2103,7 @@ namespace KanKan
             try { folder = Path.GetDirectoryName(path); } catch (ArgumentException) { return; }
             if (String.IsNullOrEmpty(folder)) return;
             int ticket = ++goTicket;
-            status.Text = "  확인 중이에요: " + NameOnly(path);
+            status.Text = L.F("  확인 중이에요: {0}", NameOnly(path));
             ThreadPool.QueueUserWorkItem(delegate
             {
                 bool? there = RecentOpened.Timed<bool?>(() => File.Exists(path), 1000, null);
@@ -2113,18 +2113,18 @@ namespace KanKan
                     if (there == false)
                     {
                         status.Text = "";
-                        TodayMessage(this, "그 파일이 지금은 없어요.\n옮겼거나 지웠거나 이름을 바꾼 것 같아요.\n\n" + path);
+                        TodayMessage(this, L.F("그 파일이 지금은 없어요.\n옮겼거나 지웠거나 이름을 바꾼 것 같아요.\n\n{0}", path));
                         RefreshToday();
                         return;
                     }
                     if (there == null)
                     {   // 답이 늦은 경로를 화면(목록·Windows 보기)에 넘기면 칸칸이 멈출 수 있어 안내만
                         status.Text = "";
-                        TodayMessage(this, "지금은 그 파일이 있는 곳을 확인하지 못했어요(USB·네트워크가 답이 없어요).\n잠시 뒤 다시 해 보세요.\n\n" + path);
+                        TodayMessage(this, L.F("지금은 그 파일이 있는 곳을 확인하지 못했어요(USB·네트워크가 답이 없어요).\n잠시 뒤 다시 해 보세요.\n\n{0}", path));
                         return;
                     }
                     RevealFiles(folder, new[] { path });
-                    status.Text = note ?? "  파일이 있는 곳을 열고 골라 두었어요: " + NameOnly(path);
+                    status.Text = note ?? L.F("  파일이 있는 곳을 열고 골라 두었어요: {0}", NameOnly(path));
                 });
             });
         }
@@ -2137,32 +2137,32 @@ namespace KanKan
             items.Clear();
             if (!RecentOpened.Enabled)
             {
-                items.Add(new ToolStripMenuItem(RecentOpened.LastEraseFailed ? "(기록을 껐지만 기록 파일을 다 지우지 못했어요 · 칸칸을 다시 켠 뒤 설정에서 지우기)" : "(기록을 꺼 두었어요 · 설정의 파일 작업)") { Enabled = false });
-                if (RecentOpened.LastEraseFailed) items.Add(new ToolStripMenuItem("이유: " + RecentOpened.LastEraseError.Replace("&", "&&")) { Enabled = false });
+                items.Add(new ToolStripMenuItem(RecentOpened.LastEraseFailed ? L.T("(기록을 껐지만 기록 파일을 다 지우지 못했어요 · 칸칸을 다시 켠 뒤 설정에서 지우기)") : L.T("(기록을 꺼 두었어요 · 설정의 파일 작업)")) { Enabled = false });
+                if (RecentOpened.LastEraseFailed) items.Add(new ToolStripMenuItem(L.F("이유: {0}", RecentOpened.LastEraseError.Replace("&", "&&"))) { Enabled = false });
                 return;
             }
             List<OpenedFile> list = RecentOpened.List();
             if (RecentOpened.LastEraseFailed)
             {
-                items.Add(new ToolStripMenuItem("⚠ 지난번에 기록 파일을 다 지우지 못했어요") { Enabled = false });
-                items.Add(new ToolStripMenuItem("이유: " + RecentOpened.LastEraseError.Replace("&", "&&")) { Enabled = false });
+                items.Add(new ToolStripMenuItem(L.T("⚠ 지난번에 기록 파일을 다 지우지 못했어요")) { Enabled = false });
+                items.Add(new ToolStripMenuItem(L.F("이유: {0}", RecentOpened.LastEraseError.Replace("&", "&&"))) { Enabled = false });
             }
-            if (list.Count == 0) { items.Add(new ToolStripMenuItem("(칸칸에서 연 파일이 아직 없어요)") { Enabled = false }); return; }
+            if (list.Count == 0) { items.Add(new ToolStripMenuItem(L.T("(칸칸에서 연 파일이 아직 없어요)")) { Enabled = false }); return; }
             int n = 0;
             foreach (OpenedFile file in list)
             {
                 OpenedFile f = file;
-                string caption = (++n < 10 ? "&" + n + "  " : "") + NameOnly(f.Path).Replace("&", "&&") + (f.CanReopen ? "" : "  (위치만)");
+                string caption = (++n < 10 ? "&" + n + "  " : "") + NameOnly(f.Path).Replace("&", "&&") + (f.CanReopen ? "" : L.T("  (위치만)"));
                 var item = new ToolStripMenuItem(caption, null, delegate { ReopenFile(f); });
                 item.ShortcutKeyDisplayString = TodayPanel.WhenText(f.When, DateTime.Now);
-                item.ToolTipText = f.Path + (f.CanReopen ? "" : "\n바로 열지 않고 있는 곳만 보여 줘요");
+                item.ToolTipText = f.Path + (f.CanReopen ? "" : L.T("\n바로 열지 않고 있는 곳만 보여 줘요"));
                 items.Add(item);
             }
             items.Add(new ToolStripSeparator());
-            items.Add(new ToolStripMenuItem("이 기록 지우기", null, delegate
+            items.Add(new ToolStripMenuItem(L.T("이 기록 지우기"), null, delegate
             {
-                status.Text = RecentOpened.Clear() ? "  연 파일 기록을 지웠어요" : "  ⚠ 연 파일 기록을 다 지우지 못했어요: " + RecentOpened.LastEraseError;
-            }) { ToolTipText = "목록을 비우고 싶을 때 써요" });
+                status.Text = RecentOpened.Clear() ? L.T("  연 파일 기록을 지웠어요") : L.F("  ⚠ 연 파일 기록을 다 지우지 못했어요: {0}", RecentOpened.LastEraseError);
+            }) { ToolTipText = L.T("목록을 비우고 싶을 때 써요") });
         }
 
         private ContextMenuStrip reopenPopup;
@@ -2177,7 +2177,7 @@ namespace KanKan
             }
             reopenPopup.BackColor = ExplorerTheme.Surface; reopenPopup.ForeColor = ExplorerTheme.Text;
             FillReopenMenu(reopenPopup.Items);
-            reopenPopup.Items.Insert(0, new ToolStripLabel("방금 연 파일 다시 열기") { Font = ExplorerTheme.UiFont(9.5f, FontStyle.Bold) });
+            reopenPopup.Items.Insert(0, new ToolStripLabel(L.T("방금 연 파일 다시 열기")) { Font = ExplorerTheme.UiFont(9.5f, FontStyle.Bold) });
             BrowserHost host = Active.Current;
             Point at = host != null && host.IsHandleCreated ? host.PointToScreen(new Point(24, 40)) : PointToScreen(new Point(80, 120));
             reopenPopup.Show(at);

@@ -1,10 +1,10 @@
 # KanKan Explorer (`칸칸 탐색기`)
 
-**v0.4.0** (2026-12-09)
+**v0.5.0** (2026-12-10)
 
 A multi-pane file explorer for Windows built with C# WinForms. It requires no installer, no NuGet packages, and no administrator privileges—build it directly using `build.bat` with the C# compiler built into Windows. It contains no code that connects to the network, and stores its settings in a `data` folder next to the executable.
 
-> **Language Notice:** The user interface is currently available in **Korean only**. An English interface is not available yet.
+> **Language:** The user interface is available in **Korean and English**.
 
 ![KanKan Explorer main window](docs/screenshots/panes.png)
 
@@ -66,8 +66,10 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each version (written in Ko
 
 ## Language
 
-- The application UI is currently **Korean only** in this version.
-- English translation is in preparation. Pull requests with translations are welcome.
+- The UI is available in **Korean and English**: menus, buttons, settings, messages, the status bar, tooltips and the `F1` guide.
+- If the Windows display language is not Korean, KanKan starts in English. You can also choose Auto, Korean or English in the settings (Appearance → Language). Restart KanKan to apply.
+- The changelog and some messages are still in Korean.
+- To change an English text yourself, put a `data\lang\en.tsv` file next to the executable (same format as `lang_en.tsv`). Pull requests that improve the translation are welcome.
 
 ---
 
@@ -80,11 +82,11 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each version (written in Ko
 
 # 칸칸 탐색기 (KanKan Explorer)
 
-**v0.4.0** (2026-12-09)
+**v0.5.0** (2026-12-10)
 
 Windows용 여러 칸 파일 탐색기입니다. C# WinForms로 만들었으며, 별도 설치 프로그램이나 NuGet, 관리자 권한 없이 Windows에 기본으로 들어 있는 컴파일러로 `build.bat`만 실행해 바로 빌드할 수 있습니다. 네트워크에 연결하는 코드가 없으며, 모든 설정은 실행 파일(`.exe`) 옆 `data` 폴더에 저장됩니다.
 
-> **언어 안내:** 현재 프로그램 화면은 **한국어만** 지원합니다. 영어 화면은 아직 없으며 번역을 준비하고 있습니다.
+> **언어 안내:** 프로그램 화면은 **한국어와 영어**를 지원합니다.
 
 ![칸칸 탐색기 메인 화면](docs/screenshots/panes.png)
 
@@ -146,8 +148,10 @@ Windows용 여러 칸 파일 탐색기입니다. C# WinForms로 만들었으며,
 
 ## 언어
 
-- 현재 화면은 **한국어만** 지원하며, 영어 화면은 아직 없습니다.
-- 영어 화면 번역을 준비하고 있습니다. 번역에 도움을 주실 분의 PR을 환영합니다.
+- 화면은 **한국어와 영어**를 지원합니다(메뉴·단추·설정·메시지·상태줄·설명 풍선·`F1` 사용법).
+- Windows 표시 언어가 한국어가 아니면 처음부터 영어로 뜹니다. 설정 → 모양 → 언어에서 자동·한국어·English를 고를 수 있고, 다시 켜면 적용됩니다.
+- '바뀐 내용' 글과 일부 안내 문장은 아직 한국어입니다.
+- 영어 글자는 실행 파일 옆 `data\lang\en.tsv`로 직접 고칠 수 있습니다. 번역을 다듬는 PR을 환영합니다.
 
 ---
 

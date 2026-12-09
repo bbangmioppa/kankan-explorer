@@ -34,7 +34,7 @@ namespace KanKan
         internal WelcomeDialog(List<WelcomeItem> items, bool firstTime, Action saved)
         {
             this.items = items;
-            Text = firstTime ? "처음 오셨네요 · 추천 설정" : "추천 설정";
+            Text = firstTime ? L.T("처음 오셨네요 · 추천 설정") : L.T("추천 설정");
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MinimizeBox = MaximizeBox = false;
             ShowInTaskbar = false;
@@ -43,7 +43,7 @@ namespace KanKan
             KeyPreview = true;
             Font = ExplorerTheme.UiFont(9.5f);
 
-            var heading = new Label { Text = "켜 두면 편한 것들이에요. 원하는 것만 체크해요." };
+            var heading = new Label { Text = L.T("켜 두면 편한 것들이에요. 원하는 것만 체크해요.") };
             heading.SetBounds(18, 14, 484, 24);
             Controls.Add(heading);
 
@@ -52,7 +52,7 @@ namespace KanKan
             foreach (WelcomeItem item in items)
             {
                 bool on = item.IsOn();
-                var box = new CheckBox { Text = item.Title + (on ? "  (지금 켜져 있어요)" : ""), Checked = on || firstTime, Enabled = !on, AccessibleName = item.Title };
+                var box = new CheckBox { Text = item.Title + (on ? L.T("  (지금 켜져 있어요)") : ""), Checked = on || firstTime, Enabled = !on, AccessibleName = item.Title };
                 box.SetBounds(18, y, 484, 24);
                 var reason = new Label { Text = item.Reason };
                 reason.SetBounds(38, y + 25, 464, 20);
@@ -66,15 +66,15 @@ namespace KanKan
                 y += 54;
             }
 
-            var note = new Label { Text = "체크 안 한 것은 그대로예요. 나중에 [도움말 → 첫 사용 안내 다시 보기]에서 열 수 있어요." };
+            var note = new Label { Text = L.T("체크 안 한 것은 그대로예요. 나중에 [도움말 → 첫 사용 안내 다시 보기]에서 열 수 있어요.") };
             note.SetBounds(18, y + 2, 484, 40);
             Controls.Add(note);
-            apply = new RoundedButton { Text = "고른 것 켜기", Kind = Kind.Primary };
+            apply = new RoundedButton { Text = L.T("고른 것 켜기"), Kind = Kind.Primary };
             apply.SetBounds(182, y + 46, 320, 36);
-            skip = new RoundedButton { Text = firstTime ? "건너뛰기" : "닫기" };
+            skip = new RoundedButton { Text = firstTime ? L.T("건너뛰기") : L.T("닫기") };
             skip.SetBounds(18, y + 46, 156, 36);
-            tips.SetToolTip(apply, "체크한 설정만 켜요.\n나중에 [설정]에서 다시 바꿀 수 있어요.");
-            tips.SetToolTip(skip, "아무것도 바꾸지 않고 닫아요.");
+            tips.SetToolTip(apply, L.T("체크한 설정만 켜요.\n나중에 [설정]에서 다시 바꿀 수 있어요."));
+            tips.SetToolTip(skip, L.T("아무것도 바꾸지 않고 닫아요."));
             Controls.Add(apply);
             Controls.Add(skip);
             ClientSize = new Size(520, y + 96);
@@ -125,20 +125,20 @@ namespace KanKan
         {
             return new List<WelcomeItem>
             {
-                new WelcomeItem("좌우 2칸으로 보기", "두 폴더를 나란히 열고 파일을 편하게 옮겨요.",
-                    "폴더에서 폴더로 파일을 옮길 일이 많을 때.\n칸 수는 위쪽 칸 단추로 언제든 바꿔요.",
+                new WelcomeItem(L.T("좌우 2칸으로 보기"), L.T("두 폴더를 나란히 열고 파일을 편하게 옮겨요."),
+                    L.T("폴더에서 폴더로 파일을 옮길 일이 많을 때.\n칸 수는 위쪽 칸 단추로 언제든 바꿔요."),
                     () => layoutMode == 2, () => { ApplyLayout(2); UpdateLayoutPicker(); }),
-                new WelcomeItem("파일 확장자 보이기", "이름만 보고 어떤 파일인지 구분하기 쉬워요.",
-                    "보고서.xlsx 와 보고서.pdf 를\n헷갈리지 않게 해 줘요.",
+                new WelcomeItem(L.T("파일 확장자 보이기"), L.T("이름만 보고 어떤 파일인지 구분하기 쉬워요."),
+                    L.T("보고서.xlsx 와 보고서.pdf 를\n헷갈리지 않게 해 줘요."),
                     () => ShowExtensions, () => { extensionToggle.Checked = true; ApplyExtensionVisibility(); }),
-                new WelcomeItem("파일 미리보기 칸 켜기", "파일을 열지 않고 사진이나 문서를 확인해요.",
-                    "여러 파일 중에서 찾는 것이\n어느 것인지 볼 때.",
+                new WelcomeItem(L.T("파일 미리보기 칸 켜기"), L.T("파일을 열지 않고 사진이나 문서를 확인해요."),
+                    L.T("여러 파일 중에서 찾는 것이\n어느 것인지 볼 때."),
                     () => showPreview, () => { if (!showPreview) TogglePreview(); }),
-                new WelcomeItem("폴더마다 보기·정렬 기억하기", "정리해 둔 화면 모양을 다시 맞추지 않아도 돼요.",
-                    "사진 폴더는 크게, 서류 폴더는\n날짜순처럼 따로 쓰고 싶을 때.",
+                new WelcomeItem(L.T("폴더마다 보기·정렬 기억하기"), L.T("정리해 둔 화면 모양을 다시 맞추지 않아도 돼요."),
+                    L.T("사진 폴더는 크게, 서류 폴더는\n날짜순처럼 따로 쓰고 싶을 때."),
                     () => rememberFolderViews, () => SetRememberFolderViews(true)),
-                new WelcomeItem("'되돌리기' 알림줄 보이기", "잘못 옮기거나 지워도 바로 되돌릴 수 있어요.",
-                    "옮기기·지우기 뒤 5초 동안\n되돌리기 단추가 나와요.",
+                new WelcomeItem(L.T("'되돌리기' 알림줄 보이기"), L.T("잘못 옮기거나 지워도 바로 되돌릴 수 있어요."),
+                    L.T("옮기기·지우기 뒤 5초 동안\n되돌리기 단추가 나와요."),
                     () => UndoBarOn, () => UndoBarOn = true)
             };
         }

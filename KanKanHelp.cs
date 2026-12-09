@@ -32,9 +32,22 @@ namespace KanKan
             }
             set { how = value; }
         }
+        public string DGroup { get { return L.T(Group); } }
+        public string DName { get { return L.T(Name); } }
+        public string DWhat { get { return L.T(What); } }
+        public string DWhen { get { return L.T(When); } }
+        public string DHow    // 영어 화면용(한국어 화면에서는 How 와 똑같음)
+        {
+            get
+            {
+                string today = Shortcuts.Text(Shortcuts.Today);
+                string h = L.T(how);
+                return L.English ? h.Replace("{오늘판키} or ", today.Length > 0 ? today + " or " : "") : h.Replace("{오늘판키}나 ", today.Length > 0 ? today + "나 " : "");
+            }
+        }
         public string[] Names;      // 메뉴·버튼에 적힌 이름들(첫 번째가 표에 보이는 이름)
         // 툴팁: 첫 줄 '무엇을 해 줘요', 둘째 줄 '언제 · 단축키'
-        public string Tip { get { return What + "\n" + When + (Keys.Length > 0 ? " · " + Keys : ""); } }
+        public string Tip { get { return L.T(What) + "\n" + L.T(When) + (Keys.Length > 0 ? " · " + Keys : ""); } }
     }
 
     internal static class HelpTable
@@ -311,20 +324,26 @@ namespace KanKan
         internal static string Clean(string text)
         {
             string s = Regex.Replace(text ?? "", @"\(&.\)", "").Replace("…", "").Trim();
-            s = Regex.Replace(s, @"\s*· (켜짐|꺼짐|일부만 연결됨)…?$", "");
+            s = Regex.Replace(s, @"\s*· (켜짐|꺼짐|일부만 연결됨|On|Off|Partially connected|Partly connected|Partially enabled|Partly enabled|Enabled|Disabled)…?$", "");
             s = Regex.Replace(s, @"\s*\([^()]*\)\s*$", "");
             s = s.Trim();
-            if (s.StartsWith("칸 배치:")) return "칸 배치";
-            if (s.StartsWith("보기:")) return "보기 방식";
-            if (s.StartsWith("되돌리기:")) return "되돌리기";
-            if (s.StartsWith("바뀐 내용 ·")) return "바뀐 내용";
+            if (s.StartsWith("칸 배치:") || s.StartsWith("Pane layout:")) return "칸 배치";
+            if (s.StartsWith("보기:") || s.StartsWith("View:")) return "보기 방식";
+            if (s.StartsWith("되돌리기:") || s.StartsWith("Undo:")) return "되돌리기";
+            if (s.StartsWith("바뀐 내용 ·") || s.StartsWith("What's changed ·")) return "바뀐 내용";
             return s;
         }
 
         internal static HelpEntry Find(string text)
         {
             string name = Clean(text);
-            return All.FirstOrDefault(e => e.Names.Contains(name));
+            HelpEntry found = All.FirstOrDefault(e => e.Names.Contains(name));
+            if (found == null && L.English)
+            {
+                string ko = L.Ko(name); found = All.FirstOrDefault(e => e.Names.Contains(ko));
+                if (found == null) { ko = Clean(L.Ko(text)); found = All.FirstOrDefault(e => e.Names.Contains(ko)); }
+            }   // 영어 글자는 한국어 이름표로 되돌려 찾음
+            return found;
         }
 
         internal static string TipOf(string text) { HelpEntry e = Find(text); return e == null ? null : e.Tip; }
@@ -373,6 +392,7 @@ namespace KanKan
         internal static bool Matches(HelpEntry e, string query)
         {
             string hay = Squash(e.Group + String.Join("", e.Names) + e.Keys + e.What + e.When + e.How);
+            if (L.English) hay += Squash(e.DGroup + e.DName + e.DWhat + e.DWhen + e.DHow);
             return (query ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).All(w => hay.Contains(Squash(w)));
         }
 
@@ -385,20 +405,20 @@ namespace KanKan
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
         private static extern int SetWindowTheme(IntPtr hwnd, string subApp, string subIdList);
 
-        internal readonly TextBox Search = new TextBox { BorderStyle = BorderStyle.FixedSingle, AccessibleName = "기능 찾기" };
+        internal readonly TextBox Search = new TextBox { BorderStyle = BorderStyle.FixedSingle, AccessibleName = L.T("기능 찾기") };
         internal readonly DataGridView Grid = new DataGridView();
         internal readonly HelpDetail Detail = new HelpDetail { Dock = DockStyle.Bottom, UseMnemonic = false };
-        internal readonly Label Empty = new Label { Text = "찾는 기능이 없어요 · 다른 말로 찾아보세요", TextAlign = ContentAlignment.MiddleCenter, Visible = false };
+        internal readonly Label Empty = new Label { Text = L.T("찾는 기능이 없어요 · 다른 말로 찾아보세요"), TextAlign = ContentAlignment.MiddleCenter, Visible = false };
         private readonly Font bold;
         private readonly Label count = new Label();
         private readonly Panel card = new Panel { Dock = DockStyle.Bottom };
-        private readonly VScrollBar cardScroll = new VScrollBar { TabStop = true, AccessibleName = "기능 설명 스크롤" };
+        private readonly VScrollBar cardScroll = new VScrollBar { TabStop = true, AccessibleName = L.T("기능 설명 스크롤") };
         internal bool Quiet;    // 점검용: 초점 안 뺏고 띄우기
         protected override bool ShowWithoutActivation { get { return Quiet || base.ShowWithoutActivation; } }
 
         internal HelpDialog(Font font, Rectangle screen)
         {
-            Text = "칸칸 탐색기 사용법";
+            Text = L.T("칸칸 탐색기 사용법");
             Font = font;
             bold = new Font(font, FontStyle.Bold);
             StartPosition = FormStartPosition.CenterParent;
@@ -407,7 +427,7 @@ namespace KanKan
             Padding = new Padding(14, 10, 14, 10);
 
             var top = new Panel { Dock = DockStyle.Top, Height = font.Height * 2 + 28, Padding = new Padding(12, 6, 12, 8) };
-            var title = new Label { Text = "기능 설명", Dock = DockStyle.Fill, Font = bold, TextAlign = ContentAlignment.MiddleLeft };
+            var title = new Label { Text = L.T("기능 설명"), Dock = DockStyle.Fill, Font = bold, TextAlign = ContentAlignment.MiddleLeft };
             count.Dock = DockStyle.Right; count.Width = font.Height * 6; count.TextAlign = ContentAlignment.MiddleRight;
             Search.Dock = DockStyle.Bottom;
             top.Controls.Add(title); top.Controls.Add(count); top.Controls.Add(Search);
@@ -423,7 +443,7 @@ namespace KanKan
             Grid.RowTemplate.Height = font.Height + 10;
             Grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             Grid.ColumnHeadersHeight = font.Height + 12;
-            string[] heads = { "기능", "언제 쓰나", "단축키" };
+            string[] heads = { L.T("기능"), L.T("언제 쓰나"), L.T("단축키") };
             float[] weights = { 46, 34, 20 };
             for (int i = 0; i < heads.Length; i++)
                 Grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = heads[i], FillWeight = weights[i], SortMode = DataGridViewColumnSortMode.NotSortable });
@@ -440,11 +460,11 @@ namespace KanKan
             card.MouseWheel += ScrollCard;
             Detail.MouseWheel += ScrollCard;
             Resize += delegate { FitCard(); };
-            var close = new RoundedButton { Text = "닫기", Dock = DockStyle.Bottom, Height = 36, DialogResult = DialogResult.OK, Kind = Kind.Normal };
+            var close = new RoundedButton { Text = L.T("닫기"), Dock = DockStyle.Bottom, Height = 36, DialogResult = DialogResult.OK, Kind = Kind.Normal };
             CancelButton = close;
             close.Click += delegate { Close(); };
 
-            var changes = new RoundedButton { Text = "바뀐 내용 · " + AppVersion.Label, Dock = DockStyle.Bottom, Height = 36, Kind = Kind.Normal };
+            var changes = new RoundedButton { Text = L.F("바뀐 내용 · {0}", AppVersion.Label), Dock = DockStyle.Bottom, Height = 36, Kind = Kind.Normal };
             changes.Click += delegate { using (var dialog = new ChangesDialog(Font, screen)) dialog.ShowDialog(this); };
             Controls.Add(Grid);
             Controls.Add(top);
@@ -503,17 +523,17 @@ namespace KanKan
                 if (e.Group != last)
                 {
                     last = e.Group;
-                    DataGridViewRow head = Grid.Rows[Grid.Rows.Add(e.Group, "", "")];
+                    DataGridViewRow head = Grid.Rows[Grid.Rows.Add(e.DGroup, "", "")];
                     head.DefaultCellStyle.BackColor = head.DefaultCellStyle.SelectionBackColor = ExplorerTheme.Toolbar;
                     head.DefaultCellStyle.Font = bold;
                 }
-                int i = Grid.Rows.Add("   " + e.Name, e.When, e.Keys);
+                int i = Grid.Rows.Add("   " + e.DName, e.DWhen, e.Keys);
                 Grid.Rows[i].Tag = e;
                 matches++;
                 if (first < 0) first = i;
-                if (named < 0 && Search.Text.Trim().Length > 0 && e.Name.IndexOf(Search.Text.Trim(), StringComparison.OrdinalIgnoreCase) >= 0) named = i;
+                if (named < 0 && Search.Text.Trim().Length > 0 && (e.Name.IndexOf(Search.Text.Trim(), StringComparison.OrdinalIgnoreCase) >= 0 || e.DName.IndexOf(Search.Text.Trim(), StringComparison.OrdinalIgnoreCase) >= 0)) named = i;
             }
-            count.Text = "기능 " + matches + "개";
+            count.Text = L.F("기능 {0}개", matches);
             if (first >= 0) { Grid.CurrentCell = Grid.Rows[named >= 0 ? named : first].Cells[0]; Grid.FirstDisplayedScrollingRowIndex = 0; }
             ShowDetail();
         }
@@ -526,7 +546,7 @@ namespace KanKan
             if (e == null && !Empty.Visible) return;
             Detail.Entry = e;
             Detail.Text = e == null ? "" : HelpDetail.Describe(e);
-            Detail.AccessibleName = e == null ? "기능 설명" : Detail.Text;
+            Detail.AccessibleName = e == null ? L.T("기능 설명") : Detail.Text;
             card.Visible = e != null;
             FitCard();
             cardScroll.Value = 0;
@@ -602,9 +622,9 @@ namespace KanKan
         internal static string Describe(HelpEntry e)
         {
             string path = WhereToClick(e);
-            return e.Name + "\n" + e.What + "\n\n언제 써요  ·  " + e.When
-                + "\n\n어떻게 써요\n" + (path.Length > 0 ? path + "\n" : "") + e.How
-                + (e.Keys.Length > 0 ? "\n\n단축키  ·  " + e.Keys : "");
+            return e.DName + "\n" + e.DWhat + "\n\n" + L.T("언제 써요") + "  ·  " + e.DWhen
+                + "\n\n" + L.T("어떻게 써요") + "\n" + (path.Length > 0 ? path + "\n" : "") + e.DHow
+                + (e.Keys.Length > 0 ? "\n\n" + L.T("단축키") + "  ·  " + e.Keys : "");
         }
 
         private static string WhereToClick(HelpEntry e)
@@ -613,24 +633,24 @@ namespace KanKan
             {
                 case "작업 세트":
                     if (e.Name == "작업 세트 불러오기" || e.Name == "직전 작업 세트 불러오기로 되돌리기") return "";
-                    return "윗메뉴 [작업 세트] → " + e.Name;
-                case "최근 폴더": return "윗메뉴 [최근 폴더]에서 돌아갈 폴더를 골라요.";
-                case "설정": return e.Name == "설정" ? "윗메뉴 [설정]을 눌러요." : "설정 → 보기·스킨 → 단축키 바꾸기";
+                    return L.F("윗메뉴 [작업 세트] → {0}", e.DName);
+                case "최근 폴더": return L.T("윗메뉴 [최근 폴더]에서 돌아갈 폴더를 골라요.");
+                case "설정": return e.Name == "설정" ? L.T("윗메뉴 [설정]을 눌러요.") : L.T("설정 → 보기·스킨 → 단축키 바꾸기");
                 case "윗줄 버튼":
-                    if (e.Name == "윗줄에 보일 버튼 고르기") return "윗줄 [더보기] → " + e.Name;
-                    return "윗줄에서 [" + e.Name + "]을 찾아요. 안 보이면 [더보기]를 열어요.";
+                    if (e.Name == "윗줄에 보일 버튼 고르기") return L.F("윗줄 [더보기] → {0}", e.DName);
+                    return L.F("윗줄에서 [{0}]을 찾아요. 안 보이면 [더보기]를 열어요.", e.DName);
                 case "파일 오른쪽 클릭":
                     if (e.Names.Contains("이 폴더 메모 쓰기"))
-                        return "파일을 오른쪽 클릭 → 메모 쓰기 · 폴더를 고르면 폴더 메모 쓰기 · 빈 곳에서는 이 폴더 메모 쓰기";
+                        return L.T("파일을 오른쪽 클릭 → 메모 쓰기 · 폴더를 고르면 폴더 메모 쓰기 · 빈 곳에서는 이 폴더 메모 쓰기");
                     if (e.Name == "메모 지우기")
-                        return "메모가 있는 파일·폴더를 오른쪽 클릭 → 메모 지우기 또는 폴더 메모 지우기";
+                        return L.T("메모가 있는 파일·폴더를 오른쪽 클릭 → 메모 지우기 또는 폴더 메모 지우기");
                     string selection = e.Name == "붙여넣기" || e.Name == "새로 만들기" ? "목록 빈 곳" : "파일·폴더";
-                    return selection + "을 오른쪽 클릭 → " + e.Name;
+                    return L.F("{0}을 오른쪽 클릭 → {1}", L.T(selection), e.DName);
                 case "탭·칸":
-                    return (e.Name == "칸 이름 바꾸기" ? "칸 번호" : "탭 이름") + "를 오른쪽 클릭 → " + e.Name;
+                    return L.F("{0}를 오른쪽 클릭 → {1}", L.T(e.Name == "칸 이름 바꾸기" ? "칸 번호" : "탭 이름"), e.DName);
                 case "키보드·마우스":
                 case "알아서 해 주는 것": return "";
-                default: return "윗메뉴 [" + e.Group + "] → " + e.Name;
+                default: return L.F("윗메뉴 [{0}] → {1}", e.DGroup, e.DName);
             }
         }
 
@@ -677,7 +697,7 @@ namespace KanKan
         {
             int line = Font.Height;
             string group = Entry.Group;
-            string location = group;
+            string location = L.T(group);
             int target = 0;
             switch (group)
             {
@@ -685,9 +705,9 @@ namespace KanKan
                 case "탭·칸": target = 2; break;
                 case "파일 오른쪽 클릭": target = 3; break;
                 case "키보드·마우스": target = Entry.Keys.Length > 0 ? 4 : 3; break;
-                case "알아서 해 주는 것": target = 3; location = "자동으로 표시"; break;
+                case "알아서 해 주는 것": target = 3; location = L.T("자동으로 표시"); break;
             }
-            if (target == 4) location = "키보드";
+            if (target == 4) location = L.T("키보드");
             const TextFormatFlags single = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
                 TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter;
             using (var panel = new SolidBrush(ExplorerTheme.Toolbar))
@@ -711,7 +731,7 @@ namespace KanKan
                         var marker = new Rectangle(markerX, top + 2, markerWidth, line - 4);
                         g.FillRectangle(highlight, marker);
                         g.DrawRectangle(ink, marker);
-                        TextRenderer.DrawText(g, target == 0 ? location : target == 1 ? "버튼" : "탭", Font, marker, ExplorerTheme.Text, single | TextFormatFlags.HorizontalCenter);
+                        TextRenderer.DrawText(g, target == 0 ? location : target == 1 ? L.T("버튼") : L.T("탭"), Font, marker, ExplorerTheme.Text, single | TextFormatFlags.HorizontalCenter);
                     }
                     else g.DrawLine(frame, markerX, top + line / 2, markerX + markerWidth, top + line / 2);
                 }
@@ -720,11 +740,11 @@ namespace KanKan
                     var marker = new Rectangle(x + w / 3, y + line + 2, w * 2 / 3 - 3, line * 2 - 5);
                     g.FillRectangle(panel, marker);
                     g.DrawRectangle(ink, marker);
-                    TextRenderer.DrawText(g, target == 4 ? Entry.Keys : group == "알아서 해 주는 것" ? "안내" : group == "파일 오른쪽 클릭" ? "우클릭" : "파일 목록",
+                    TextRenderer.DrawText(g, target == 4 ? Entry.Keys : group == "알아서 해 주는 것" ? L.T("안내") : group == "파일 오른쪽 클릭" ? L.T("우클릭") : L.T("파일 목록"),
                         Font, marker, ExplorerTheme.Text, single | TextFormatFlags.HorizontalCenter);
                 }
                 TextRenderer.DrawText(g, location, Bold, new Rectangle(x, y + line * 3 + 2, w, line), ExplorerTheme.Text, single);
-                TextRenderer.DrawText(g, Entry.Name, Font, new Rectangle(x, y + line * 4 + 3, w, line), ExplorerTheme.AccentText, single);
+                TextRenderer.DrawText(g, Entry.DName, Font, new Rectangle(x, y + line * 4 + 3, w, line), ExplorerTheme.AccentText, single);
             }
         }
     }
@@ -743,9 +763,9 @@ namespace KanKan
             BackColor = ExplorerTheme.Field;
             DoubleBuffered = true;
             int line = normal.Height + 6;
-            int badge = TextRenderer.MeasureText("한쪽만", normal).Width + 4;
-            int wide = new[] { "다른 쪽에는 없어요", "크기나 고친 시각이 달라요" }.Max(t => TextRenderer.MeasureText(t, normal).Width) + badge + 8;
-            wide = Math.Max(wide, Uses.Concat(new[] { "표시만 하고 파일은 안 바꿔요" }).Max(t => TextRenderer.MeasureText(t, normal).Width));
+            int badge = TextRenderer.MeasureText(L.T("한쪽만"), normal).Width + 4;
+            int wide = new[] { L.T("다른 쪽에는 없어요"), L.T("크기나 고친 시각이 달라요") }.Max(t => TextRenderer.MeasureText(t, normal).Width) + badge + 8;
+            wide = Math.Max(wide, Uses.Concat(new[] { L.T("표시만 하고 파일은 안 바꿔요") }).Max(t => TextRenderer.MeasureText(t, normal).Width));
             wide = Math.Max(wide, TextRenderer.MeasureText(DownloadLine, normal).Width + badge + 8);
             // 좁은 창에서는 카드도 창 안에 맞춘다(긴 글은 줄임표).
             Size = new Size(Math.Max(1, Math.Min(wide + 36, form.ClientSize.Width - 12)), Math.Max(1, Math.Min(line * (RecentDownload.Enabled ? 9 : 8) + 22, form.ClientSize.Height - 8)));
@@ -758,8 +778,8 @@ namespace KanKan
             owner.Deactivate += Away;
         }
 
-        private const string DownloadLine = "30분 안에 내려받은 파일";
-        internal static readonly string[] Uses = { "· USB에 다 복사됐는지 확인", "· 백업 폴더 ↔ 원본 폴더", "· 사무실 폴더 ↔ 집 폴더" };
+        private static readonly string DownloadLine = L.T("30분 안에 내려받은 파일");
+        internal static readonly string[] Uses = { L.T("· USB에 다 복사됐는지 확인"), L.T("· 백업 폴더 ↔ 원본 폴더"), L.T("· 사무실 폴더 ↔ 집 폴더") };
 
         protected override void OnPaint(PaintEventArgs e) { SafePaint.Run(this, e.Graphics, delegate { PaintBody(e); }); }
 
@@ -772,14 +792,14 @@ namespace KanKan
             using (var edge = new Pen(FolderCompare.CardEdge)) g.DrawRectangle(edge, 0, 0, Width - 1, Height - 1);
             Action<string, Font, Color, int> write = (text, font, color, x) =>
                 TextRenderer.DrawText(g, text, font, new Rectangle(x, y, Width - x - 8, line), color, flags);
-            write("색 표시의 뜻", bold, ExplorerTheme.Text, 12); y += line;
-            int badgeWidth = TextRenderer.MeasureText("한쪽만", normal).Width + 4;
+            write(L.T("색 표시의 뜻"), bold, ExplorerTheme.Text, 12); y += line;
+            int badgeWidth = TextRenderer.MeasureText(L.T("한쪽만"), normal).Width + 4;
             foreach (int mark in new[] { FolderCompare.OnlyHere, FolderCompare.Different })
             {
                 var badge = new Rectangle(12, y + 2, badgeWidth, line - 4);     // 목록의 배지와 같은 모양
                 FolderCompare.DrawBadge(g, badge, mark);
                 TextRenderer.DrawText(g, FolderCompare.WordOf(mark), normal, badge, FolderCompare.InkOf(mark), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
-                write(mark == FolderCompare.OnlyHere ? "다른 쪽에는 없어요" : "크기나 고친 시각이 달라요", normal, ExplorerTheme.Text, 20 + badgeWidth);
+                write(mark == FolderCompare.OnlyHere ? L.T("다른 쪽에는 없어요") : L.T("크기나 고친 시각이 달라요"), normal, ExplorerTheme.Text, 20 + badgeWidth);
                 y += line;
             }
             if (RecentDownload.Enabled)
@@ -790,8 +810,8 @@ namespace KanKan
                 write(DownloadLine, normal, ExplorerTheme.Text, 20 + badgeWidth);
                 y += line;
             }
-            write("표시만 하고 파일은 안 바꿔요", small, ExplorerTheme.MutedText, 12); y += line + 4;
-            write("이럴 때 써요", bold, ExplorerTheme.Text, 12); y += line;
+            write(L.T("표시만 하고 파일은 안 바꿔요"), small, ExplorerTheme.MutedText, 12); y += line + 4;
+            write(L.T("이럴 때 써요"), bold, ExplorerTheme.Text, 12); y += line;
             foreach (string use in Uses) { write(use, normal, ExplorerTheme.Text, 12); y += line; }
         }
 

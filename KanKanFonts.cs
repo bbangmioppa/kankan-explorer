@@ -123,12 +123,12 @@ namespace KanKan
         internal static void Check(byte[] b)
         {
             try { CheckTables(b); }
-            catch (IndexOutOfRangeException) { throw new InvalidDataException("글꼴 파일 속이 깨져 있어요."); }
+            catch (IndexOutOfRangeException) { throw new InvalidDataException(L.T("글꼴 파일 속이 깨져 있어요.")); }
         }
 
         private static void CheckTables(byte[] b)
         {
-            Action bad = () => { throw new InvalidDataException("글꼴 파일 속이 깨져 있어요."); };
+            Action bad = () => { throw new InvalidDataException(L.T("글꼴 파일 속이 깨져 있어요.")); };
             if (b.Length < 12) bad();
             long version = U32(b, 0);
             bool cff = version == 0x4F54544F, trueType = version == 0x00010000 || version == 0x74727565;
@@ -216,7 +216,7 @@ namespace KanKan
         {
             int count = U16(b, 4), entry = -1;
             for (int i = 0; i < count; i++) if (Encoding.ASCII.GetString(b, 12 + i * 16, 4) == "name") entry = 12 + i * 16;
-            if (entry < 0) throw new InvalidDataException("글꼴 이름표가 없어요.");
+            if (entry < 0) throw new InvalidDataException(L.T("글꼴 이름표가 없어요."));
             // 1 가족 · 2 모양 · 3 고유 이름 · 4 전체 이름 · 5 판 · 6 PostScript (GDI 는 3·5 가 없으면 등록을 거절함)
             int[] ids = { 1, 2, 3, 4, 5, 6 };
             string[] values = { face, "Regular", face, face, "Version 1.0", face };
@@ -298,22 +298,22 @@ namespace KanKan
                 using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 {
                     long length = stream.Length;   // 한 번만 읽은 크기로 검사·예약·배열(그 사이 크기가 바뀌어도 예약을 안 넘음)
-                    if (length > MaxBytes) throw new InvalidDataException("파일이 너무 커요(64MB까지).");
+                    if (length > MaxBytes) throw new InvalidDataException(L.T("파일이 너무 커요(64MB까지)."));
                     if (reserve != null && !reserve(length)) throw new InvalidDataException(FontPreviewForm.TooMuch);
                     b = new byte[length];
                     int got = 0, n;
                     while (got < b.Length && (n = stream.Read(b, got, b.Length - got)) > 0) got += n;
-                    if (got != b.Length) throw new InvalidDataException("파일을 끝까지 읽지 못했어요.");
+                    if (got != b.Length) throw new InvalidDataException(L.T("파일을 끝까지 읽지 못했어요."));
                 }
             }
-            catch (FileNotFoundException) { throw new InvalidDataException("그 파일이 지금은 없어요."); }
-            catch (DirectoryNotFoundException) { throw new InvalidDataException("그 파일이 지금은 없어요."); }
+            catch (FileNotFoundException) { throw new InvalidDataException(L.T("그 파일이 지금은 없어요.")); }
+            catch (DirectoryNotFoundException) { throw new InvalidDataException(L.T("그 파일이 지금은 없어요.")); }
             bool cff = b.Length > 12 && b[0] == 'O' && b[1] == 'T' && b[2] == 'T' && b[3] == 'O';
             bool trueType = b.Length > 12 && ((b[0] == 0 && b[1] == 1 && b[2] == 0 && b[3] == 0) || (b[0] == 't' && b[1] == 'r' && b[2] == 'u' && b[3] == 'e'));
-            if (!cff && !trueType) throw new InvalidDataException("글꼴 파일(.ttf·.otf)이 아니거나 깨진 것 같아요.");
+            if (!cff && !trueType) throw new InvalidDataException(L.T("글꼴 파일(.ttf·.otf)이 아니거나 깨진 것 같아요."));
             FontTables.Check(b);
             string english = FontTables.FamilyName(b, 0x409);
-            if (english == null) throw new InvalidDataException("글꼴 파일(.ttf·.otf)이 아니거나 깨진 것 같아요.");
+            if (english == null) throw new InvalidDataException(L.T("글꼴 파일(.ttf·.otf)이 아니거나 깨진 것 같아요."));
             return new FontBytes { Path = path, Data = b, TrueType = trueType, English = english, Korean = FontTables.FamilyName(b, 0x412), Hangul = FontTables.Hangul(b) };
         }
 
@@ -348,7 +348,7 @@ namespace KanKan
                 font.Bytes = renamed.Length;
                 uint count = 0;
                 font.gdi = FontNative.AddFontMemResourceEx(font.memory, (uint)renamed.Length, IntPtr.Zero, ref count);
-                if (font.gdi == IntPtr.Zero || count == 0) throw new InvalidDataException("Windows가 이 글꼴을 읽지 못했어요.");
+                if (font.gdi == IntPtr.Zero || count == 0) throw new InvalidDataException(L.T("Windows가 이 글꼴을 읽지 못했어요."));
                 font.Entries.Add(new FontEntry { Name = data.Korean ?? data.English, English = data.English, Face = face, File = data.Path, Hangul = data.Hangul });
                 return font;
             }
@@ -428,7 +428,7 @@ namespace KanKan
         {
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
             TabStop = true;
-            AccessibleName = "글꼴 목록";
+            AccessibleName = L.T("글꼴 목록");
             flash.Tick += delegate { flash.Stop(); copied = null; Invalidate(); };
         }
 
@@ -565,7 +565,7 @@ namespace KanKan
             if (entry.Family != null)
             {
                 Font font = FontFor(entry);
-                if (font == null) { TextRenderer.DrawText(g, "이 글꼴은 그릴 수 없어요", small, box, ink, TextFormatFlags.NoPrefix); return; }
+                if (font == null) { TextRenderer.DrawText(g, L.T("이 글꼴은 그릴 수 없어요"), small, box, ink, TextFormatFlags.NoPrefix); return; }
                 var state = g.Save();
                 g.SetClip(box, System.Drawing.Drawing2D.CombineMode.Intersect);
                 g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
@@ -648,12 +648,12 @@ namespace KanKan
                 int used = TextRenderer.MeasureText(g, entry.Name, bold, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width;
                 TextRenderer.DrawText(g, entry.Name, bold, head, ink, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
                 string more = "";
-                if (entry == copied) more = "✔ 이름을 복사했어요";
+                if (entry == copied) more = L.T("✔ 이름을 복사했어요");
                 else
                 {
                     if (!String.IsNullOrEmpty(entry.English) && !String.Equals(entry.English, entry.Name, StringComparison.OrdinalIgnoreCase)) more = entry.English;
-                    if (entry.File != null) more = "파일에서 보는 중(설치 안 함) · " + Path.GetFileName(entry.File) + (more.Length > 0 ? " · " + more : "");
-                    if (entry.Hangul < 0) more = "한글 없음(한글은 다른 글꼴로 대신 보여요)" + (more.Length > 0 ? " · " + more : "");
+                    if (entry.File != null) more = L.F("파일에서 보는 중(설치 안 함) · {0}{1}", Path.GetFileName(entry.File), (more.Length > 0 ? " · " + more : ""));
+                    if (entry.Hangul < 0) more = L.F("한글 없음(한글은 다른 글꼴로 대신 보여요){0}", (more.Length > 0 ? " · " + more : ""));
                 }
                 if (more.Length > 0 && head.Width - used > S(40))
                     TextRenderer.DrawText(g, more, small, new Rectangle(head.Left + used + S(12), head.Top, head.Width - used - S(12), head.Height), entry == copied ? ink : soft,
@@ -738,7 +738,7 @@ namespace KanKan
             hover = i; hoverStar = star;
             if (i >= 0) Invalidate(RowBox(i));
             Cursor = i >= 0 ? Cursors.Hand : Cursors.Default;
-            if (Tip != null) Tip(star ? "자주 쓰는 글꼴을 모아 둘 때\n누르면 즐겨찾기를 켜고 꺼요" : "서류의 글꼴 칸에 붙여 넣을 때\n누르면 글꼴 이름을 복사해요");
+            if (Tip != null) Tip(star ? L.T("자주 쓰는 글꼴을 모아 둘 때\n누르면 즐겨찾기를 켜고 꺼요") : L.T("서류의 글꼴 칸에 붙여 넣을 때\n누르면 글꼴 이름을 복사해요"));
         }
 
         protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); dragFrom = -1; }
@@ -788,14 +788,14 @@ namespace KanKan
 
         internal readonly TextBox Sample = new TextBox(), Search = new TextBox();
         internal readonly TrackBar SizeBar = new TrackBar { Minimum = 12, Maximum = 200, TickStyle = TickStyle.None, SmallChange = 1, LargeChange = 10 };
-        internal readonly CheckBox StarsOnly = new CheckBox { Text = "★ 즐겨찾기만", AutoSize = true };
+        internal readonly CheckBox StarsOnly = new CheckBox { Text = L.T("★ 즐겨찾기만"), AutoSize = true };
         internal readonly FontListView List = new FontListView { Dock = DockStyle.Fill };
         internal readonly Label Status = new Label { Dock = DockStyle.Bottom, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
         internal readonly Label SizeText = new Label { AutoSize = true, Anchor = AnchorStyles.Left };
         private readonly Label hint = new Label { Text = WhenLine, Dock = DockStyle.Fill, AutoSize = true };
-        private readonly RoundedButton openButton = new RoundedButton { Text = "글꼴 파일 열기…", AutoSize = true, MinimumSize = new Size(0, 36) };
-        private readonly RoundedButton windowsButton = new RoundedButton { Text = "Windows로 열기", AutoSize = true, Visible = false, MinimumSize = new Size(0, 36) };
-        private readonly RoundedButton removeButton = new RoundedButton { Text = "파일 글꼴 빼기", AutoSize = true, Visible = false, MinimumSize = new Size(0, 36) };
+        private readonly RoundedButton openButton = new RoundedButton { Text = L.T("글꼴 파일 열기…"), AutoSize = true, MinimumSize = new Size(0, 36) };
+        private readonly RoundedButton windowsButton = new RoundedButton { Text = L.T("Windows로 열기"), AutoSize = true, Visible = false, MinimumSize = new Size(0, 36) };
+        private readonly RoundedButton removeButton = new RoundedButton { Text = L.T("파일 글꼴 빼기"), AutoSize = true, Visible = false, MinimumSize = new Size(0, 36) };
         private readonly ToolTip tips = new ToolTip { AutoPopDelay = 9000 };
         private readonly FontSettings settings = FontSettings.Load();
         private readonly InstalledFontCollection installed = new InstalledFontCollection();
@@ -813,7 +813,7 @@ namespace KanKan
         internal FontPreviewForm(bool testQuiet)
         {
             quiet = testQuiet;
-            Text = "글꼴 크게 미리보기";
+            Text = L.T("글꼴 크게 미리보기");
             float unit;
             using (var g = CreateGraphics()) unit = g.DpiX / 96f * Math.Max(1f, ExplorerTheme.Zoom);
             Font = ExplorerTheme.UiFont(9.5f);
@@ -834,7 +834,7 @@ namespace KanKan
             Func<string, Label> caption = text => new Label { Text = text, AutoSize = true, Anchor = AnchorStyles.Left };
             Sample.Dock = Search.Dock = DockStyle.Fill;
             SizeBar.Dock = DockStyle.Fill; SizeBar.AutoSize = false; SizeBar.Height = (int)(30 * unit);
-            Label sampleCaption = caption("문구"), sizeCaption = caption("크기"), searchCaption = caption("이름 찾기");
+            Label sampleCaption = caption(L.T("문구")), sizeCaption = caption(L.T("크기")), searchCaption = caption(L.T("이름 찾기"));
             top.Controls.Add(sampleCaption, 0, 1); top.Controls.Add(Sample, 1, 1); top.Controls.Add(openButton, 2, 1); top.SetColumnSpan(openButton, 2);
             top.Controls.Add(sizeCaption, 0, 2); top.Controls.Add(SizeBar, 1, 2); top.Controls.Add(SizeText, 2, 2); top.SetColumnSpan(SizeText, 2);
             top.Controls.Add(searchCaption, 0, 3); top.Controls.Add(Search, 1, 3); top.Controls.Add(StarsOnly, 2, 3); top.SetColumnSpan(StarsOnly, 2);
@@ -846,14 +846,14 @@ namespace KanKan
             Controls.Add(Status);
 
             Action<Control, string> tip = (control, text) => tips.SetToolTip(control, text);
-            foreach (Control c in new Control[] { Sample, sampleCaption }) tip(c, "서류 제목을 미리 써 보고 싶을 때\n여기 친 글이 모든 글꼴로 보여요");
-            foreach (Control c in new Control[] { SizeBar, SizeText, sizeCaption }) tip(c, "제목·현수막 크기를 가늠할 때\n12~200pt 로 끌어 보세요");
-            foreach (Control c in new Control[] { Search, searchCaption }) tip(c, "이름을 아는 글꼴을 찾을 때\n한글·영어 이름 모두 돼요");
-            tip(StarsOnly, "자주 쓰는 글꼴만 볼 때\n글꼴 앞 ☆ 를 눌러 담아요");
-            tip(openButton, "받은 글꼴을 설치 전에 볼 때\n.ttf·.otf 파일을 골라요");
-            tip(windowsButton, "정말 설치하고 싶을 때\nWindows 글꼴 화면이 열려요");
-            tip(removeButton, "파일 글꼴을 그만 볼 때\n목록에서만 빼요(파일은 그대로)");
-            tip(hint, "서류 글꼴을 고를 때 써요");
+            foreach (Control c in new Control[] { Sample, sampleCaption }) tip(c, L.T("서류 제목을 미리 써 보고 싶을 때\n여기 친 글이 모든 글꼴로 보여요"));
+            foreach (Control c in new Control[] { SizeBar, SizeText, sizeCaption }) tip(c, L.T("제목·현수막 크기를 가늠할 때\n12~200pt 로 끌어 보세요"));
+            foreach (Control c in new Control[] { Search, searchCaption }) tip(c, L.T("이름을 아는 글꼴을 찾을 때\n한글·영어 이름 모두 돼요"));
+            tip(StarsOnly, L.T("자주 쓰는 글꼴만 볼 때\n글꼴 앞 ☆ 를 눌러 담아요"));
+            tip(openButton, L.T("받은 글꼴을 설치 전에 볼 때\n.ttf·.otf 파일을 골라요"));
+            tip(windowsButton, L.T("정말 설치하고 싶을 때\nWindows 글꼴 화면이 열려요"));
+            tip(removeButton, L.T("파일 글꼴을 그만 볼 때\n목록에서만 빼요(파일은 그대로)"));
+            tip(hint, L.T("서류 글꼴을 고를 때 써요"));
             List.Tip = text => { if (text != listTip) { listTip = text; tips.SetToolTip(List, text); } };
             List.Stars = settings.Stars;
             List.Picked = CopyName;
@@ -1025,16 +1025,16 @@ namespace KanKan
             if (!StarsOnly.Checked) rows.AddRange(files.AsEnumerable().Reverse().SelectMany(f => f.Entries).Where(match));
             rows.AddRange(all.Where(f => settings.Stars.Contains(f.Name) && match(f)));
             if (!StarsOnly.Checked) rows.AddRange(all.Where(f => !settings.Stars.Contains(f.Name) && match(f)));
-            List.EmptyText = StarsOnly.Checked && settings.Stars.Count == 0 ? "즐겨찾기가 아직 없어요. 글꼴 앞의 ☆ 를 눌러 담아 보세요."
-                : "그 이름의 글꼴이 없어요.";
+            List.EmptyText = StarsOnly.Checked && settings.Stars.Count == 0 ? L.T("즐겨찾기가 아직 없어요. 글꼴 앞의 ☆ 를 눌러 담아 보세요.")
+                : L.T("그 이름의 글꼴이 없어요.");
             List.SetRows(rows);
-            Status.Text = "설치된 글꼴 " + all.Count + "개 중 " + rows.Count(f => f.File == null) + "개 보임 · 즐겨찾기 " + all.Count(f => settings.Stars.Contains(f.Name)) + "개 · 읽기만 해요(설치·제거 없음)";
+            Status.Text = L.F("설치된 글꼴 {0}개 중 {1}개 보임 · 즐겨찾기 {2}개 · 읽기만 해요(설치·제거 없음)", all.Count, rows.Count(f => f.File == null), all.Count(f => settings.Stars.Contains(f.Name)));
         }
 
         private void CopyName(FontEntry entry)
         {
-            try { CopyText(entry.Name); Status.Text = "✔ 복사됨: " + entry.Name + "  (글꼴 칸에 Ctrl+V)"; }
-            catch (ExternalException) { Status.Text = "지금은 복사하지 못했어요. 한 번 더 눌러 주세요."; }
+            try { CopyText(entry.Name); Status.Text = L.F("✔ 복사됨: {0}  (글꼴 칸에 Ctrl+V)", entry.Name); }
+            catch (ExternalException) { Status.Text = L.T("지금은 복사하지 못했어요. 한 번 더 눌러 주세요."); }
         }
 
         private void ToggleStar(FontEntry entry)
@@ -1042,12 +1042,12 @@ namespace KanKan
             if (!settings.Stars.Remove(entry.Name)) settings.Stars.Add(entry.Name);
             settings.Save();
             if (StarsOnly.Checked) Filter();
-            else Status.Text = (settings.Stars.Contains(entry.Name) ? "★ 즐겨찾기에 담았어요: " : "즐겨찾기에서 뺐어요: ") + entry.Name;
+            else Status.Text = (settings.Stars.Contains(entry.Name) ? L.T("★ 즐겨찾기에 담았어요: ") : L.T("즐겨찾기에서 뺐어요: ")) + entry.Name;
         }
 
         private void ChooseFile()
         {
-            using (var dialog = new OpenFileDialog { Filter = "글꼴 파일 (*.ttf;*.otf)|*.ttf;*.otf", Multiselect = true, Title = "설치 없이 볼 글꼴 파일 고르기" })
+            using (var dialog = new OpenFileDialog { Filter = L.T("글꼴 파일 (*.ttf;*.otf)|*.ttf;*.otf"), Multiselect = true, Title = L.T("설치 없이 볼 글꼴 파일 고르기") })
                 if (dialog.ShowDialog(this) == DialogResult.OK)
                     foreach (string path in dialog.FileNames.Take(20)) AddFile(path);
         }
@@ -1058,11 +1058,11 @@ namespace KanKan
             string shown = Path.GetFileName(path);
             if (files.Count >= MaxFiles && !files.Any(f => String.Equals(f.Path, path, StringComparison.OrdinalIgnoreCase)))
             {
-                Status.Text = "파일 글꼴은 한 번에 " + MaxFiles + "개까지 볼 수 있어요. '파일 글꼴 빼기' 뒤 다시 골라 주세요.";
+                Status.Text = L.F("파일 글꼴은 한 번에 {0}개까지 볼 수 있어요. '파일 글꼴 빼기' 뒤 다시 골라 주세요.", MaxFiles);
                 return;
             }
             loading++;
-            Status.Text = "읽는 중이에요…  (" + shown + ")";
+            Status.Text = L.F("읽는 중이에요…  ({0})", shown);
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
                 FontBytes data = null;
@@ -1070,13 +1070,13 @@ namespace KanKan
                 long taken = 0;
                 try { data = LoadedFont.Read(path, size => { if (!Reserve(size)) return false; taken = size; return true; }); }
                 catch (InvalidDataException ex) { error = ex.Message; }
-                catch (IOException) { error = "파일을 읽을 수 없어요."; }
-                catch (UnauthorizedAccessException) { error = "읽을 권한이 없어요."; }
-                catch (Exception ex) { error = "글꼴을 읽지 못했어요."; Program.Log("글꼴 읽기: " + ex.Message); }
+                catch (IOException) { error = L.T("파일을 읽을 수 없어요."); }
+                catch (UnauthorizedAccessException) { error = L.T("읽을 권한이 없어요."); }
+                catch (Exception ex) { error = L.T("글꼴을 읽지 못했어요."); Program.Log("글꼴 읽기: " + ex.Message); }
                 OnWindow(() =>
                 {
                     loading--;
-                    if (error != null) Status.Text = "열지 못했어요: " + error + "  (" + shown + ")";
+                    if (error != null) Status.Text = L.F("열지 못했어요: {0}  ({1})", error, shown);
                     else AddLoaded(data);
                     lock (budget) readingBytes -= taken;   // 올라간 것은 AddLoaded 가 먼저 heldBytes 에 옮겨 적음
                 });
@@ -1087,24 +1087,24 @@ namespace KanKan
         {
             string path = data.Path, shown = Path.GetFileName(path);
             LoadedFont old = files.FirstOrDefault(f => String.Equals(f.Path, path, StringComparison.OrdinalIgnoreCase));
-            if (old == null && files.Count >= MaxFiles) { Status.Text = "파일 글꼴은 한 번에 " + MaxFiles + "개까지 볼 수 있어요.  (" + shown + ")"; return false; }
+            if (old == null && files.Count >= MaxFiles) { Status.Text = L.F("파일 글꼴은 한 번에 {0}개까지 볼 수 있어요.  ({1})", MaxFiles, shown); return false; }
             long holding = files.Where(f => f != old).Sum(f => f.Bytes);
             if (holding + data.Data.Length > MaxFileBytes)
             {
-                Status.Text = "열지 못했어요: " + TooMuch + "  (" + shown + ")";
+                Status.Text = L.F("열지 못했어요: {0}  ({1})", TooMuch, shown);
                 return false;
             }
             LoadedFont font;
             try { font = LoadedFont.Load(data); }
-            catch (InvalidDataException ex) { Status.Text = "열지 못했어요: " + ex.Message + "  (" + shown + ")"; return false; }
-            catch (ExternalException) { Status.Text = "열지 못했어요: Windows가 이 글꼴을 읽지 못했어요.  (" + shown + ")"; return false; }
+            catch (InvalidDataException ex) { Status.Text = L.F("열지 못했어요: {0}  ({1})", ex.Message, shown); return false; }
+            catch (ExternalException) { Status.Text = L.F("열지 못했어요: Windows가 이 글꼴을 읽지 못했어요.  ({0})", shown); return false; }
             if (old != null) { files.Remove(old); List.SetRows(new List<FontEntry>()); List.Forget(old.Entries); old.Dispose(); }
             files.Add(font);
             CountHeld();
             Search.Text = ""; StarsOnly.Checked = false;
             windowsButton.Visible = removeButton.Visible = true;
             Filter();
-            Status.Text = "파일 글꼴을 설치 없이 보는 중이에요: " + font.Entries[0].Name + "  (맨 윗줄)";
+            Status.Text = L.F("파일 글꼴을 설치 없이 보는 중이에요: {0}  (맨 윗줄)", font.Entries[0].Name);
             return true;
         }
 

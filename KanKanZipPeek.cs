@@ -40,7 +40,7 @@ namespace KanKan
         {
             var list = new ZipListing();
             long length = stream.Length;
-            if (length == 0) return Fail(list, "빈 파일(0바이트)이에요.");
+            if (length == 0) return Fail(list, L.T("빈 파일(0바이트)이에요."));
             var tail = Block(stream, Math.Max(0, length - 65557), (int)Math.Min(length, 65557));
             int end = -1;
             for (int i = tail.Length - 22; i >= 0; i--)
@@ -49,8 +49,8 @@ namespace KanKan
             {
                 var head = Block(stream, 0, (int)Math.Min(4, length));
                 return Fail(list, head.Length >= 2 && head[0] == 'P' && head[1] == 'K'
-                    ? "압축 파일 끝부분이 없어요. 깨졌거나 아직 다 복사·내려받지 못한 것 같아요."
-                    : "이름은 압축 파일이지만 실제로는 zip 형식이 아니에요.");
+                    ? L.T("압축 파일 끝부분이 없어요. 깨졌거나 아직 다 복사·내려받지 못한 것 같아요.")
+                    : L.T("이름은 압축 파일이지만 실제로는 zip 형식이 아니에요."));
             }
             long endAt = length - tail.Length + end;
             long total = BitConverter.ToUInt16(tail, end + 10);
@@ -82,11 +82,11 @@ namespace KanKan
                     }
                 }
             }
-            if (disk != 0 && disk != 0xFFFF) return Fail(list, "여러 조각으로 나눈 압축(분할 압축)이라 목록을 못 읽어요.");
+            if (disk != 0 && disk != 0xFFFF) return Fail(list, L.T("여러 조각으로 나눈 압축(분할 압축)이라 목록을 못 읽어요."));
             list.Total = total;
             if (total == 0) return list;
-            if (size <= 0 || size > directoryEnd) return Fail(list, "압축 파일의 목차가 깨졌어요.");
-            if (size > DirectoryLimit) return Fail(list, "안에 든 파일이 너무 많아서(" + total.ToString("N0") + "개) 목록을 읽지 않았어요.");
+            if (size <= 0 || size > directoryEnd) return Fail(list, L.T("압축 파일의 목차가 깨졌어요."));
+            if (size > DirectoryLimit) return Fail(list, L.F("안에 든 파일이 너무 많아서({0}개) 목록을 읽지 않았어요.", total.ToString("N0")));
             var directory = Block(stream, directoryEnd - size, (int)size);
             var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             int p = 0;
@@ -116,7 +116,7 @@ namespace KanKan
                 p += 46 + nameLength + extra + comment;
             }
             list.Folders = folders.Count;
-            if (list.Entries.Count == 0) return Fail(list, "압축 파일의 목차가 깨졌어요.");
+            if (list.Entries.Count == 0) return Fail(list, L.T("압축 파일의 목차가 깨졌어요."));
             if (!list.Capped && total != 0xFFFF && list.Entries.Count < total) list.Capped = true;
             return list;
         }
@@ -156,25 +156,24 @@ namespace KanKan
             }
             if (zip.Problem != null)
             {
-                result.Summary += "\n압축 안의 목록을 못 읽었어요";
-                result.Body = zip.Problem + "\r\n\r\n파일은 건드리지 않았어요.";
+                result.Summary += L.T("\n압축 안의 목록을 못 읽었어요");
+                result.Body = L.F("{0}\r\n\r\n파일은 건드리지 않았어요.", zip.Problem);
                 result.Unreadable = true;
                 return;
             }
-            result.Summary += "\n압축 파일 · 파일 " + zip.Files.ToString("N0") + "개" + (zip.Folders > 0 ? " · 폴더 " + zip.Folders.ToString("N0") + "개" : "") +
-                " · 풀면 " + FormatSize(zip.Unpacked) + (zip.Capped ? " (앞부분만 셈)" : "");
-            if (zip.Encrypted > 0) result.Summary += "\n🔒 암호가 걸린 파일 " + zip.Encrypted.ToString("N0") + "개";
-            var body = new StringBuilder("압축 안의 목록 · 파일을 풀지 않았어요\r\n");
-            if (zip.Encrypted > 0) body.Append("[암호] 표시는 암호가 걸린 파일이에요. 칸칸은 암호 압축을 풀지 못해요.\r\n");
+            result.Summary += L.F("\n압축 파일 · 파일 {0}개{1} · 풀면 {2}{3}", zip.Files.ToString("N0"), (zip.Folders > 0 ? L.F(" · 폴더 {0}개", zip.Folders.ToString("N0")) : ""), FormatSize(zip.Unpacked), (zip.Capped ? L.T(" (앞부분만 셈)") : ""));
+            if (zip.Encrypted > 0) result.Summary += L.F("\n🔒 암호가 걸린 파일 {0}개", zip.Encrypted.ToString("N0"));
+            var body = new StringBuilder(L.T("압축 안의 목록 · 파일을 풀지 않았어요\r\n"));
+            if (zip.Encrypted > 0) body.Append(L.T("[암호] 표시는 암호가 걸린 파일이에요. 칸칸은 암호 압축을 풀지 못해요.\r\n"));
             body.Append("\r\n");
-            if (zip.Entries.Count == 0) body.Append("비어 있는 압축 파일이에요.");
+            if (zip.Entries.Count == 0) body.Append(L.T("비어 있는 압축 파일이에요."));
             var files = zip.Entries.Where(e => !e.Name.EndsWith("/")).Take(ZipPreviewLines).ToList();
             foreach (var entry in files.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase))
             {
                 string name = entry.Name.Length > 180 ? "…" + entry.Name.Substring(entry.Name.Length - 180) : entry.Name;
-                body.Append(entry.Encrypted ? "[암호] " : "").Append(name.Replace('/', '\\')).Append("   ").Append(FormatSize(entry.Length)).Append("\r\n");
+                body.Append(entry.Encrypted ? L.T("[암호] ") : "").Append(name.Replace('/', '\\')).Append("   ").Append(FormatSize(entry.Length)).Append("\r\n");
             }
-            if (zip.Files > files.Count) body.Append("… 외 ").Append((zip.Files - files.Count).ToString("N0")).Append("개 더 · 파일을 두 번 누르면 폴더별로 볼 수 있어요");
+            if (zip.Files > files.Count) body.Append(L.T("… 외 ")).Append((zip.Files - files.Count).ToString("N0")).Append(L.T("개 더 · 파일을 두 번 누르면 폴더별로 볼 수 있어요"));
             result.Body = body.ToString();
         }
     }

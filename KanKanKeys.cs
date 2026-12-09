@@ -25,18 +25,18 @@ namespace KanKan
 
         static Shortcuts()
         {
-            Add(Today, "오늘 판 열고 닫기", "오늘 판", "연 파일·받은 파일을 옆에 볼 때", System.Windows.Forms.Keys.F12);
-            Add(Reopen, "방금 연 파일 다시 열기", "방금 연 파일 다시 열기", "파일을 닫아 버렸을 때", C | S | System.Windows.Forms.Keys.R);
-            Add(Font, "글꼴 크게 미리보기", "글꼴 크게 미리보기", "서류 글꼴을 고를 때", C | S | System.Windows.Forms.Keys.G);
-            Add(Compare, "두 폴더 비교 / 해제", "두 폴더 비교 / 해제", "복사가 다 됐는지 볼 때", C | S | System.Windows.Forms.Keys.D);
-            Add(Search, "PC 전체에서 파일 검색", "PC 전체에서 파일 검색", "둔 곳을 잊었을 때", C | S | System.Windows.Forms.Keys.F);
-            Add(CopyPath, "폴더 경로 복사", "폴더 경로 복사", "폴더 주소를 붙여 넣을 때", C | S | System.Windows.Forms.Keys.C);
-            Add(ReopenTab, "닫은 탭 되살리기", "닫은 탭 되살리기", "탭을 실수로 닫았을 때", C | S | System.Windows.Forms.Keys.T);
+            Add(Today, L.T("오늘 판 열고 닫기"), L.T("오늘 판"), L.T("연 파일·받은 파일을 옆에 볼 때"), System.Windows.Forms.Keys.F12);
+            Add(Reopen, L.T("방금 연 파일 다시 열기"), L.T("방금 연 파일 다시 열기"), L.T("파일을 닫아 버렸을 때"), C | S | System.Windows.Forms.Keys.R);
+            Add(Font, L.T("글꼴 크게 미리보기"), L.T("글꼴 크게 미리보기"), L.T("서류 글꼴을 고를 때"), C | S | System.Windows.Forms.Keys.G);
+            Add(Compare, L.T("두 폴더 비교 / 해제"), L.T("두 폴더 비교 / 해제"), L.T("복사가 다 됐는지 볼 때"), C | S | System.Windows.Forms.Keys.D);
+            Add(Search, L.T("PC 전체에서 파일 검색"), L.T("PC 전체에서 파일 검색"), L.T("둔 곳을 잊었을 때"), C | S | System.Windows.Forms.Keys.F);
+            Add(CopyPath, L.T("폴더 경로 복사"), L.T("폴더 경로 복사"), L.T("폴더 주소를 붙여 넣을 때"), C | S | System.Windows.Forms.Keys.C);
+            Add(ReopenTab, L.T("닫은 탭 되살리기"), L.T("닫은 탭 되살리기"), L.T("탭을 실수로 닫았을 때"), C | S | System.Windows.Forms.Keys.T);
         }
 
         private static void Add(string id, string name, string helpName, string when, Keys key)
         {
-            All.Add(new Shortcut { Id = id, Name = name, HelpName = helpName, When = when, Default = key, Keys = key });
+            All.Add(new Shortcut { Id = id, Name = L.T(name), HelpName = helpName, When = L.T(when), Default = key, Keys = key });
         }
 
         // 설정 [취소]용: 지금 키를 통째로 적어 두고 그대로 되돌린다(하나씩 바꾸면 겹침 검사에 걸림)
@@ -66,7 +66,7 @@ namespace KanKan
         private static string KeyName(Keys code)
         {
             if (code >= System.Windows.Forms.Keys.D0 && code <= System.Windows.Forms.Keys.D9) return ((int)(code - System.Windows.Forms.Keys.D0)).ToString();
-            if (code >= System.Windows.Forms.Keys.NumPad0 && code <= System.Windows.Forms.Keys.NumPad9) return "숫자판 " + (int)(code - System.Windows.Forms.Keys.NumPad0);
+            if (code >= System.Windows.Forms.Keys.NumPad0 && code <= System.Windows.Forms.Keys.NumPad9) return L.F("숫자판 {0}", (int)(code - System.Windows.Forms.Keys.NumPad0));
             switch ((int)code)
             {
                 case 186: return ";";
@@ -95,22 +95,22 @@ namespace KanKan
             Keys code = pressed & System.Windows.Forms.Keys.KeyCode, mods = pressed & System.Windows.Forms.Keys.Modifiers;
             bool navigation = code == System.Windows.Forms.Keys.Left || code == System.Windows.Forms.Keys.Right || code == System.Windows.Forms.Keys.Up || code == System.Windows.Forms.Keys.Down
                 || code == System.Windows.Forms.Keys.Home || code == System.Windows.Forms.Keys.End || code == System.Windows.Forms.Keys.PageUp || code == System.Windows.Forms.Keys.PageDown;
-            if (code == System.Windows.Forms.Keys.Tab) return "Tab은 칸·탭을 옮겨 다닐 때 써요";
-            if (code == System.Windows.Forms.Keys.Escape) return "Esc는 닫기·취소에 써요";
-            if (code == System.Windows.Forms.Keys.Enter) return "Enter는 열기·확인에 써요";
-            if (code == System.Windows.Forms.Keys.Space) return "스페이스는 고르기·입력에 써요";
-            if (code == System.Windows.Forms.Keys.Back) return "Backspace는 지우기·위 폴더에 써요";
-            if (code == System.Windows.Forms.Keys.Delete) return "Delete는 파일 지우기에 써요";
-            if (code == System.Windows.Forms.Keys.Insert) return "Insert는 복사·붙여넣기에 써요";
-            if (code == System.Windows.Forms.Keys.PrintScreen || code == System.Windows.Forms.Keys.Apps) return "Windows가 쓰는 키예요";
-            if (navigation) return "화살표·Home·End·PageUp·PageDown은 이동에 써요";
-            if (code == System.Windows.Forms.Keys.F1) return "F1은 사용법 창이에요";
-            if (code == System.Windows.Forms.Keys.F2) return "F2는 이름 바꾸기예요";
-            if (code == System.Windows.Forms.Keys.F4) return mods == A ? "Alt+F4는 창 닫기(Windows)예요" : "F4는 주소 쓰기·창 닫기에 써요";
-            if (code == System.Windows.Forms.Keys.F5 || code == System.Windows.Forms.Keys.F6) return "F5·F6은 새로 고침·옆 칸 복사/이동이에요";
-            if (code >= System.Windows.Forms.Keys.F7 && code <= System.Windows.Forms.Keys.F9 && mods == System.Windows.Forms.Keys.None) return "F7·F8·F9는 미리보기·줄 구분·폴더 목록이에요";
-            if (code == System.Windows.Forms.Keys.F10) return "F10은 Windows 메뉴 키예요";
-            if (mods == A) return code == System.Windows.Forms.Keys.D ? "Alt+D는 주소 쓰기예요" : (code >= System.Windows.Forms.Keys.F1 && code <= System.Windows.Forms.Keys.F24 ? null : "Alt+글자는 위 메뉴를 여는 키예요");
+            if (code == System.Windows.Forms.Keys.Tab) return L.T("Tab은 칸·탭을 옮겨 다닐 때 써요");
+            if (code == System.Windows.Forms.Keys.Escape) return L.T("Esc는 닫기·취소에 써요");
+            if (code == System.Windows.Forms.Keys.Enter) return L.T("Enter는 열기·확인에 써요");
+            if (code == System.Windows.Forms.Keys.Space) return L.T("스페이스는 고르기·입력에 써요");
+            if (code == System.Windows.Forms.Keys.Back) return L.T("Backspace는 지우기·위 폴더에 써요");
+            if (code == System.Windows.Forms.Keys.Delete) return L.T("Delete는 파일 지우기에 써요");
+            if (code == System.Windows.Forms.Keys.Insert) return L.T("Insert는 복사·붙여넣기에 써요");
+            if (code == System.Windows.Forms.Keys.PrintScreen || code == System.Windows.Forms.Keys.Apps) return L.T("Windows가 쓰는 키예요");
+            if (navigation) return L.T("화살표·Home·End·PageUp·PageDown은 이동에 써요");
+            if (code == System.Windows.Forms.Keys.F1) return L.T("F1은 사용법 창이에요");
+            if (code == System.Windows.Forms.Keys.F2) return L.T("F2는 이름 바꾸기예요");
+            if (code == System.Windows.Forms.Keys.F4) return mods == A ? L.T("Alt+F4는 창 닫기(Windows)예요") : L.T("F4는 주소 쓰기·창 닫기에 써요");
+            if (code == System.Windows.Forms.Keys.F5 || code == System.Windows.Forms.Keys.F6) return L.T("F5·F6은 새로 고침·옆 칸 복사/이동이에요");
+            if (code >= System.Windows.Forms.Keys.F7 && code <= System.Windows.Forms.Keys.F9 && mods == System.Windows.Forms.Keys.None) return L.T("F7·F8·F9는 미리보기·줄 구분·폴더 목록이에요");
+            if (code == System.Windows.Forms.Keys.F10) return L.T("F10은 Windows 메뉴 키예요");
+            if (mods == A) return code == System.Windows.Forms.Keys.D ? L.T("Alt+D는 주소 쓰기예요") : (code >= System.Windows.Forms.Keys.F1 && code <= System.Windows.Forms.Keys.F24 ? null : L.T("Alt+글자는 위 메뉴를 여는 키예요"));
             if (mods == C)
             {
                 switch (code)
@@ -128,7 +128,7 @@ namespace KanKan
                         return "Ctrl+1~4는 칸 고르기예요";
                 }
             }
-            if (pressed == (C | S | System.Windows.Forms.Keys.N)) return "Ctrl+Shift+N은 Windows의 새 폴더 키예요";
+            if (pressed == (C | S | System.Windows.Forms.Keys.N)) return L.T("Ctrl+Shift+N은 Windows의 새 폴더 키예요");
             return null;
         }
 
@@ -144,16 +144,16 @@ namespace KanKan
         {
             if (pressed == System.Windows.Forms.Keys.None) return null;     // '단축키 없음'
             Keys code = pressed & System.Windows.Forms.Keys.KeyCode;
-            if (code == System.Windows.Forms.Keys.LWin || code == System.Windows.Forms.Keys.RWin) return "Windows 키는 Windows가 써요";
-            if (IsModifierOnly(code)) return "Ctrl·Shift·Alt만으로는 안 돼요. 글자나 F키를 함께 누르세요";
+            if (code == System.Windows.Forms.Keys.LWin || code == System.Windows.Forms.Keys.RWin) return L.T("Windows 키는 Windows가 써요");
+            if (IsModifierOnly(code)) return L.T("Ctrl·Shift·Alt만으로는 안 돼요. 글자나 F키를 함께 누르세요");
             // 한/영·한자·IME 같은 특수 키
-            if ((int)code == 21 || (int)code == 25 || (int)code == 229 || (int)code == 231) return "한/영·한자 키는 글자 입력에 써요";
+            if ((int)code == 21 || (int)code == 25 || (int)code == 229 || (int)code == 231) return L.T("한/영·한자 키는 글자 입력에 써요");
             string reason = Reserved(pressed);
             if (reason != null) return reason;
             bool function = code >= System.Windows.Forms.Keys.F1 && code <= System.Windows.Forms.Keys.F24;
-            if (!function && (pressed & C) == 0) return "글자·숫자는 Ctrl과 함께 눌러야 해요(F키는 혼자도 돼요)";
+            if (!function && (pressed & C) == 0) return L.T("글자·숫자는 Ctrl과 함께 눌러야 해요(F키는 혼자도 돼요)");
             Shortcut other = All.FirstOrDefault(x => x.Id != id && x.Keys == pressed);
-            if (other != null) return "「" + other.Name + "」가 이미 쓰는 키예요";
+            if (other != null) return L.F("「{0}」가 이미 쓰는 키예요", other.Name);
             return null;
         }
 
@@ -204,20 +204,20 @@ namespace KanKan
         internal KeyCaptureDialog(string id)
         {
             this.id = id;
-            Text = "새 단축키 누르기";
+            Text = L.T("새 단축키 누르기");
             FormBorderStyle = FormBorderStyle.FixedDialog; MinimizeBox = MaximizeBox = false; ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(430, 190);
             AutoScaleMode = AutoScaleMode.Dpi;
             Font = ExplorerTheme.UiFont(9.5f);
             Shortcut s = Shortcuts.Get(id);
-            var head = new Label { Text = "「" + s.Name + "」에 쓸 키를 지금 누르세요.\n예: F3, Ctrl+Shift+O, Ctrl+Alt+H  ·  Esc = 취소", UseMnemonic = false };
+            var head = new Label { Text = L.F("「{0}」에 쓸 키를 지금 누르세요.\n예: F3, Ctrl+Shift+O, Ctrl+Alt+H  ·  Esc = 취소", s.Name), UseMnemonic = false };
             head.SetBounds(16, 16, 398, 52);
-            Message.Text = "지금 키: " + (s.Keys == Keys.None ? "단축키 없음" : Shortcuts.KeyText(s.Keys));
+            Message.Text = L.T("지금 키: ") + (s.Keys == Keys.None ? L.T("단축키 없음") : Shortcuts.KeyText(s.Keys));
             Message.UseMnemonic = false;
             Message.SetBounds(16, 76, 398, 52);
-            var none = new RoundedButton { Text = "단축키 없음으로", TabStop = false }; none.SetBounds(16, 142, 170, 36);
+            var none = new RoundedButton { Text = L.T("단축키 없음으로"), TabStop = false }; none.SetBounds(16, 142, 170, 36);
             none.Click += delegate { Chosen = Keys.None; DialogResult = DialogResult.OK; };
-            var cancel = new RoundedButton { Text = "취소", TabStop = false, DialogResult = DialogResult.Cancel }; cancel.SetBounds(310, 142, 104, 36);
+            var cancel = new RoundedButton { Text = L.T("취소"), TabStop = false, DialogResult = DialogResult.Cancel }; cancel.SetBounds(310, 142, 104, 36);
             Controls.AddRange(new Control[] { head, Message, none, cancel });
             CancelButton = cancel;
             MainForm.ApplySkinTo(this);
@@ -230,7 +230,7 @@ namespace KanKan
             if (pressed == Keys.Escape) { DialogResult = DialogResult.Cancel; return false; }
             if (code == Keys.ControlKey || code == Keys.ShiftKey || code == Keys.Menu) return false;   // 아직 누르는 중
             string reason = Shortcuts.Check(pressed, id);
-            if (reason != null) { Message.Text = "⚠ " + Shortcuts.KeyText(pressed) + " 은(는) 못 써요\n" + reason; return false; }
+            if (reason != null) { Message.Text = "⚠ " + Shortcuts.KeyText(pressed) + L.T(" 은(는) 못 써요\n") + reason; return false; }
             Chosen = pressed; DialogResult = DialogResult.OK;
             return true;
         }
@@ -253,13 +253,13 @@ namespace KanKan
         internal ShortcutDialog(Action changed)
         {
             this.changed = changed;
-            Text = "단축키 바꾸기";
+            Text = L.T("단축키 바꾸기");
             FormBorderStyle = FormBorderStyle.FixedDialog; MinimizeBox = MaximizeBox = false; ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
             AutoScaleMode = AutoScaleMode.Dpi;
             Font = ExplorerTheme.UiFont(9.5f);
             var intro = new Label {
-                Text = "자주 쓰는 기능을 내 손에 편한 키로 바꿀 때 써요.\n[바꾸기]를 누르고 새 키를 누르면 바로 보이고(메뉴·툴팁·오늘 판), [저장]해야 남아요.\n겹치는 키와 복사·붙여넣기 같은 Windows·필수 키는 막아 둬요." };
+                Text = L.T("자주 쓰는 기능을 내 손에 편한 키로 바꿀 때 써요.\n[바꾸기]를 누르고 새 키를 누르면 바로 보이고(메뉴·툴팁·오늘 판), [저장]해야 남아요.\n겹치는 키와 복사·붙여넣기 같은 Windows·필수 키는 막아 둬요.") };
             intro.SetBounds(16, 12, 628, 62);
             Controls.Add(intro);
             int y = 82;
@@ -270,16 +270,16 @@ namespace KanKan
                 name.SetBounds(16, y + 1, 250, 40);
                 var key = new Label { TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
                 key.SetBounds(270, y + 4, 156, 32);
-                var change = new RoundedButton { Text = "바꾸기", AccessibleName = s.Name + " 단축키 바꾸기" };
+                var change = new RoundedButton { Text = L.T("바꾸기"), AccessibleName = s.Name + L.T(" 단축키 바꾸기") };
                 change.SetBounds(430, y + 6, 90, 28);
                 change.Click += delegate
                 {
                     using (var capture = new KeyCaptureDialog(s.Id))
                         if (capture.ShowDialog(this) == DialogResult.OK) Apply(s.Id, capture.Chosen);
                 };
-                var back = new RoundedButton { Text = "기본값", AccessibleName = s.Name + " 단축키 기본값" };
+                var back = new RoundedButton { Text = L.T("기본값"), AccessibleName = s.Name + L.T(" 단축키 기본값") };
                 back.SetBounds(526, y + 6, 118, 28);
-                back.Text = "기본 " + Shortcuts.KeyText(s.Default);
+                back.Text = L.T("기본 ") + Shortcuts.KeyText(s.Default);
                 back.Click += delegate { Apply(s.Id, s.Default); };
                 KeyLabels[s.Id] = key;
                 Controls.AddRange(new Control[] { name, key, change, back });
@@ -287,10 +287,10 @@ namespace KanKan
             }
             Result.UseMnemonic = false;
             Result.SetBounds(16, y + 6, 628, 24);
-            var all = new RoundedButton { Text = "모두 기본값으로" }; all.SetBounds(16, y + 36, 170, 36);
-            all.Click += delegate { Shortcuts.ResetAll(); changed(); ShowKeys(); Result.Text = "모두 처음 단축키로 되돌렸어요."; };
-            var store = new RoundedButton { Text = "저장", DialogResult = DialogResult.OK, Kind = Kind.Primary }; store.SetBounds(430, y + 36, 104, 36);
-            var close = new RoundedButton { Text = "취소", DialogResult = DialogResult.Cancel }; close.SetBounds(540, y + 36, 104, 36);
+            var all = new RoundedButton { Text = L.T("모두 기본값으로") }; all.SetBounds(16, y + 36, 170, 36);
+            all.Click += delegate { Shortcuts.ResetAll(); changed(); ShowKeys(); Result.Text = L.T("모두 처음 단축키로 되돌렸어요."); };
+            var store = new RoundedButton { Text = L.T("저장"), DialogResult = DialogResult.OK, Kind = Kind.Primary }; store.SetBounds(430, y + 36, 104, 36);
+            var close = new RoundedButton { Text = L.T("취소"), DialogResult = DialogResult.Cancel }; close.SetBounds(540, y + 36, 104, 36);
             Controls.AddRange(new Control[] { Result, all, store, close });
             string was = Shortcuts.Snapshot();
             SaveAsk.Attach(this, close, () => Shortcuts.Snapshot() != was);
@@ -307,9 +307,9 @@ namespace KanKan
         {
             Shortcut s = Shortcuts.Get(id);
             string reason = Shortcuts.Set(id, key);
-            if (reason != null) { Result.Text = "⚠ 못 바꿨어요: " + reason; return false; }
+            if (reason != null) { Result.Text = L.T("⚠ 못 바꿨어요: ") + reason; return false; }
             changed(); ShowKeys();
-            Result.Text = "「" + s.Name + "」 → " + (key == Keys.None ? "단축키 없음" : Shortcuts.KeyText(key));
+            Result.Text = "「" + s.Name + "」 → " + (key == Keys.None ? L.T("단축키 없음") : Shortcuts.KeyText(key));
             return true;
         }
 
@@ -318,7 +318,7 @@ namespace KanKan
             foreach (Shortcut s in Shortcuts.All)
             {
                 KeyLabels[s.Id].Font = s.Keys == Keys.None ? Font : mono;   // C안: 키 이름은 Consolas
-                KeyLabels[s.Id].Text = s.Keys == Keys.None ? "없음" : Shortcuts.KeyText(s.Keys);
+                KeyLabels[s.Id].Text = s.Keys == Keys.None ? L.T("없음") : Shortcuts.KeyText(s.Keys);
             }
         }
     }
