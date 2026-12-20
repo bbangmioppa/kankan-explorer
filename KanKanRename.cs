@@ -1,4 +1,4 @@
-// 칸칸 '이름 한꺼번에 바꾸기' (12/2)
+// 칸칸 '이름 한꺼번에 바꾸기'
 // ① 찾을 글자→바꿀 글자  ② 번호 다시 매기기(시작 번호·자릿수·앞/뒤)
 // 지우기 없음. 미리 보기 표 → 실행 → 기록 파일(data\rename-logs)로 한 번에 되돌리기.
 // 안전 장치(12/2 검토 반영):
@@ -37,6 +37,16 @@ namespace KanKan
         public int Start = 1, Digits = 3;
         public bool NumberFirst;         // true = 번호가 이름 앞, false = 뒤
         public bool BlockOnConflict;     // true = 같은 이름이면 막기, false = 번호 붙이기
+        public bool DateMode;            // true = 수정한 날짜를 이름 앞에 붙이기(찾기·번호 설정은 안 씀)
+        public bool DateParen;           // 날짜 모양: false = 20261217_1430 , true = 20261217(14시)
+        public bool RuleMode;            // true = 사업명·날짜·번호 넣기
+        public string RulePrefix = "";   // 앞에 넣을 글자 (예: 사업명_)
+        public string RuleSuffix = "";   // 뒤에 넣을 글자 (예: _최종)
+        public int RuleDateKind;         // 0 = 없음, 1 = 오늘 날짜, 2 = 파일 수정일
+        public bool RuleDateFront = true;// true = 날짜를 이름 앞, false = 뒤
+        public bool RuleDateTime;        // false = yyyyMMdd, true = yyyyMMdd_HHmm
+        public bool RuleUseSeq;          // true = 순번 넣기
+        public bool RuleSeqFront;        // true = 순번을 이름 앞, false = 뒤
     }
 
     internal sealed class RenamePlan
@@ -45,6 +55,7 @@ namespace KanKan
         public string State = "";        // 화면에 보일 상태 글
         public bool Skip;                // 바뀌는 게 없음
         public bool Error;               // 이 줄 때문에 실행 못 함
+        public bool DateSkip;            // 이미 날짜로 시작해서 건너뜀
     }
 
     // 기록 한 줄(한 파일)
@@ -144,6 +155,23 @@ namespace KanKan
             return Regex.Replace(text, Regex.Escape(o.Find), o.Repl.Replace("$", "$$"), o.CaseSensitive ? RegexOptions.None : RegexOptions.IgnoreCase);
         }
 
+        // 이름이 8자리 숫자(날짜)로 시작하나? 예: 20261217_사진 → true, 202612170_a → false
+        internal static bool StartsWithDate(string name)
+        {
+            if (name.Length < 8) return false;
+            for (int k = 0; k < 8; k++) if (name[k] < '0' || name[k] > '9') return false;
+            return name.Length == 8 || name[8] < '0' || name[8] > '9';
+        }
+
+        // 수정한 날짜 글자: 20261217_1430 또는 20261217(14시)
+        internal static string DateStamp(DateTime t, bool paren)
+        {
+            return paren ? t.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + "(" + t.ToString("HH", CultureInfo.InvariantCulture) + "시" + ")"
+                         : t.ToString("yyyyMMdd_HHmm", CultureInfo.InvariantCulture);
+        }
+
+        internal static DateTime? NowOverride;   // 점검용: 오늘 날짜 고정
+
         private static bool Exists(string p) { return !String.IsNullOrEmpty(p) && (File.Exists(p) || Directory.Exists(p)); }
 
         // 미리 보기 계획 만들기 (파일은 건드리지 않음). paths 순서대로 번호를 매긴다.
@@ -153,15 +181,54 @@ namespace KanKan
             var sel = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string p in paths) sel.Add(p.TrimEnd('\\'));
             int digits = Math.Max(1, Math.Min(9, o.Digits));
+            DateTime now = NowOverride ?? DateTime.Now;
             for (int i = 0; i < paths.Length; i++)
             {
                 string p = paths[i].TrimEnd('\\');
                 var pl = new RenamePlan { Old = p, OldName = Path.GetFileName(p) };
                 bool isDir = Directory.Exists(p);
-                string ext = (isDir || o.WithExt) ? "" : Path.GetExtension(pl.OldName);
+                string ext = (isDir || (!o.RuleMode && o.WithExt)) ? "" : Path.GetExtension(pl.OldName);
                 string stem = pl.OldName.Substring(0, pl.OldName.Length - ext.Length);
                 string ns;
-                if (o.NumberMode)
+                bool dateSkip = false;
+                if (o.RuleMode)
+                {
+                    string dateText = "";
+                    if (o.RuleDateKind == 1 || o.RuleDateKind == 2)
+                    {
+                        DateTime dt = now;
+                        if (o.RuleDateKind == 2)
+                        {
+                            try { dt = isDir ? Directory.GetLastWriteTime(p) : File.GetLastWriteTime(p); } catch { dt = now; }
+                        }
+                        dateText = o.RuleDateTime
+                            ? dt.ToString("yyyyMMdd_HHmm", CultureInfo.InvariantCulture)
+                            : dt.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+                    }
+                    string seqText = o.RuleUseSeq
+                        ? (o.Start + i).ToString("D" + digits, CultureInfo.InvariantCulture)
+                        : "";
+                    var sb = new StringBuilder();
+                    if (!String.IsNullOrEmpty(o.RulePrefix)) sb.Append(o.RulePrefix);
+                    if (dateText.Length > 0 && o.RuleDateFront) sb.Append(dateText).Append('_');
+                    if (seqText.Length > 0 && o.RuleSeqFront) sb.Append(seqText).Append('_');
+                    sb.Append(stem);
+                    if (dateText.Length > 0 && !o.RuleDateFront) sb.Append('_').Append(dateText);
+                    if (seqText.Length > 0 && !o.RuleSeqFront) sb.Append('_').Append(seqText);
+                    if (!String.IsNullOrEmpty(o.RuleSuffix)) sb.Append(o.RuleSuffix);
+                    ns = sb.ToString();
+                }
+                else if (o.DateMode)
+                {
+                    if (StartsWithDate(pl.OldName)) { ns = stem; dateSkip = true; }
+                    else
+                    {
+                        DateTime mt;
+                        try { mt = isDir ? Directory.GetLastWriteTime(p) : File.GetLastWriteTime(p); } catch { mt = now; }
+                        ns = DateStamp(mt, o.DateParen) + "_" + stem;
+                    }
+                }
+                else if (o.NumberMode)
                 {
                     string num = (o.Start + i).ToString("D" + digits, CultureInfo.InvariantCulture);
                     string b = o.Base.Length > 0 ? o.Base : stem;
@@ -169,24 +236,25 @@ namespace KanKan
                 }
                 else ns = Replace(stem, o);
                 pl.NewName = ns + ext;
+                if (dateSkip) pl.DateSkip = true;
                 plans.Add(pl);
             }
             // 1) 안 바뀌는 것·고른 것끼리 겹침·이름 검사
             var staying = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (RenamePlan pl in plans)
             {
-                if (String.Equals(pl.NewName, pl.OldName, StringComparison.Ordinal)) { pl.Skip = true; pl.State = L.T("그대로"); staying.Add(pl.Old); continue; }
+                if (String.Equals(pl.NewName, pl.OldName, StringComparison.Ordinal)) { pl.Skip = true; pl.State = pl.DateSkip ? L.T("건너뜀 · 이미 날짜 있음") : L.T("그대로"); staying.Add(pl.Old); continue; }
                 string why = BadNameReason(pl.NewName);
-                if (why != null) { pl.Error = true; pl.State = "⚠ " + why; continue; }
+                if (why != null) { pl.Error = true; pl.State = L.T("⚠ 경고: ") + why; continue; }
                 pl.NewPath = Path.Combine(Path.GetDirectoryName(pl.Old), pl.NewName);
-                if (ProtectedFolders.IsBlocked(pl.NewPath)) { pl.Error = true; pl.State = L.T("⚠ 보호 이름(쓸 수 없음)"); }
+                if (ProtectedFolders.IsBlocked(pl.NewPath)) { pl.Error = true; pl.State = L.T("⚠ 경고: 보호 이름(쓸 수 없음)"); }
             }
             foreach (RenamePlan pl in plans)
             {
                 if (pl.Skip) continue;
                 foreach (string other in sel)
                     if (!String.Equals(other, pl.Old, StringComparison.OrdinalIgnoreCase) && pl.Old.StartsWith(other + "\\", StringComparison.OrdinalIgnoreCase))
-                    { pl.Error = true; pl.State = L.T("⚠ 위 폴더도 같이 골랐어요"); break; }
+                    { pl.Error = true; pl.State = L.T("⚠ 경고: 위 폴더도 같이 골랐어요"); break; }
             }
             // 2) 같은 이름 충돌 정리 (고른 순서대로)
             var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -199,13 +267,13 @@ namespace KanKan
                 int n = 1;
                 while (taken.Contains(target) || (Exists(target) && !sel.Contains(target)))
                 {
-                    if (o.BlockOnConflict) { pl.Error = true; pl.State = L.T("⚠ 같은 이름이 있어요(막음)"); break; }
+                    if (o.BlockOnConflict) { pl.Error = true; pl.State = L.T("⚠ 경고: 같은 이름이 있어요(막음)"); break; }
                     n++;
-                    string ext = (Directory.Exists(pl.Old) || o.WithExt) ? "" : Path.GetExtension(pl.NewName);
+                    string ext = (Directory.Exists(pl.Old) || (!o.RuleMode && o.WithExt)) ? "" : Path.GetExtension(pl.NewName);
                     string stem = pl.NewName.Substring(0, pl.NewName.Length - ext.Length);
                     target = Path.Combine(Path.GetDirectoryName(pl.Old), stem + " (" + n + ")" + ext);
                     changed = true;
-                    if (n > 9999) { pl.Error = true; pl.State = L.T("⚠ 번호를 못 붙여요"); break; }
+                    if (n > 9999) { pl.Error = true; pl.State = L.T("⚠ 경고: 번호를 못 붙여요"); break; }
                 }
                 if (pl.Error) continue;
                 taken.Add(target);
@@ -213,7 +281,7 @@ namespace KanKan
                 else pl.State = L.T("바뀜");
                 // 3) 경로 길이(새 경로·임시 경로) — 넘으면 이 줄은 실행 안 함
                 string lw = LengthReason(pl.Old, pl.NewPath, Directory.Exists(pl.Old));
-                if (lw != null) { pl.Error = true; pl.State = "⚠ " + lw; }
+                if (lw != null) { pl.Error = true; pl.State = L.T("⚠ 경고: ") + lw; }
             }
             return plans;
         }
@@ -915,42 +983,202 @@ namespace KanKan
         }
     }
 
+    // 자주 쓰는 이름 바꾸기 규칙을 이름 붙여 저장·불러오기 (data\rename_presets.tsv)
+    internal static class RenamePresetStore
+    {
+        internal static string FilePath { get { return Path.Combine(Store.Dir, "rename_presets.tsv"); } }
+
+        private static string Esc(string s)
+        {
+            if (String.IsNullOrEmpty(s)) return "";
+            return s.Replace("\\", "\\\\").Replace("\t", "\\t").Replace("\r", "\\r").Replace("\n", "\\n");
+        }
+
+        private static string Unesc(string s)
+        {
+            if (String.IsNullOrEmpty(s)) return "";
+            var sb = new StringBuilder(s.Length);
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (s[i] == '\\' && i + 1 < s.Length)
+                {
+                    char n = s[++i];
+                    if (n == 't') sb.Append('\t');
+                    else if (n == 'r') sb.Append('\r');
+                    else if (n == 'n') sb.Append('\n');
+                    else if (n == '\\') sb.Append('\\');
+                    else { sb.Append('\\'); sb.Append(n); }
+                }
+                else sb.Append(s[i]);
+            }
+            return sb.ToString();
+        }
+
+        private static string Serialize(string name, RenameOptions o)
+        {
+            Func<bool, string> b = v => v ? "1" : "0";
+            return String.Join("\t", new[]
+            {
+                "P1", Esc(name),
+                b(o.RuleMode), b(o.NumberMode), b(o.DateMode), b(o.DateParen),
+                Esc(o.Find), Esc(o.Repl), b(o.CaseSensitive), b(o.WithExt),
+                Esc(o.Base), o.Start.ToString(CultureInfo.InvariantCulture), o.Digits.ToString(CultureInfo.InvariantCulture),
+                b(o.NumberFirst), b(o.BlockOnConflict),
+                Esc(o.RulePrefix), Esc(o.RuleSuffix),
+                o.RuleDateKind.ToString(CultureInfo.InvariantCulture), b(o.RuleDateFront), b(o.RuleDateTime),
+                b(o.RuleUseSeq), b(o.RuleSeqFront)
+            });
+        }
+
+        private static bool TryParse(string line, out string name, out RenameOptions opt)
+        {
+            name = null; opt = null;
+            if (String.IsNullOrEmpty(line)) return false;
+            string[] c = line.Split('\t');
+            if (c.Length < 22 || c[0] != "P1") return false;
+            Func<string, bool> bit = s => { if (s != "0" && s != "1") throw new FormatException(); return s == "1"; };
+            try
+            {
+                string nm = Unesc(c[1]).Trim();
+                if (nm.Length == 0) return false;
+                int start = Int32.Parse(c[11], CultureInfo.InvariantCulture);
+                int digits = Int32.Parse(c[12], CultureInfo.InvariantCulture);
+                int dk = Int32.Parse(c[17], CultureInfo.InvariantCulture);
+                if (start < 0 || start > 999999 || digits < 1 || digits > 9 || dk < 0 || dk > 2) return false;
+                opt = new RenameOptions
+                {
+                    RuleMode = bit(c[2]), NumberMode = bit(c[3]), DateMode = bit(c[4]), DateParen = bit(c[5]),
+                    Find = Unesc(c[6]), Repl = Unesc(c[7]), CaseSensitive = bit(c[8]), WithExt = bit(c[9]),
+                    Base = Unesc(c[10]), Start = start, Digits = digits,
+                    NumberFirst = bit(c[13]), BlockOnConflict = bit(c[14]),
+                    RulePrefix = Unesc(c[15]), RuleSuffix = Unesc(c[16]),
+                    RuleDateKind = dk, RuleDateFront = bit(c[18]), RuleDateTime = bit(c[19]),
+                    RuleUseSeq = bit(c[20]), RuleSeqFront = bit(c[21])
+                };
+                name = nm;
+                return true;
+            }
+            catch { return false; }
+        }
+
+        internal static List<KeyValuePair<string, RenameOptions>> LoadAll()
+        {
+            var res = new List<KeyValuePair<string, RenameOptions>>();
+            try
+            {
+                if (!File.Exists(FilePath)) return res;
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string line in File.ReadAllLines(FilePath, Encoding.UTF8))
+                {
+                    string nm; RenameOptions opt;
+                    if (TryParse(line, out nm, out opt) && seen.Add(nm))
+                        res.Add(new KeyValuePair<string, RenameOptions>(nm, opt));
+                }
+            }
+            catch { }
+            return res;
+        }
+
+        private static void WriteAll(List<KeyValuePair<string, RenameOptions>> list)
+        {
+            var lines = new List<string>(list.Count);
+            foreach (var kv in list) lines.Add(Serialize(kv.Key, kv.Value));
+            Store.SafeWrite(FilePath, lines);
+        }
+
+        internal static bool Save(string name, RenameOptions opt)
+        {
+            if (name == null || opt == null) return false;
+            string nm = name.Trim();
+            if (nm.Length == 0) return false;
+            if (nm.Length > 40) nm = nm.Substring(0, 40).Trim();
+            if (nm.Length == 0) return false;
+            var list = LoadAll();
+            int idx = list.FindIndex(kv => String.Equals(kv.Key, nm, StringComparison.OrdinalIgnoreCase));
+            var entry = new KeyValuePair<string, RenameOptions>(nm, opt);
+            if (idx >= 0) list[idx] = entry; else list.Add(entry);
+            WriteAll(list);
+            return true;
+        }
+
+        internal static bool Delete(string name)
+        {
+            if (String.IsNullOrEmpty(name)) return false;
+            string nm = name.Trim();
+            var list = LoadAll();
+            int removed = list.RemoveAll(kv => String.Equals(kv.Key, nm, StringComparison.OrdinalIgnoreCase));
+            if (removed == 0) return false;
+            WriteAll(list);
+            return true;
+        }
+
+        internal static RenameOptions Find(string name)
+        {
+            if (String.IsNullOrEmpty(name)) return null;
+            string nm = name.Trim();
+            foreach (var kv in LoadAll())
+                if (String.Equals(kv.Key, nm, StringComparison.OrdinalIgnoreCase)) return kv.Value;
+            return null;
+        }
+    }
+
     internal sealed class RenameDialog : Form
     {
         private readonly string[] paths;
-        private readonly RadioButton rbFind = new RadioButton { Text = L.T("찾아서 바꾸기"), AutoSize = true, Checked = true, Left = 12, Top = 10 };
-        private readonly RadioButton rbNum = new RadioButton { Text = L.T("번호 다시 매기기"), AutoSize = true, Left = 160, Top = 10 };
-        private readonly Panel findPanel = new Panel { Left = 0, Top = 38, Width = 760, Height = 56 };
-        private readonly Panel numPanel = new Panel { Left = 0, Top = 38, Width = 760, Height = 56, Visible = false };
+        private readonly RadioButton rbFind = new RadioButton { Text = L.T("찾아서 바꾸기"), AutoSize = true, Checked = true, Margin = new Padding(0, 3, 14, 0) };
+        private readonly RadioButton rbRule = new RadioButton { Text = L.T("사업명·날짜·번호"), AutoSize = true, Margin = new Padding(0, 3, 14, 0) };
+        private readonly RadioButton rbNum = new RadioButton { Text = L.T("번호 다시 매기기"), AutoSize = true, Margin = new Padding(0, 3, 14, 0) };
+        private readonly RadioButton rbDate = new RadioButton { Text = L.T("수정한 날짜 앞에 붙이기"), AutoSize = true, Margin = new Padding(0, 3, 8, 0) };
+        private readonly Panel findPanel = new Panel { Left = 0, Top = 36, Width = 840, Height = 82 };
+        private readonly Panel rulePanel = new Panel { Left = 0, Top = 36, Width = 840, Height = 82, Visible = false };
+        private readonly Panel numPanel = new Panel { Left = 0, Top = 36, Width = 840, Height = 82, Visible = false };
+        private readonly Panel datePanel = new Panel { Left = 0, Top = 36, Width = 840, Height = 82, Visible = false };
+        private readonly RadioButton rbDateUnd = new RadioButton { Text = "20261217_1430", AutoSize = true, Checked = true, Left = 0, Top = 0 };
+        private readonly RadioButton rbDateParen = new RadioButton { Text = L.T("20261217(14시)"), AutoSize = true, Left = 150, Top = 0 };
         private readonly TextBox tbFind = new TextBox { Left = 84, Top = 4, Width = 200 };
-        private readonly TextBox tbRepl = new TextBox { Left = 372, Top = 4, Width = 200 };
+        private readonly TextBox tbRepl = new TextBox { Left = 382, Top = 4, Width = 200 };
         private readonly CheckBox cbCase = new CheckBox { Text = L.T("대소문자 구분"), AutoSize = true, Left = 84, Top = 32 };
-        private readonly CheckBox cbExt = new CheckBox { Text = L.T("확장자도 같이 바꾸기"), AutoSize = true, Left = 220, Top = 32 };
+        private readonly CheckBox cbExt = new CheckBox { Text = L.T("확장자도 같이 바꾸기"), AutoSize = true, Left = 240, Top = 32 };
+        private readonly TextBox tbRulePrefix = new TextBox { Width = 140, Margin = new Padding(2, 2, 10, 0) };
+        private readonly TextBox tbRuleSuffix = new TextBox { Width = 128, Margin = new Padding(2, 2, 10, 0) };
+        private readonly ComboBox cbRuleDate = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = 114, Margin = new Padding(2, 1, 6, 0) };
+        private readonly ComboBox cbRuleDatePos = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = 84, Margin = new Padding(0, 1, 8, 0) };
+        private readonly CheckBox cbRuleDateTime = new CheckBox { Text = L.T("시간 포함"), AutoSize = true, Margin = new Padding(0, 4, 4, 0) };
+        private readonly CheckBox cbRuleSeq = new CheckBox { Text = L.T("순번 넣기"), AutoSize = true, Margin = new Padding(0, 4, 10, 0) };
+        private readonly NumericUpDown nudRuleStart = new NumericUpDown { Width = 70, Minimum = 0, Maximum = 999999, Value = 1, Margin = new Padding(2, 2, 10, 0) };
+        private readonly NumericUpDown nudRuleDigits = new NumericUpDown { Width = 52, Minimum = 1, Maximum = 9, Value = 3, Margin = new Padding(2, 2, 10, 0) };
+        private readonly ComboBox cbRuleSeqPos = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = 86, Margin = new Padding(2, 1, 6, 0) };
         private readonly TextBox tbBase = new TextBox { Left = 12, Top = 26, Width = 220 };
         private readonly NumericUpDown nudStart = new NumericUpDown { Left = 256, Top = 26, Width = 70, Minimum = 0, Maximum = 999999, Value = 1 };
         private readonly NumericUpDown nudDigits = new NumericUpDown { Left = 348, Top = 26, Width = 50, Minimum = 1, Maximum = 9, Value = 3 };
         private readonly RadioButton rbBack = new RadioButton { Text = L.T("이름 뒤"), AutoSize = true, Checked = true, Left = 420, Top = 26 };
-        private readonly RadioButton rbFront = new RadioButton { Text = L.T("이름 앞"), AutoSize = true, Left = 500, Top = 26 };
-        private readonly RadioButton rbAuto = new RadioButton { Text = L.T("같은 이름이면 번호 붙이기"), AutoSize = true, Checked = true, Left = 150, Top = 100 };
-        private readonly RadioButton rbBlock = new RadioButton { Text = L.T("막기"), AutoSize = true, Left = 340, Top = 100 };
+        private readonly RadioButton rbFront = new RadioButton { Text = L.T("이름 앞"), AutoSize = true, Left = 510, Top = 26 };
+        private readonly RadioButton rbAuto = new RadioButton { Text = L.T("같은 이름이면 번호 붙이기"), AutoSize = true, Checked = true, Left = 0, Top = 0 };
+        private readonly RadioButton rbBlock = new RadioButton { Text = L.T("막기"), AutoSize = true, Left = 215, Top = 0 };
+        private readonly ComboBox cbPreset = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = 165, Margin = new Padding(2, 4, 6, 0) };
+        private readonly RoundedButton btnPresetLoad = new RoundedButton { Text = L.T("불러오기"), Width = 84, Height = 28, Margin = new Padding(0, 2, 4, 0), Enabled = false };
+        private readonly RoundedButton btnPresetSave = new RoundedButton { Text = L.T("프리셋 저장"), Width = 114, Height = 28, Margin = new Padding(0, 2, 4, 0) };
+        private readonly RoundedButton btnPresetDel = new RoundedButton { Text = L.T("빼기"), Width = 82, Height = 28, Margin = new Padding(0, 2, 10, 0), Enabled = false };
         private readonly ListView list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true };
-        private readonly Label status = new Label { Dock = DockStyle.Top, Height = 44, Padding = new Padding(8, 4, 8, 0) };
-        private readonly RoundedButton run = new RoundedButton { Text = L.T("실행"), Width = 96, Height = 36, Enabled = false, Kind = Kind.Primary };
+        private readonly Label status = new Label { Dock = DockStyle.Top, Height = 48, Padding = new Padding(8, 4, 8, 0) };
+        private readonly RoundedButton run = new RoundedButton { Text = L.T("바꾸기"), Width = 104, Height = 36, Enabled = false, Kind = Kind.Primary };
         private readonly RoundedButton undo = new RoundedButton { Text = L.T("되돌리기"), Width = 112, Height = 36 };
         private readonly RoundedButton close = new RoundedButton { Text = L.T("닫기"), Width = 88, Height = 36 };
-        internal readonly RoundedButton again = new RoundedButton { Text = L.T("지난번 규칙 다시"), Width = 140, Height = 30, Left = 290, Top = 5, Enabled = false };
-        private readonly Label againHint = new Label { Text = L.T("한 번 실행하면 켜져요"), AutoSize = true, Left = 436, Top = 12 };
+        internal readonly RoundedButton again = new RoundedButton { Text = L.T("지난번 규칙 다시"), Width = 148, Height = 28, Margin = new Padding(0, 2, 6, 0), Enabled = false };
+        private readonly Label againHint = new Label { Text = L.T("한 번 바꾸면 켜져요"), AutoSize = true, Margin = new Padding(0, 8, 0, 0) };
         private readonly ToolTip tips = new ToolTip { AutoPopDelay = 20000 };
         private readonly ProgressBar bar = new ProgressBar { Width = 220, Height = 20, Visible = false, Margin = new Padding(8, 8, 8, 0) };
         private readonly System.Windows.Forms.Timer debounce = new System.Windows.Forms.Timer { Interval = 250 };   // 입력 멈추면 계산
         private List<RenamePlan> plans = new List<RenamePlan>();
         private int gen;
-        private bool busy, protectChecked;
+        private bool busy, protectChecked, updatingPresets;
         private string protectWhy;
         internal bool Quiet;                         // 점검용: 확인·결과 창 없이
         internal volatile bool PreviewReady;
         internal volatile RenameRunResult LastRun;
         internal volatile RenameUndoResult LastUndo;
+
+        protected override bool ShowWithoutActivation { get { return Quiet; } }
 
         internal RenameDialog(string[] selected)
         {
@@ -959,17 +1187,53 @@ namespace KanKan
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(760, 560);
-            MinimumSize = new Size(640, 480);
-            list.Columns.Add(L.T("지금 이름"), 270);
-            list.Columns.Add(L.T("→ 새 이름"), 300);
-            list.Columns.Add(L.T("상태"), 160);
+            ClientSize = new Size(840, 620);
+            MinimumSize = new Size(760, 520);
+            try { typeof(ListView).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(list, true, null); } catch { }
+            list.OwnerDraw = true;
+            list.DrawColumnHeader += delegate(object sender, DrawListViewColumnHeaderEventArgs e) { e.DrawDefault = true; };
+            list.DrawSubItem += DrawPreviewName;
+            list.Columns.Add(L.T("지금 이름"), 285);
+            list.Columns.Add(L.T("→ 새 이름"), 305);
+            list.Columns.Add(L.T("상태"), 215);
 
+            // 1) 찾아서 바꾸기
             findPanel.Controls.Add(new Label { Text = L.T("찾을 글자"), AutoSize = true, Left = 12, Top = 8 });
             findPanel.Controls.Add(tbFind);
-            findPanel.Controls.Add(new Label { Text = L.T("바꿀 글자"), AutoSize = true, Left = 300, Top = 8 });
+            findPanel.Controls.Add(new Label { Text = L.T("바꿀 글자"), AutoSize = true, Left = 304, Top = 8 });
             findPanel.Controls.Add(tbRepl);
             findPanel.Controls.Add(cbCase); findPanel.Controls.Add(cbExt);
+            findPanel.Controls.Add(new Label { Text = L.T("언제 쓰나요: 여러 파일 이름에서 특정 글자만 한꺼번에 고칠 때예요."), AutoSize = true, Left = 12, Top = 58 });
+
+            // 2) 사업명·날짜·번호 넣기
+            cbRuleDate.Items.AddRange(new object[] { L.T("없음"), L.T("오늘 날짜"), L.T("파일 수정일") });
+            cbRuleDate.SelectedIndex = 0;
+            cbRuleDatePos.Items.AddRange(new object[] { L.T("이름 앞"), L.T("이름 뒤") });
+            cbRuleDatePos.SelectedIndex = 0;
+            cbRuleSeqPos.Items.AddRange(new object[] { L.T("이름 뒤"), L.T("이름 앞") });
+            cbRuleSeqPos.SelectedIndex = 0;
+            var ruleRow1 = new FlowLayoutPanel { Left = 8, Top = 2, Width = 824, Height = 28, WrapContents = false };
+            ruleRow1.Controls.Add(new Label { Text = L.T("앞 글자"), AutoSize = true, Margin = new Padding(4, 6, 2, 0) });
+            ruleRow1.Controls.Add(tbRulePrefix);
+            ruleRow1.Controls.Add(new Label { Text = L.T("뒤 글자"), AutoSize = true, Margin = new Padding(0, 6, 2, 0) });
+            ruleRow1.Controls.Add(tbRuleSuffix);
+            ruleRow1.Controls.Add(new Label { Text = L.T("날짜"), AutoSize = true, Margin = new Padding(0, 6, 2, 0) });
+            ruleRow1.Controls.Add(cbRuleDate);
+            ruleRow1.Controls.Add(cbRuleDatePos);
+            ruleRow1.Controls.Add(cbRuleDateTime);
+            var ruleRow2 = new FlowLayoutPanel { Left = 8, Top = 31, Width = 824, Height = 28, WrapContents = false };
+            ruleRow2.Controls.Add(cbRuleSeq);
+            ruleRow2.Controls.Add(new Label { Text = L.T("시작 번호"), AutoSize = true, Margin = new Padding(0, 6, 2, 0) });
+            ruleRow2.Controls.Add(nudRuleStart);
+            ruleRow2.Controls.Add(new Label { Text = L.T("자릿수"), AutoSize = true, Margin = new Padding(0, 6, 2, 0) });
+            ruleRow2.Controls.Add(nudRuleDigits);
+            ruleRow2.Controls.Add(new Label { Text = L.T("순번 자리"), AutoSize = true, Margin = new Padding(0, 6, 2, 0) });
+            ruleRow2.Controls.Add(cbRuleSeqPos);
+            rulePanel.Controls.Add(ruleRow1);
+            rulePanel.Controls.Add(ruleRow2);
+            rulePanel.Controls.Add(new Label { Text = L.T("언제 쓰나요: 사업명·오늘이나 수정 날짜·순번을 이름 앞뒤에 한 번에 붙일 때예요."), AutoSize = true, Left = 12, Top = 60 });
+
+            // 3) 번호 다시 매기기
             numPanel.Controls.Add(new Label { Text = L.T("이름 (비우면 지금 이름 그대로)"), AutoSize = true, Left = 12, Top = 6 });
             numPanel.Controls.Add(tbBase);
             numPanel.Controls.Add(new Label { Text = L.T("시작 번호"), AutoSize = true, Left = 256, Top = 6 });
@@ -978,28 +1242,103 @@ namespace KanKan
             numPanel.Controls.Add(nudDigits);
             numPanel.Controls.Add(new Label { Text = L.T("번호 자리"), AutoSize = true, Left = 420, Top = 6 });
             numPanel.Controls.Add(rbBack); numPanel.Controls.Add(rbFront);
+            numPanel.Controls.Add(new Label { Text = L.T("언제 쓰나요: 파일 이름을 통째로 맞추고 001, 002처럼 순번을 새로 매길 때예요."), AutoSize = true, Left = 12, Top = 58 });
 
-            var top = new Panel { Dock = DockStyle.Top, Height = 130 };
-            top.Controls.Add(rbFind); top.Controls.Add(rbNum);
-            top.Controls.Add(findPanel); top.Controls.Add(numPanel);
-            top.Controls.Add(new Label { Text = L.T("이름이 겹치면"), AutoSize = true, Left = 12, Top = 102 });
+            // 4) 수정한 날짜 앞에 붙이기
+            datePanel.Controls.Add(new Label { Text = L.T("날짜 모양"), AutoSize = true, Left = 12, Top = 6 });
+            var dateFmt = new Panel { Left = 96, Top = 2, Width = 340, Height = 24 };   // 날짜 모양 단추는 따로 한 묶음
+            dateFmt.Controls.Add(rbDateUnd); dateFmt.Controls.Add(rbDateParen);
+            datePanel.Controls.Add(dateFmt);
+            datePanel.Controls.Add(new Label
+            {
+                Text = L.T("언제 쓰나요: 사진·문서를 마지막으로 고친 날짜순으로 정리할 때예요.\n어떻게 쓰나요: 이름 앞에 고친 날짜가 붙고, 이미 날짜로 시작하는 이름은 건너뛰어요."),
+                AutoSize = false, Left = 12, Top = 28, Width = 816, Height = 44
+            });
+
+            var top = new Panel { Dock = DockStyle.Top, Height = 194 };
+            var modeRow = new FlowLayoutPanel { Left = 10, Top = 6, Width = 820, Height = 28, WrapContents = false };
+            modeRow.Controls.Add(rbFind); modeRow.Controls.Add(rbRule); modeRow.Controls.Add(rbNum); modeRow.Controls.Add(rbDate);
+            top.Controls.Add(modeRow);
+            top.Controls.Add(findPanel); top.Controls.Add(rulePanel); top.Controls.Add(numPanel); top.Controls.Add(datePanel);
+
+            top.Controls.Add(new Label { Text = L.T("이름이 겹치면"), AutoSize = true, Left = 12, Top = 126 });
             // 라디오 단추는 같은 판에 있으면 한 묶음: '겹치면' 선택이 '바꾸는 방법' 선택을 풀지 않게 판을 따로 둔다
-            var dupPanel = new Panel { Left = 150, Top = 100, Width = 300, Height = 28 };
-            rbAuto.Left = 0; rbBlock.Left = 190; rbAuto.Top = rbBlock.Top = 0;
+            var dupPanel = new Panel { Left = 150, Top = 124, Width = 340, Height = 26 };
             dupPanel.Controls.Add(rbAuto); dupPanel.Controls.Add(rbBlock);
             top.Controls.Add(dupPanel);
-            top.Controls.Add(again); top.Controls.Add(againHint);
-            string againTip = L.T("지난번에 실행한 규칙(찾을 글자·바꿀 글자·번호 설정)을 다시 채워요.\n예: 지난주 사진 정리 때와 같은 규칙으로 또 바꿀 때.\n채우기만 해요. 이름은 [실행]을 눌러야 바뀌어요.");
+
+            var presetRow = new FlowLayoutPanel { Left = 8, Top = 154, Width = 824, Height = 36, WrapContents = false };
+            presetRow.Controls.Add(new Label { Text = L.T("프리셋"), AutoSize = true, Margin = new Padding(4, 8, 4, 0) });
+            presetRow.Controls.Add(cbPreset);
+            presetRow.Controls.Add(btnPresetLoad);
+            presetRow.Controls.Add(btnPresetSave);
+            presetRow.Controls.Add(btnPresetDel);
+            presetRow.Controls.Add(again);
+            presetRow.Controls.Add(againHint);
+            top.Controls.Add(presetRow);
+
+            // 마우스 올림 설명(언제·어떻게 쓰는지, 해요체)
+            tips.SetToolTip(rbFind, L.T("파일 이름 속 특정 글자를 다른 글자로 한 번에 바꿔요."));
+            tips.SetToolTip(rbRule, L.T("사업명·오늘/수정 날짜·순번을 이름 앞이나 뒤에 한 번에 붙여요."));
+            tips.SetToolTip(rbNum, L.T("여러 파일에 새 이름과 순번을 차례대로 매겨요."));
+            tips.SetToolTip(rbDate, L.T("마지막으로 고친 날짜를 이름 앞에 붙여요. 이미 날짜가 있으면 건너뛰어요."));
+            tips.SetToolTip(tbFind, L.T("바꾸고 싶은 원래 글자를 적어요."));
+            tips.SetToolTip(tbRepl, L.T("대신 넣을 새 글자를 적어요. 비우면 찾을 글자를 지워요."));
+            tips.SetToolTip(cbCase, L.T("켜면 영어 대문자와 소문자를 다르게 봐요."));
+            tips.SetToolTip(cbExt, L.T("켜면 .txt 같은 확장자 글자도 함께 바꿔요. 보통은 꺼 두세요."));
+            tips.SetToolTip(tbRulePrefix, L.T("사업명처럼 이름 맨 앞에 붙일 글자를 적어요. 예: A사업_"));
+            tips.SetToolTip(tbRuleSuffix, L.T("이름 맨 뒤에 붙일 글자를 적어요. 예: _최종"));
+            tips.SetToolTip(cbRuleDate, L.T("오늘 날짜나 파일이 마지막으로 수정된 날짜를 골라 넣어요."));
+            tips.SetToolTip(cbRuleDatePos, L.T("날짜를 원래 이름 앞에 둘지 뒤에 둘지 골라요."));
+            tips.SetToolTip(cbRuleDateTime, L.T("켜면 날짜 뒤에 시·분(예: _1430)까지 함께 붙여요."));
+            tips.SetToolTip(cbRuleSeq, L.T("켜면 고른 순서대로 번호를 붙여요."));
+            tips.SetToolTip(nudRuleStart, L.T("첫 번째 파일에 붙일 시작 번호를 정해요."));
+            tips.SetToolTip(nudRuleDigits, L.T("번호 자릿수를 정해요. 3이면 001, 002처럼 채워져요."));
+            tips.SetToolTip(cbRuleSeqPos, L.T("순번을 원래 이름 뒤에 둘지 앞에 둘지 골라요."));
+            tips.SetToolTip(rbAuto, L.T("같은 이름이 생기면 (2), (3)처럼 번호를 붙여 겹치지 않게 해요."));
+            tips.SetToolTip(rbBlock, L.T("같은 이름이 생기면 텍스트 경고를 띄우고 바꾸기를 막아요."));
+            tips.SetToolTip(cbPreset, L.T("자주 쓰는 이름 바꾸기 규칙을 골라 바로 채워요. 채우기만 하고 이름은 [바꾸기]를 눌러야 바뀌어요."));
+            tips.SetToolTip(btnPresetLoad, L.T("고른 프리셋 규칙을 입력 칸에 채우고 미리보기를 갱신해요."));
+            tips.SetToolTip(btnPresetSave, L.T("지금 입력한 규칙에 이름을 붙여 저장해 둬요."));
+            tips.SetToolTip(btnPresetDel, L.T("고른 프리셋만 목록에서 빼요. 실제 파일은 전혀 건드리지 않아요."));
+            tips.SetToolTip(run, L.T("미리보기 표에 경고가 없을 때만 눌려요. 누르면 확인 뒤 이름을 바꿔요."));
+            tips.SetToolTip(undo, L.T("가장 마지막으로 바꾼 이름들을 한 번에 원래 이름으로 돌려요."));
+            string againTip = L.T("지난번에 바꾼 규칙을 다시 채워요.\n채우기만 해요. 이름은 [바꾸기]를 눌러야 바뀌어요.");
             tips.SetToolTip(again, againTip);
             tips.SetToolTip(againHint, L.F("아직 저장된 규칙이 없어요.\n{0}", againTip));
+
             var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
             bottom.Controls.Add(close); bottom.Controls.Add(undo); bottom.Controls.Add(run); bottom.Controls.Add(bar);
             Controls.Add(list); Controls.Add(status); Controls.Add(top); Controls.Add(bottom);
             list.BringToFront();
+            CancelButton = close;   // Esc로 닫기 (바꾸는 중엔 FormClosing이 막음)
 
-            EventHandler changed = delegate { SchedulePreview(); };
-            rbFind.CheckedChanged += delegate { findPanel.Visible = rbFind.Checked; numPanel.Visible = !rbFind.Checked; SchedulePreview(); };
+            Action syncRuleControls = delegate
+            {
+                bool hasDate = cbRuleDate.SelectedIndex > 0;
+                cbRuleDatePos.Enabled = !busy && hasDate;
+                cbRuleDateTime.Enabled = !busy && hasDate;
+                bool hasSeq = cbRuleSeq.Checked;
+                nudRuleStart.Enabled = !busy && hasSeq;
+                nudRuleDigits.Enabled = !busy && hasSeq;
+                cbRuleSeqPos.Enabled = !busy && hasSeq;
+            };
+            EventHandler changed = delegate { syncRuleControls(); SchedulePreview(); };
+            EventHandler modeChanged = delegate
+            {
+                findPanel.Visible = rbFind.Checked;
+                rulePanel.Visible = rbRule.Checked;
+                numPanel.Visible = rbNum.Checked;
+                datePanel.Visible = rbDate.Checked;
+                syncRuleControls();
+                SchedulePreview();
+            };
+            rbFind.CheckedChanged += modeChanged; rbRule.CheckedChanged += modeChanged; rbNum.CheckedChanged += modeChanged; rbDate.CheckedChanged += modeChanged;
+            rbDateUnd.CheckedChanged += changed;
             tbFind.TextChanged += changed; tbRepl.TextChanged += changed; tbBase.TextChanged += changed;
+            tbRulePrefix.TextChanged += changed; tbRuleSuffix.TextChanged += changed;
+            cbRuleDate.SelectedIndexChanged += changed; cbRuleDatePos.SelectedIndexChanged += changed; cbRuleDateTime.CheckedChanged += changed;
+            cbRuleSeq.CheckedChanged += changed; nudRuleStart.ValueChanged += changed; nudRuleDigits.ValueChanged += changed; cbRuleSeqPos.SelectedIndexChanged += changed;
             cbCase.CheckedChanged += changed; cbExt.CheckedChanged += changed;
             nudStart.ValueChanged += changed; nudDigits.ValueChanged += changed;
             rbBack.CheckedChanged += changed; rbAuto.CheckedChanged += changed;
@@ -1008,20 +1347,126 @@ namespace KanKan
             run.Click += delegate { DoRun(); };
             undo.Click += delegate { DoUndo(); };
             again.Click += delegate { RenameOptions o = LoadRule(); if (o != null) { Fill(o); debounce.Stop(); StartPreview(); } };
-            Shown += delegate { StartPreview(); (rbNum.Checked ? tbBase : tbFind).Focus(); };
+            cbPreset.SelectedIndexChanged += delegate
+            {
+                if (updatingPresets || busy) return;
+                LoadSelectedPreset();
+            };
+            btnPresetLoad.Click += delegate { LoadSelectedPreset(); };
+            btnPresetSave.Click += delegate { SaveCurrentPreset(); };
+            btnPresetDel.Click += delegate { DeleteSelectedPreset(); };
+            Shown += delegate
+            {
+                StartPreview();
+                if (!Quiet && !rbDate.Checked) (rbRule.Checked ? tbRulePrefix : rbNum.Checked ? tbBase : tbFind).Focus();
+            };
             FormClosing += delegate(object s, FormClosingEventArgs e) { if (busy) e.Cancel = true; };   // 바꾸는 중엔 못 닫음
             Disposed += delegate { debounce.Dispose(); tips.Dispose(); };
             RenameOptions last = LoadRule();
             again.Enabled = last != null; againHint.Visible = last == null;
             if (last != null) { Fill(last); debounce.Stop(); }   // 미리 보기는 창이 뜰 때(Shown)
+            RefreshPresets(null);
+            syncRuleControls();
             MainForm.ApplySkinTo(this);
+        }
+
+        private bool HasPresets()
+        {
+            return cbPreset.Items.Count > 0 && !String.Equals(Convert.ToString(cbPreset.Items[0]), L.T("(저장된 프리셋 없음)"), StringComparison.Ordinal);
+        }
+
+        private string SelectedPresetName()
+        {
+            return HasPresets() && cbPreset.SelectedIndex >= 0 ? Convert.ToString(cbPreset.SelectedItem) : "";
+        }
+
+        private void RefreshPresets(string selectName)
+        {
+            updatingPresets = true;
+            try
+            {
+                string keep = selectName ?? SelectedPresetName();
+                cbPreset.Items.Clear();
+                var all = RenamePresetStore.LoadAll();
+                if (all.Count == 0)
+                {
+                    cbPreset.Items.Add(L.T("(저장된 프리셋 없음)"));
+                    cbPreset.SelectedIndex = 0;
+                    btnPresetLoad.Enabled = false;
+                    btnPresetDel.Enabled = false;
+                }
+                else
+                {
+                    int pick = 0;
+                    for (int i = 0; i < all.Count; i++)
+                    {
+                        cbPreset.Items.Add(all[i].Key);
+                        if (!String.IsNullOrEmpty(keep) && String.Equals(all[i].Key, keep, StringComparison.OrdinalIgnoreCase)) pick = i;
+                    }
+                    cbPreset.SelectedIndex = pick;
+                    btnPresetLoad.Enabled = !busy;
+                    btnPresetDel.Enabled = !busy;
+                }
+            }
+            finally { updatingPresets = false; }
+        }
+
+        private void LoadSelectedPreset()
+        {
+            string nm = SelectedPresetName();
+            if (String.IsNullOrEmpty(nm)) return;
+            RenameOptions opt = RenamePresetStore.Find(nm);
+            if (opt == null) return;
+            Fill(opt);
+            debounce.Stop();
+            StartPreview();
+        }
+
+        private void SaveCurrentPreset()
+        {
+            string seed = SelectedPresetName();
+            string nm = InputBox.Show(this, L.T("자주 쓰는 이 규칙의 이름을 적어 주세요.\n(같은 이름을 쓰면 새 규칙으로 덮어써요)"), L.T("프리셋 저장"), seed);
+            if (nm == null) return;
+            nm = nm.Trim();
+            if (nm.Length == 0) { if (!Quiet) MessageBox.Show(this, L.T("프리셋 이름을 적어 주세요."), L.T("프리셋 저장")); return; }
+            if (RenamePresetStore.Save(nm, Options()))
+                RefreshPresets(nm);
+        }
+
+        private void DeleteSelectedPreset()
+        {
+            string nm = SelectedPresetName();
+            if (String.IsNullOrEmpty(nm)) return;
+            if (!Quiet && MessageBox.Show(this, L.F("프리셋 '{0}'을(를) 목록에서 뺄까요?\n(실제 파일은 건드리지 않아요)", nm), L.T("프리셋 빼기"), MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            if (RenamePresetStore.Delete(nm))
+                RefreshPresets(null);
         }
 
         internal void SetForTest(string find, string repl) { tbFind.Text = find; tbRepl.Text = repl; debounce.Stop(); StartPreview(); }
         internal void PreviewForTest() { debounce.Stop(); StartPreview(); }
+        internal string StatusForTest { get { return status.Text; } }
+        internal bool RunEnabledForTest { get { return run.Enabled; } }
         internal string FirstNewNameForTest { get { return plans.Count > 0 ? plans[0].NewName : null; } }
+        internal ListView PreviewListForTest { get { return list; } }
         internal void RunForTest() { StartRun(); }
         internal void UndoForTest() { string log = RenameBatch.LatestLog(); if (log != null) StartUndo(log); }
+        internal bool SavePresetForTest(string name) { bool ok = RenamePresetStore.Save(name, Options()); if (ok) RefreshPresets(name); return ok; }
+        internal bool SelectPresetForTest(string name)
+        {
+            RefreshPresets(name);
+            if (!String.Equals(SelectedPresetName(), name, StringComparison.OrdinalIgnoreCase)) return false;
+            LoadSelectedPreset();
+            return true;
+        }
+        internal bool DeletePresetForTest(string name) { bool ok = RenamePresetStore.Delete(name); RefreshPresets(null); return ok; }
+        internal string[] PresetNamesForTest
+        {
+            get
+            {
+                if (!HasPresets()) return new string[0];
+                return cbPreset.Items.Cast<object>().Select(x => Convert.ToString(x)).ToArray();
+            }
+        }
 
         // 지난번에 실행한 규칙(data\rename_rule.txt). 한 칸이라도 이상하면 통째로 무시하고 빈 창
         internal static string RulePath { get { return Path.Combine(Store.Dir, "rename_rule.txt"); } }
@@ -1032,7 +1477,12 @@ namespace KanKan
             Store.SafeWrite(RulePath, new List<string>
             {
                 "number=" + bit(o.NumberMode), "find=" + o.Find, "repl=" + o.Repl, "case=" + bit(o.CaseSensitive), "ext=" + bit(o.WithExt),
-                "base=" + o.Base, "start=" + o.Start, "digits=" + o.Digits, "front=" + bit(o.NumberFirst), "block=" + bit(o.BlockOnConflict)
+                "base=" + o.Base, "start=" + o.Start, "digits=" + o.Digits, "front=" + bit(o.NumberFirst), "block=" + bit(o.BlockOnConflict),
+                "date=" + bit(o.DateMode), "dateparen=" + bit(o.DateParen),
+                "rule=" + bit(o.RuleMode), "rpre=" + o.RulePrefix, "rsuf=" + o.RuleSuffix,
+                "rdate=" + o.RuleDateKind.ToString(CultureInfo.InvariantCulture),
+                "rdfront=" + bit(o.RuleDateFront), "rdtime=" + bit(o.RuleDateTime),
+                "rseq=" + bit(o.RuleUseSeq), "rsfront=" + bit(o.RuleSeqFront)
             });
         }
 
@@ -1048,6 +1498,23 @@ namespace KanKan
                     Base = d["base"], Start = int.Parse(d["start"], CultureInfo.InvariantCulture), Digits = int.Parse(d["digits"], CultureInfo.InvariantCulture),
                     NumberFirst = bit("front"), BlockOnConflict = bit("block")
                 };
+                if (d.ContainsKey("date") || d.ContainsKey("dateparen")) { o.DateMode = bit("date"); o.DateParen = bit("dateparen"); }   // 옛 규칙 파일엔 없음 → 꺼짐
+                if (d.ContainsKey("rule"))
+                {
+                    o.RuleMode = bit("rule");
+                    if (d.ContainsKey("rpre")) o.RulePrefix = d["rpre"];
+                    if (d.ContainsKey("rsuf")) o.RuleSuffix = d["rsuf"];
+                    if (d.ContainsKey("rdate"))
+                    {
+                        int dk = int.Parse(d["rdate"], CultureInfo.InvariantCulture);
+                        if (dk < 0 || dk > 2) return null;
+                        o.RuleDateKind = dk;
+                    }
+                    if (d.ContainsKey("rdfront")) o.RuleDateFront = bit("rdfront");
+                    if (d.ContainsKey("rdtime")) o.RuleDateTime = bit("rdtime");
+                    if (d.ContainsKey("rseq")) o.RuleUseSeq = bit("rseq");
+                    if (d.ContainsKey("rsfront")) o.RuleSeqFront = bit("rsfront");
+                }
                 return o.Start >= 0 && o.Start <= 999999 && o.Digits >= 1 && o.Digits <= 9 ? o : null;
             }
             catch { return null; }   // 파일 없음·깨짐·못 읽음
@@ -1055,22 +1522,44 @@ namespace KanKan
 
         internal void Fill(RenameOptions o)
         {
-            (o.NumberMode ? rbNum : rbFind).Checked = true;
-            tbFind.Text = o.Find; tbRepl.Text = o.Repl; cbCase.Checked = o.CaseSensitive; cbExt.Checked = o.WithExt;
-            tbBase.Text = o.Base; nudStart.Value = o.Start; nudDigits.Value = o.Digits;
+            (o.RuleMode ? rbRule : o.DateMode ? rbDate : o.NumberMode ? rbNum : rbFind).Checked = true;
+            (o.DateParen ? rbDateParen : rbDateUnd).Checked = true;
+            tbFind.Text = o.Find ?? ""; tbRepl.Text = o.Repl ?? ""; cbCase.Checked = o.CaseSensitive; cbExt.Checked = o.WithExt;
+            tbBase.Text = o.Base ?? "";
+            int st = Math.Max(0, Math.Min(999999, o.Start));
+            int dg = Math.Max(1, Math.Min(9, o.Digits));
+            nudStart.Value = st; nudDigits.Value = dg;
+            nudRuleStart.Value = st; nudRuleDigits.Value = dg;
             (o.NumberFirst ? rbFront : rbBack).Checked = true;
             (o.BlockOnConflict ? rbBlock : rbAuto).Checked = true;
+            tbRulePrefix.Text = o.RulePrefix ?? "";
+            tbRuleSuffix.Text = o.RuleSuffix ?? "";
+            cbRuleDate.SelectedIndex = Math.Max(0, Math.Min(2, o.RuleDateKind));
+            cbRuleDatePos.SelectedIndex = o.RuleDateFront ? 0 : 1;
+            cbRuleDateTime.Checked = o.RuleDateTime;
+            cbRuleSeq.Checked = o.RuleUseSeq;
+            cbRuleSeqPos.SelectedIndex = o.RuleSeqFront ? 1 : 0;
         }
 
         internal RenameOptions Options()
         {
             return new RenameOptions
             {
+                RuleMode = rbRule.Checked,
                 NumberMode = rbNum.Checked,
                 Find = tbFind.Text, Repl = tbRepl.Text,
                 CaseSensitive = cbCase.Checked, WithExt = cbExt.Checked,
-                Base = tbBase.Text, Start = (int)nudStart.Value, Digits = (int)nudDigits.Value,
-                NumberFirst = rbFront.Checked, BlockOnConflict = rbBlock.Checked
+                Base = tbBase.Text,
+                Start = (int)(rbRule.Checked ? nudRuleStart.Value : nudStart.Value),
+                Digits = (int)(rbRule.Checked ? nudRuleDigits.Value : nudDigits.Value),
+                NumberFirst = rbFront.Checked, BlockOnConflict = rbBlock.Checked,
+                DateMode = rbDate.Checked, DateParen = rbDateParen.Checked,
+                RulePrefix = tbRulePrefix.Text, RuleSuffix = tbRuleSuffix.Text,
+                RuleDateKind = Math.Max(0, cbRuleDate.SelectedIndex),
+                RuleDateFront = cbRuleDatePos.SelectedIndex != 1,
+                RuleDateTime = cbRuleDateTime.Checked,
+                RuleUseSeq = cbRuleSeq.Checked,
+                RuleSeqFront = cbRuleSeqPos.SelectedIndex == 1
             };
         }
 
@@ -1099,41 +1588,162 @@ namespace KanKan
             ThreadPool.QueueUserWorkItem(delegate
             {
                 List<RenamePlan> res = null; string why = null; Exception err = null;
-                try { if (needProt) why = RenameBatch.ProtectReason(ps); res = RenameBatch.Build(ps, o); }
+                CharacterRange[][][] changes = null;
+                try
+                {
+                    if (needProt) why = RenameBatch.ProtectReason(ps);
+                    res = RenameBatch.Build(ps, o);
+                    changes = res.Select(p => p.Skip || String.IsNullOrEmpty(p.NewName)
+                        ? null : ChangedNameRanges(p.OldName, p.NewName)).ToArray();
+                }
                 catch (Exception ex) { err = ex; }
                 Post(delegate
                 {
                     if (needProt && err == null) { protectWhy = why; protectChecked = true; }
                     if (my != gen) return;
-                    ApplyPreview(res, err);
+                    ApplyPreview(res, changes, err);
                 });
             });
         }
 
-        private void ApplyPreview(List<RenamePlan> res, Exception err)
+        // 같은 앞뒤는 먼저 건너뛰고, 가운데에서 순서대로 남은 글자 사이의 변경 범위를 구한다.
+        internal static CharacterRange[][] ChangedNameRanges(string oldName, string newName)
+        {
+            int[] oldChars = StringInfo.ParseCombiningCharacters(oldName);
+            int[] newChars = StringInfo.ParseCombiningCharacters(newName);
+            int prefix = 0, suffix = 0;
+            int shared = Math.Min(oldChars.Length, newChars.Length);
+            while (prefix < shared && SameNameCharacter(oldName, oldChars, prefix, newName, newChars, prefix)) prefix++;
+            while (suffix < shared - prefix &&
+                SameNameCharacter(oldName, oldChars, oldChars.Length - suffix - 1,
+                    newName, newChars, newChars.Length - suffix - 1)) suffix++;
+            int oldCount = oldChars.Length - prefix - suffix;
+            int newCount = newChars.Length - prefix - suffix;
+            var removed = new List<CharacterRange>();
+            var added = new List<CharacterRange>();
+            // 잘못된 규칙이 아주 긴 이름을 만들 수도 있다. 이 경우 가운데 전체만 표시한다.
+            if (oldCount <= 255 && newCount <= 255 && oldCount != 0 && newCount != 0)
+            {
+                var matches = new ushort[oldCount + 1, newCount + 1];
+                for (int a = oldCount - 1; a >= 0; a--)
+                    for (int b = newCount - 1; b >= 0; b--)
+                        matches[a, b] = SameNameCharacter(oldName, oldChars, prefix + a, newName, newChars, prefix + b)
+                            ? (ushort)(1 + matches[a + 1, b + 1]) : Math.Max(matches[a + 1, b], matches[a, b + 1]);
+                int oldStart = 0, newStart = 0, i = 0, j = 0;
+                while (i < oldCount && j < newCount && matches[i, j] != 0)
+                {
+                    if (SameNameCharacter(oldName, oldChars, prefix + i, newName, newChars, prefix + j))
+                    {
+                        AddChangedRange(removed, oldName, oldChars, prefix + oldStart, prefix + i);
+                        AddChangedRange(added, newName, newChars, prefix + newStart, prefix + j);
+                        oldStart = ++i;
+                        newStart = ++j;
+                    }
+                    else if (matches[i + 1, j] >= matches[i, j + 1]) i++;
+                    else j++;
+                }
+                AddChangedRange(removed, oldName, oldChars, prefix + oldStart, prefix + oldCount);
+                AddChangedRange(added, newName, newChars, prefix + newStart, prefix + newCount);
+            }
+            else
+            {
+                AddChangedRange(removed, oldName, oldChars, prefix, prefix + oldCount);
+                AddChangedRange(added, newName, newChars, prefix, prefix + newCount);
+            }
+            return new[] { removed.ToArray(), added.ToArray() };
+        }
+
+        private static void AddChangedRange(List<CharacterRange> ranges, string name, int[] chars, int start, int end)
+        {
+            if (start == end) return;
+            int offset = NameOffset(name, chars, start);
+            ranges.Add(new CharacterRange(offset, NameOffset(name, chars, end) - offset));
+        }
+
+        private static int NameOffset(string name, int[] chars, int index)
+        {
+            return index == chars.Length ? name.Length : chars[index];
+        }
+
+        private static bool SameNameCharacter(string left, int[] leftChars, int a, string right, int[] rightChars, int b)
+        {
+            int length = NameOffset(left, leftChars, a + 1) - leftChars[a];
+            return length == NameOffset(right, rightChars, b + 1) - rightChars[b] &&
+                String.CompareOrdinal(left, leftChars[a], right, rightChars[b], length) == 0;
+        }
+
+        private void DrawPreviewName(object sender, DrawListViewSubItemEventArgs e)
+        {
+            CharacterRange[][] ranges = e.Item.Tag as CharacterRange[][];
+            if (ranges == null || e.ColumnIndex > 1 || ranges[e.ColumnIndex].Length == 0)
+            {
+                e.DrawDefault = true;
+                return;
+            }
+            Rectangle box = Rectangle.Inflate(e.Bounds, -4, 0);
+            if (box.Width <= 0 || box.Height <= 0) return;
+            bool selected = e.Item.Selected && (list.Focused || !list.HideSelection);
+            Color back = selected ? SystemColors.Highlight : list.BackColor;
+            Color ink = selected ? SystemColors.HighlightText : list.ForeColor;
+            using (var bg = new SolidBrush(back)) e.Graphics.FillRectangle(bg, e.Bounds);
+            using (var format = new StringFormat(StringFormatFlags.NoWrap))
+            using (var foreground = new SolidBrush(ink))
+            using (var marker = new SolidBrush(Fx.Blend(back, ink, SystemInformation.HighContrast ? .36 : .21)))
+            {
+                format.LineAlignment = StringAlignment.Center;
+                format.Trimming = StringTrimming.EllipsisCharacter;
+                CharacterRange[] changes = ranges[e.ColumnIndex];
+                // GDI+는 한 번에 최대 32개 범위만 잰다.
+                for (int i = 0; i < changes.Length; i += 32)
+                {
+                    var group = new CharacterRange[Math.Min(32, changes.Length - i)];
+                    Array.Copy(changes, i, group, 0, group.Length);
+                    format.SetMeasurableCharacterRanges(group);
+                    foreach (Region region in e.Graphics.MeasureCharacterRanges(e.SubItem.Text, list.Font, box, format))
+                    {
+                        using (region)
+                        {
+                            region.Intersect(box);
+                            e.Graphics.FillRegion(marker, region);
+                        }
+                    }
+                }
+                e.Graphics.DrawString(e.SubItem.Text, list.Font, foreground, box, format);
+            }
+        }
+
+        private void ApplyPreview(List<RenamePlan> res, CharacterRange[][][] changes, Exception err)
         {
             if (err != null) { status.Text = L.F("미리 보기를 못 만들었어요: {0}", err.Message); run.Enabled = false; PreviewReady = true; return; }
             plans = res;
             list.BeginUpdate();
             list.Items.Clear();
             int todo = 0, bad = 0, numbered = 0;
+            Color warnInk = TodayColors.Ensure(Color.FromArgb(0xe0, 0xa1, 0x00), ExplorerTheme.Field, 4.5);
+            Color accentInk = TodayColors.Ensure(Color.FromArgb(0x0e, 0x7c, 0x86), ExplorerTheme.Field, 4.5);
             var items = new ListViewItem[plans.Count];
             for (int k = 0; k < plans.Count; k++)
             {
                 RenamePlan p = plans[k];
                 string nw = p.Skip ? L.T("(그대로)") : p.NewName;
                 var it = new ListViewItem(new[] { p.OldName, nw, p.State });
-                if (p.Error) { it.ForeColor = TodayColors.Ensure(Color.FromArgb(0xe5, 0x53, 0x4b), ExplorerTheme.Field, 4.5); bad++; }
-                else if (L.Ko(p.State) == "번호 붙임") { it.ForeColor = TodayColors.Ensure(Color.FromArgb(0xe0, 0xa1, 0x00), ExplorerTheme.Field, 4.5); numbered++; todo++; }
-                else if (!p.Skip) todo++;
+                it.Tag = changes[k];
+                it.UseItemStyleForSubItems = false;
+                it.ForeColor = list.ForeColor;
+                it.SubItems[1].ForeColor = list.ForeColor;
+                if (p.Error) { it.SubItems[2].ForeColor = warnInk; bad++; }
+                else if (L.Ko(p.State) == "번호 붙임") { it.SubItems[2].ForeColor = warnInk; numbered++; todo++; }
+                else if (!p.Skip) { it.SubItems[2].ForeColor = accentInk; todo++; }
+                else it.SubItems[2].ForeColor = list.ForeColor;
                 items[k] = it;
             }
             list.Items.AddRange(items);
             list.EndUpdate();
             string head = L.F("고른 {0}개 · 바뀔 것 {1}개{2}", plans.Count, todo, (numbered > 0 ? L.F(" (같은 이름이라 번호 붙임 {0})", numbered) : ""));
             if (protectWhy != null) status.Text = head + "\n⛔ " + protectWhy;
-            else if (bad > 0) status.Text = L.F("{0}\n⚠ 문제 있는 줄(빨간 줄)이 {1}개예요. 고치기 전엔 실행할 수 없어요.", head, bad);
-            else status.Text = L.F("{0}\n표를 확인하고 [실행]을 누르세요. 지우기는 없고, [되돌리기]로 한 번에 원래대로 돌려요.", head);
+            else if (bad > 0) status.Text = L.F("{0}\n⚠ 경고(충돌·금지 문자 등) {1}개가 있어요. 고치기 전엔 바꿀 수 없어요.", head, bad);
+            else if (todo == 0 && plans.Count > 0 && plans.All(p => p.DateSkip)) status.Text = head + "\n" + L.T("모두 이미 날짜로 시작해서 바꿀 게 없어요. [바꾸기]는 꺼져 있어요.");
+            else status.Text = L.F("{0}\n미리보기 표를 확인하고 [바꾸기]를 누르세요. 지우기는 없고, [되돌리기]로 한 번에 원래대로 돌려요.", head);
             run.Enabled = !busy && todo > 0 && bad == 0 && protectWhy == null;
             undo.Enabled = !busy && RenameBatch.LatestLog() != null;
             PreviewReady = true;
@@ -1142,7 +1752,10 @@ namespace KanKan
         private void SetBusy(bool b)
         {
             busy = b;
-            foreach (Control c in new Control[] { rbFind, rbNum, findPanel, numPanel, rbAuto, rbBlock, close }) c.Enabled = !b;
+            foreach (Control c in new Control[] { rbFind, rbRule, rbNum, rbDate, findPanel, rulePanel, numPanel, datePanel, rbAuto, rbBlock, cbPreset, btnPresetSave, close }) c.Enabled = !b;
+            bool hasP = HasPresets();
+            btnPresetLoad.Enabled = !b && hasP;
+            btnPresetDel.Enabled = !b && hasP;
             run.Enabled = false; undo.Enabled = false;
             bool hasRule = LoadRule() != null;
             again.Enabled = !b && hasRule; againHint.Visible = !hasRule;
@@ -1318,7 +1931,7 @@ namespace KanKan
                 string[] names = { "여행_IMG_001.jpg", "여행_IMG_002.jpg", "여행_IMG_003.jpg", "memo.txt", "여행_계획.xlsx" };
                 foreach (string n in names) { string p = Path.Combine(work, n); File.WriteAllText(p, "x"); files.Add(p); }
                 File.WriteAllText(Path.Combine(work, "여행_사진_001.jpg"), "x");
-                using (var dlg = new RenameDialog(files.ToArray()))
+                using (var dlg = new RenameDialog(files.ToArray()) { Quiet = true })
                 {
                     dlg.StartPosition = FormStartPosition.Manual; dlg.Location = new Point(-3000, -3000);
                     dlg.ShowInTaskbar = false;
@@ -1333,8 +1946,10 @@ namespace KanKan
                         bmp.Save(Path.Combine(root, "rename_dialog.png"), System.Drawing.Imaging.ImageFormat.Png);
                     }
                 }
-                RenameDialog.SaveRule(new RenameOptions { NumberMode = true, Base = "여행사진", BlockOnConflict = true });
-                using (var dlg = new RenameDialog(files.ToArray()) { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000) })
+                var rule795 = new RenameOptions { RuleMode = true, RulePrefix = "서울사업_", RuleSuffix = "_최종", RuleDateKind = 1, RuleDateFront = true, RuleUseSeq = true, Start = 1, Digits = 3, RuleSeqFront = false };
+                RenamePresetStore.Save("서울사업 월말", rule795);
+                RenameDialog.SaveRule(rule795);
+                using (var dlg = new RenameDialog(files.ToArray()) { Quiet = true, StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000) })
                 {
                     dlg.Show();
                     long g = 0;
@@ -1347,7 +1962,7 @@ namespace KanKan
                     }
                 }
             }
-            finally { Store.TestDir = null; SafeDeleteTestDir(work); }
+            finally { Store.TestDir = null; RenameBatch.LogDirOverride = null; SafeDeleteTestDir(work); }
         }
 
         internal static void Run(string root)
@@ -1473,7 +2088,6 @@ namespace KanKan
                 check("되돌릴 자리가 차 있으면 덮지 않음", rs == 0 && rf == 1 && File.ReadAllText(Path.Combine(work, "u9.txt")) == "내용:u1.txt");
 
                 // 8) 보호 폴더
-                string prof = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
                 check("보통 경로는 안 막힘", !RenameBatch.AnyBlocked(new[] { s1, s2 }));
 
                 // ───── 12/2 검토 반영 추가 시험 ─────
@@ -1539,6 +2153,10 @@ namespace KanKan
                 ur = RenameBatch.Undo(log, null);
                 check("내용만 고친 같은 파일(ID 같음)은 되돌림·기록 닫힘", ur.Restored == 1 && ur.Closed && File.Exists(v1));
 
+                // 14) 보호 폴더 기본 통과 확인
+                fresh();
+                string fine = mk("fine.txt");
+                check("보통 폴더는 통과", RenameBatch.ProtectReason(new[] { fine }) == null);
 
                 // 15) 점검이 기존 폴더를 지우지 않음
                 check("점검 정리 함수: 접두어 없는 폴더는 안 지움", !SafeDeleteTestDir(oldWork) && !SafeDeleteTestDir(work) && Directory.Exists(work));
@@ -1650,6 +2268,7 @@ namespace KanKan
                 try { ur = RenameBatch.Undo(log, null); } finally { RenameBatch.TestBeforeMove = null; }
                 check("확인 뒤 옮기기 직전에 다른 파일로 바뀜 = 그 줄 건너뜀·나머지 되돌림", ur.Restored == 1 && ur.Mismatch == 1 && File.ReadAllText(w1) == "바꿔치기(가짜)" && File.Exists(v2) && !File.Exists(v1) && !ur.Closed && ur.Remaining == 1);
 
+
                 // 22) 복구 중 새 작업 = 기다림(같은 칸칸 · 두 번째 칸칸 · 시간 넘으면 아무것도 안 바꿈)
                 fresh();
                 string q1 = mk("q1.txt"), q2 = mk("q2.txt");
@@ -1754,9 +2373,188 @@ namespace KanKan
                 foreach (string[] lines in broken) { File.WriteAllLines(RenameDialog.RulePath, lines, Encoding.UTF8); allNull &= RenameDialog.LoadRule() == null; }
                 check("깨진 저장값 7가지 = 모두 무시", allNull);
                 using (var d = open(mk("n4.txt"))) check("깨진 저장값으로 열기 = 빈 칸·단추 꺼짐", sig(d.Options()) == blank && !d.again.Enabled);
+
+                // 25) 수정한 날짜 앞에 붙이기
+                fresh();
+                string dt1 = mk("보고서.hwp"), dt2 = mk("20261201_메모.txt"), dt3 = mk("202612345_번호.txt"), dt4 = mk("사진.jpg");
+                File.SetLastWriteTime(dt1, new DateTime(2026, 12, 17, 14, 30, 0));
+                File.SetLastWriteTime(dt4, new DateTime(2026, 3, 5, 9, 7, 0));
+                File.SetLastWriteTime(dt3, new DateTime(2026, 1, 2, 3, 4, 0));
+                before = snap();
+                o = new RenameOptions { DateMode = true };
+                pl = RenameBatch.Build(new[] { dt1, dt2, dt3, dt4 }, o);
+                check("날짜 앞에 붙이기: 20261217_1430_보고서.hwp", pl[0].NewName == "20261217_1430_보고서.hwp" && !pl[0].Skip && !pl[0].Error);
+                check("이미 8자리 날짜로 시작 = 건너뜀 · 이미 날짜 있음", pl[1].Skip && pl[1].State == "건너뜀 · 이미 날짜 있음" && pl[1].NewName == "20261201_메모.txt");
+                check("9자리 숫자로 시작은 날짜 아님 → 붙임", pl[2].NewName == "20260102_0304_202612345_번호.txt");
+                check("한 자리 월·시도 0으로 채움", pl[3].NewName == "20260305_0907_사진.jpg");
+                o = new RenameOptions { DateMode = true, DateParen = true };
+                pl = RenameBatch.Build(new[] { dt1, dt2 }, o);
+                check("날짜 모양 두 번째: 20261217(14시)_보고서.hwp", pl[0].NewName == "20261217(14시)_보고서.hwp" && pl[1].Skip);
+                check("미리 보기만으론 파일 안 바뀜(날짜)", snap() == before);
+                pl = RenameBatch.Build(new[] { dt1, dt4 }, new RenameOptions { DateMode = true });
+                log = RenameBatch.Execute(pl, out mv, out fl);
+                check("날짜 붙이기 실행 2개", mv == 2 && File.Exists(Path.Combine(work, "20261217_1430_보고서.hwp")) && !File.Exists(dt1));
+                RenameBatch.Undo(log, out rs, out rf);
+                check("날짜 붙이기 되돌리기 완전 복구", rs == 2 && snap() == before);
+                // 규칙 저장·불러오기, 옛 규칙 파일(날짜 칸 없음)은 꺼짐으로
+                RenameDialog.SaveRule(new RenameOptions { DateMode = true, DateParen = true });
+                RenameOptions lr = RenameDialog.LoadRule();
+                check("규칙 저장·불러오기에 날짜 방식 포함", lr != null && lr.DateMode && lr.DateParen);
+                File.WriteAllLines(RenameDialog.RulePath, File.ReadAllLines(RenameDialog.RulePath, Encoding.UTF8).Where(l => !l.StartsWith("date")).ToArray(), Encoding.UTF8);
+                lr = RenameDialog.LoadRule();
+                check("옛 규칙 파일(날짜 칸 없음)도 읽힘·날짜 꺼짐", lr != null && !lr.DateMode && !lr.DateParen);
+                // 창: 모두 건너뛰면 [실행] 꺼짐 / 하나라도 바뀌면 켜짐
+                using (var d = new RenameDialog(new[] { dt2 }) { Quiet = true, StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000) })
+                {
+                    d.Show();
+                    d.Fill(new RenameOptions { DateMode = true }); d.PreviewForTest();
+                    long g3 = 0; Pump(delegate { return d.PreviewReady; }, 5000, ref g3);
+                    check("창: 날짜 방식 채움 확인", d.Options().DateMode && d.StatusForTest.Contains("바꿀 게 없어요") && !d.RunEnabledForTest);
+                }
+                using (var d = new RenameDialog(new[] { dt2, dt1 }) { Quiet = true, StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000) })
+                {
+                    d.Show();
+                    d.Fill(new RenameOptions { DateMode = true, DateParen = true }); d.PreviewForTest();
+                    long g4 = 0; Pump(delegate { return d.PreviewReady; }, 5000, ref g4);
+                    check("창: 하나라도 바뀌면 [바꾸기] 켜짐 · 날짜 모양 반영", d.RunEnabledForTest && d.Options().DateParen && d.FirstNewNameForTest == "20261201_메모.txt");
+                }
+
+                // ───── item 795 추가 시험 (치환 대소문자·사업명/날짜/순번·텍스트 경고·프리셋·스킨) ─────
+                // 26) 치환 대소문자 구분 ON/OFF
+                fresh();
+                string cs1 = mk("Abc_note.txt"), cs2 = mk("abc_note.txt");
+                pl = RenameBatch.Build(new[] { cs1, cs2 }, new RenameOptions { Find = "abc", Repl = "XYZ", CaseSensitive = false });
+                check("치환 대소문자 무시: 둘 다 바뀜", pl[0].NewName == "XYZ_note.txt" && pl[1].NewName == "XYZ_note (2).txt");
+                pl = RenameBatch.Build(new[] { cs1, cs2 }, new RenameOptions { Find = "abc", Repl = "XYZ", CaseSensitive = true });
+                check("치환 대소문자 구분: 소문자만 바뀜", pl[0].Skip && pl[1].NewName == "XYZ_note.txt");
+
+                // 27) 사업명·날짜(오늘/수정일)·순번 넣기 → 실행 → 되돌리기
+                fresh();
+                string b1 = mk("견적서.xlsx"), b2 = mk("보고서.hwp");
+                File.SetLastWriteTime(b1, new DateTime(2026, 11, 5, 9, 15, 0));
+                File.SetLastWriteTime(b2, new DateTime(2026, 11, 6, 18, 45, 0));
+                before = snap();
+                RenameBatch.NowOverride = new DateTime(2026, 12, 19, 8, 30, 0);
+                try
+                {
+                    o = new RenameOptions
+                    {
+                        RuleMode = true, RulePrefix = "서울사업_", RuleSuffix = "_최종",
+                        RuleDateKind = 1, RuleDateFront = true, RuleDateTime = false,
+                        RuleUseSeq = true, Start = 10, Digits = 3, RuleSeqFront = false
+                    };
+                    pl = RenameBatch.Build(new[] { b1, b2 }, o);
+                    check("사업명+오늘날짜(앞)+순번(뒤)+뒤글자 미리보기", pl[0].NewName == "서울사업_20261219_견적서_010_최종.xlsx" && pl[1].NewName == "서울사업_20261219_보고서_011_최종.hwp");
+                    check("규칙 미리보기만으로 파일 안 바뀜", snap() == before);
+
+                    var oMod = new RenameOptions
+                    {
+                        RuleMode = true, RulePrefix = "", RuleSuffix = "",
+                        RuleDateKind = 2, RuleDateFront = false, RuleDateTime = true,
+                        RuleUseSeq = true, Start = 1, Digits = 2, RuleSeqFront = true
+                    };
+                    var plMod = RenameBatch.Build(new[] { b1, b2 }, oMod);
+                    check("파일수정일(뒤·시간포함)+순번(앞) 미리보기", plMod[0].NewName == "01_견적서_20261105_0915.xlsx" && plMod[1].NewName == "02_보고서_20261106_1845.hwp");
+
+                    log = RenameBatch.Execute(pl, out mv, out fl);
+                    check("사업명·날짜·순번 실행 2개 성공", mv == 2 && fl == 0 && File.Exists(Path.Combine(work, "서울사업_20261219_견적서_010_최종.xlsx")) && File.Exists(Path.Combine(work, "서울사업_20261219_보고서_011_최종.hwp")));
+                    RenameBatch.Undo(log, out rs, out rf);
+                    check("사업명·날짜·순번 되돌리기 완전 복구", rs == 2 && rf == 0 && snap() == before);
+                }
+                finally { RenameBatch.NowOverride = null; }
+
+                // 28) 충돌·금지 문자: 빨간 글자 X, 텍스트 경고 O, 바꾸기 막힘, 파일 무변경
+                fresh();
+                string w1f = mk("doc1.txt"), w2f = mk("doc2.txt");
+                before = snap();
+                Color redErr = Color.FromArgb(0xe5, 0x53, 0x4b);
+                using (var d = new RenameDialog(new[] { w1f, w2f }) { Quiet = true, StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000) })
+                {
+                    d.Show();
+                    d.Fill(new RenameOptions { Find = "doc1", Repl = "doc2", BlockOnConflict = true });
+                    d.PreviewForTest();
+                    long g5 = 0; Pump(delegate { return d.PreviewReady; }, 5000, ref g5);
+                    var lv = d.PreviewListForTest;
+                    bool noRed = lv.Items.Count == 2 && lv.Items[0].ForeColor != redErr && lv.Items[0].SubItems[2].ForeColor != redErr;
+                    bool textWarn = lv.Items.Count == 2 && lv.Items[0].SubItems[2].Text.Contains("경고") && lv.Items[0].SubItems[2].Text.Contains("같은 이름");
+                    check("충돌 감지: 빨간 글자 X · 텍스트 경고 O · [바꾸기] 꺼짐", noRed && textWarn && !d.RunEnabledForTest && !d.StatusForTest.Contains("빨간") && d.StatusForTest.Contains("경고") && snap() == before);
+
+                    d.Fill(new RenameOptions { RuleMode = true, RulePrefix = "bad?name_" });
+                    d.PreviewForTest();
+                    g5 = 0; Pump(delegate { return d.PreviewReady; }, 5000, ref g5);
+                    bool forbidNoRed = lv.Items.Count == 2 && lv.Items[0].ForeColor != redErr && lv.Items[0].SubItems[2].ForeColor != redErr;
+                    bool forbidWarn = lv.Items.Count == 2 && lv.Items[0].SubItems[2].Text.Contains("경고") && lv.Items[0].SubItems[2].Text.Contains("금지 문자");
+                    check("금지 문자 감지: 빨간 글자 X · 텍스트 경고 O · [바꾸기] 꺼짐", forbidNoRed && forbidWarn && !d.RunEnabledForTest && snap() == before);
+                }
+
+                // 29) 프리셋 저장·불러오기·덮어쓰기·빼기·특수문자 왕복·깨진 파일 무시
+                fresh();
+                string pr1 = mk("자료A.txt"), pr2 = mk("자료B.txt");
+                before = snap();
+                if (File.Exists(RenamePresetStore.FilePath)) File.Delete(RenamePresetStore.FilePath);
+                var pOpt1 = new RenameOptions
+                {
+                    RuleMode = true, RulePrefix = "사업A_", RuleSuffix = "_v1",
+                    RuleDateKind = 1, RuleDateFront = true, RuleDateTime = false,
+                    RuleUseSeq = true, Start = 5, Digits = 3, RuleSeqFront = false, BlockOnConflict = true
+                };
+                var pOpt2 = new RenameOptions { Find = "a\tb=1", Repl = "c\\d", CaseSensitive = true };
+                check("빈 이름 프리셋 저장 거부", !RenamePresetStore.Save("   ", pOpt1));
+                check("프리셋 2개 저장 성공", RenamePresetStore.Save("월말 사업A", pOpt1) && RenamePresetStore.Save("특수문자 테스트", pOpt2));
+                var loadedP2 = RenamePresetStore.Find("특수문자 테스트");
+                check("프리셋 특수문자(탭·역슬래시·=) 왕복 일치", loadedP2 != null && loadedP2.Find == "a\tb=1" && loadedP2.Repl == "c\\d" && loadedP2.CaseSensitive);
+                // 깨진 줄이 섞여도 정상 프리셋은 읽힘
+                File.AppendAllLines(RenamePresetStore.FilePath, new[] { "BROKEN\tLINE", "P1\t깨짐\tnotbit" }, Encoding.UTF8);
+                check("깨진 프리셋 줄 무시하고 정상 2개 유지", RenamePresetStore.LoadAll().Count == 2);
+                RenameBatch.NowOverride = new DateTime(2026, 12, 19, 9, 0, 0);
+                try
+                {
+                    using (var d = new RenameDialog(new[] { pr1, pr2 }) { Quiet = true, StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000) })
+                    {
+                        d.Show();
+                        long g6 = 0; Pump(delegate { return d.PreviewReady; }, 5000, ref g6);
+                        check("창에 저장된 프리셋 2개 표시", d.PresetNamesForTest.Length == 2);
+                        bool selOk = d.SelectPresetForTest("월말 사업A");
+                        g6 = 0; Pump(delegate { return d.PreviewReady; }, 5000, ref g6);
+                        RenameOptions cur = d.Options();
+                        check("프리셋 불러오기 → 규칙·미리보기 반영 · 파일 무변경", selOk && cur.RuleMode && cur.RulePrefix == "사업A_" && cur.RuleSuffix == "_v1"
+                            && cur.RuleDateKind == 1 && cur.RuleUseSeq && cur.Start == 5 && cur.Digits == 3 && cur.BlockOnConflict
+                            && d.FirstNewNameForTest == "사업A_20261219_자료A_005_v1.txt" && snap() == before);
+                        // 덮어쓰기 저장
+                        d.Fill(new RenameOptions { RuleMode = true, RulePrefix = "사업B_" });
+                        check("같은 이름 프리셋 덮어쓰기 저장", d.SavePresetForTest("월말 사업A") && RenamePresetStore.Find("월말 사업A").RulePrefix == "사업B_" && d.PresetNamesForTest.Length == 2);
+                        // 빼기 (파일 무변경)
+                        check("프리셋 빼기 → 목록에서 제거 · 실제 파일 무변경", d.DeletePresetForTest("월말 사업A") && d.PresetNamesForTest.Length == 1 && snap() == before);
+                    }
+                }
+                finally { RenameBatch.NowOverride = null; }
+
+                // 30) 모든 스킨에서 RuleMode 포함 대비·표시 확인
+                SkinPalette savedPal = ExplorerTheme.Palette;
+                int skinBad = 0;
+                try
+                {
+                    for (int sp = 0; sp < SkinSettings.Presets.Length; sp++)
+                    {
+                        ExplorerTheme.Palette = new SkinPalette(new SkinSettings { Preset = sp });
+                        using (var d = new RenameDialog(new[] { pr1, pr2 }) { Quiet = true, StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000) })
+                        {
+                            d.Show();
+                            d.Fill(new RenameOptions { RuleMode = true, RulePrefix = "A_", RuleDateKind = 1, RuleUseSeq = true });
+                            d.PreviewForTest();
+                            long g7 = 0; Pump(delegate { return d.PreviewReady; }, 5000, ref g7);
+                            Color fld = d.PreviewListForTest.BackColor;
+                            if (d.PreviewListForTest.ForeColor == fld) skinBad++;
+                            if (d.PreviewListForTest.Items.Count != 2) skinBad++;
+                            else if (d.PreviewListForTest.Items[0].SubItems[2].ForeColor == fld) skinBad++;
+                        }
+                    }
+                }
+                finally { ExplorerTheme.Palette = savedPal; }
+                check("모든 스킨(" + SkinSettings.Presets.Length + "개)에서 RuleMode 미리보기·상태 색 표시", skinBad == 0);
             }
             catch (Exception ex) { sb.AppendLine("예외: " + ex); bad++; }
-            finally { RenameBatch.LogDirOverride = null; Store.TestDir = keepStore; }
+            finally { RenameBatch.LogDirOverride = null; RenameBatch.NowOverride = null; Store.TestDir = keepStore; }
             bool cleaned = SafeDeleteTestDir(tdir);
             sb.AppendLine((cleaned && !Directory.Exists(tdir) ? "OK   " : "FAIL ") + "점검 임시 폴더만 지움(" + Path.GetFileName(tdir) + ")");
             total++; if (!cleaned) bad++;

@@ -26,8 +26,73 @@ namespace KanKan
         private static ZipResult Pack(string[] sources, string folder) { return ZipWork.Compress(sources, folder, () => false, (a, b, c) => { }); }
         private static ZipResult Unpack(string zip, string folder) { return ZipWork.Extract(new[] { zip }, folder, () => false, (a, b, c) => { }); }
 
+        private static void FileBasketAndConflicts()
+        {
+            string root = Path.Combine(work, "파일 바구니 시험");
+            string first = Path.Combine(root, "설계"), second = Path.Combine(root, "견적");
+            Directory.CreateDirectory(first);
+            Directory.CreateDirectory(second);
+            string a = Path.Combine(first, "보고서.txt"), b = Path.Combine(second, "보고서.txt");
+            File.WriteAllText(a, "첫 번째 원본");
+            File.WriteAllText(b, "두 번째 원본");
+            using (var basket = new FileBasket())
+            {
+                basket.AddFiles(new[] { a, first });
+                basket.AddFiles(new[] { a, b });
+                string[] paths = basket.AllPaths();
+                var drop = FileBasket.CreateFileDrop(paths);
+                Check("바구니: 다른 폴더·같은 이름 모두 담고 같은 경로와 폴더는 제외",
+                    paths.SequenceEqual(new[] { a, b }) && drop.GetFileDropList().Cast<string>().SequenceEqual(paths), "");
+                Check("바구니: 복사 효과만 지정하고 원본 유지",
+                    ((MemoryStream)drop.GetData("Preferred DropEffect")).ToArray()[0] == 1 &&
+                    File.ReadAllText(a) == "첫 번째 원본" && File.ReadAllText(b) == "두 번째 원본", "");
+                basket.Location = new Point(-2000, -2000);
+                basket.StartPosition = FormStartPosition.Manual;
+                basket.Show();
+                Pump(200);
+                Shot(basket, "file_basket");
+            }
+
+            string zip = Path.Combine(root, "자료.zip");
+            CtxZip(zip, "same.txt", "SAME.txt", "ok.txt", "same.txt/sub.txt");
+            string existing = Path.Combine(root, "자료");
+            File.WriteAllText(existing, "기존 항목");
+            ZipWork.Conflicts seen = null;
+            var declined = ZipWork.Extract(new[] { zip }, root, () => false, (x, y, z) => { },
+                conflicts => { seen = conflicts; return false; });
+            Check("압축 충돌: 목적지와 압축 내부 충돌을 풀기 전에 알리고 취소하면 쓰지 않음",
+                seen != null && seen.Count == 3 && declined.Cancelled && declined.Made.Count == 0 &&
+                !Directory.Exists(Path.Combine(root, "자료 (2)")) && File.ReadAllText(existing) == "기존 항목", "");
+            if (seen != null)
+            {
+                using (var dialog = new ZipConflictDialog(seen, "겹친 항목은 새 이름으로 풀거나 건너뛰어요."))
+                {
+                    dialog.Location = new Point(-2000, -2000);
+                    dialog.StartPosition = FormStartPosition.Manual;
+                    dialog.Show();
+                    Pump(150);
+                    Shot(dialog, "zip_conflicts");
+                }
+            }
+            var accepted = ZipWork.Extract(new[] { zip }, root, () => false, (x, y, z) => { }, conflicts => true);
+            Check("압축 충돌: 계속하면 (2) 폴더와 파일이 생기고 기존 항목 유지",
+                accepted.Error == null && accepted.Made.Count == 1 && File.ReadAllText(existing) == "기존 항목" &&
+                File.Exists(Path.Combine(root, "자료 (2)", "SAME (2).txt")), accepted.Error ?? "");
+            File.WriteAllText(Path.Combine(second, "same.txt"), "선택 풀기 기존 파일");
+            using (var browser = new ZipBrowser(zip, root))
+            {
+                int skipped;
+                string error;
+                string[] made = browser.ExtractTo(new List<string> { "same.txt", "ok.txt", "same.txt/" }, second, false, out skipped, out error);
+                Check("골라서 풀기: 기존 파일, 대소문자 중복, 파일 아래 폴더를 건너뜀",
+                    error == null && skipped == 3 && made.SequenceEqual(new[] { Path.Combine(second, "ok.txt") }) &&
+                    File.ReadAllText(Path.Combine(second, "same.txt")) == "선택 풀기 기존 파일", error ?? "");
+            }
+        }
+
         private static void ZipLogic()
         {
+            FileBasketAndConflicts();
             string src = Path.Combine(work, "원본"), data = Path.Combine(src, "자료 & 도면");
             Directory.CreateDirectory(Path.Combine(data, "하위")); Directory.CreateDirectory(Path.Combine(data, "빈 폴더"));
             string memo = Path.Combine(src, "보고서.txt");
@@ -172,6 +237,9 @@ namespace KanKan
                 Check("폴더 순서: 열기 → 새 탭 → 터미널 → … → 즐겨찾기 → 속성", order("폴더", new[] { "열기", "폴더를 새 탭", "터미널", "잘라내기", "압축하기", "이름 바꾸기", "새로 만들기", "즐겨찾기에 추가", "속성" }), seen["폴더"]);
                 Check("빈 곳: 쓸 수 없는 항목(열기·잘라내기·압축·삭제)은 숨김", !seen["빈곳"].Split(new[] { " / " }, StringSplitOptions.None).Any(p2 => p2.StartsWith("열기") || p2.StartsWith("잘라내기") || p2.StartsWith("압축") || p2.StartsWith("휴지통") || p2.StartsWith("이름")) && order("빈곳", new[] { "터미널", "붙여넣기", "경로·이름 복사", "새로 만들기", "새로 고침", "속성", "Windows 메뉴" }), seen["빈곳"]);
                 Check("여러 개: 압축하기·이름 한꺼번에 · 하나짜리 항목 숨김", seen["여러개"].Contains("압축하기") && seen["여러개"].Contains("이름 한꺼번에") && !seen["여러개"].Contains("이름 바꾸기 (F2)") && !seen["여러개"].Contains("다른 프로그램") && !seen["여러개"].Contains("압축 풀기"), seen["여러개"]);
+                Check("파일 바구니: 파일 메뉴에서 담기, 빈 곳에서도 다시 열기",
+                    seen["파일"].Contains("파일 바구니에 담기") && !seen["폴더"].Contains("파일 바구니에 담기") &&
+                    seen["빈곳"].Contains("파일 바구니 열기") && !seen["빈곳"].Contains("파일 바구니에 담기"), "");
                 Check("zip: 압축 풀기·내용 보기 있음 / 보통 파일엔 없음", order("zip", new[] { "압축하기", "압축 풀기", "압축 파일 내용 보기" }) && !seen["파일"].Contains("압축 풀기"), seen["zip"]);
                 Check("'다른 칸으로 복사'·'다른 칸으로 이동' 두 항목이 메뉴에 없음", !menu.Items.Cast<ToolStripItem>().Any(i => i.Text.StartsWith("다른 칸으로") || (i.Name ?? "").StartsWith("다른 칸으로")) && !seen.Values.Any(v => v.Contains("다른 칸으로")), "");
                 var create = (ToolStripMenuItem)menu.Items.Cast<ToolStripItem>().First(i => i.Name == "새로 만들기");

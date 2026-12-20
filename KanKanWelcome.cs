@@ -54,7 +54,7 @@ namespace KanKan
                 bool on = item.IsOn();
                 var box = new CheckBox { Text = item.Title + (on ? L.T("  (지금 켜져 있어요)") : ""), Checked = on || firstTime, Enabled = !on, AccessibleName = item.Title };
                 box.SetBounds(18, y, 484, 24);
-                var reason = new Label { Text = item.Reason };
+                var reason = new Label { Text = item.Reason, AutoEllipsis = true };
                 reason.SetBounds(38, y + 25, 464, 20);
                 tips.SetToolTip(box, item.Tip);
                 tips.SetToolTip(reason, item.Tip);

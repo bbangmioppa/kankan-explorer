@@ -27,6 +27,7 @@ namespace KanKan
         internal static string CreateShortcut(string target, string folder)
         {
             string name = Path.GetFileName(target.TrimEnd('\\', '/'));
+            if (name.Length == 0) name = target.TrimEnd('\\', '/', ':');   // 드라이브 맨 위(D:\)는 이름이 비어 'D' 로
             string link = ZipWork.FreeName(folder, L.F("{0} - 바로 가기", name), ".lnk");
             object shell = new ShellLink();
             try

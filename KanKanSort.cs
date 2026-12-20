@@ -79,7 +79,9 @@ namespace KanKan
                 menu.Items.Add(L.T("앞으로 (Alt+→)"), null, delegate { if (Current != null) Current.Forward(); });
             }
             var sorting = new ToolStripMenuItem(L.T("정렬 바꾸기"));
-            sorting.DropDown = BuildSortMenu();
+            ContextMenuStrip orders = BuildSortMenu();
+            sorting.DropDown = orders;
+            menu.Disposed += delegate { orders.Dispose(); };   // 직접 붙인 하위 메뉴는 부모를 버려도 같이 안 버려져요
             menu.Items.Add(sorting);
             menu.Items.Add(L.T("즐겨찾기에 추가 (Ctrl+D)"), null, delegate { form.SetActive(this, true); form.AddFavorite(); });
             menu.Items.Add(L.T("새 탭 (Ctrl+T)"), null, delegate { NewTab(CurrentPath, true); });

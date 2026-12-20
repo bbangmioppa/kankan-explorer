@@ -17,7 +17,7 @@ namespace KanKan
     internal static class Shortcuts
     {
         internal const string Today = "today", Reopen = "reopen", Font = "font", Compare = "compare",
-            Search = "search", CopyPath = "copypath", ReopenTab = "reopentab";
+            Search = "search", CopyPath = "copypath", ReopenTab = "reopentab", Invert = "invert", Swap = "swapfolder";
 
         internal static readonly List<Shortcut> All = new List<Shortcut>();
 
@@ -32,6 +32,8 @@ namespace KanKan
             Add(Search, L.T("PC 전체에서 파일 검색"), L.T("PC 전체에서 파일 검색"), L.T("둔 곳을 잊었을 때"), C | S | System.Windows.Forms.Keys.F);
             Add(CopyPath, L.T("폴더 경로 복사"), L.T("폴더 경로 복사"), L.T("폴더 주소를 붙여 넣을 때"), C | S | System.Windows.Forms.Keys.C);
             Add(ReopenTab, L.T("닫은 탭 되살리기"), L.T("닫은 탭 되살리기"), L.T("탭을 실수로 닫았을 때"), C | S | System.Windows.Forms.Keys.T);
+            Add(Invert, L.T("선택 뒤집기"), L.T("선택 뒤집기"), L.T("몇 개만 빼고 다 고를 때"), C | S | System.Windows.Forms.Keys.I);
+            Add(Swap, L.T("이전 폴더로 돌아가기"), L.T("이전 폴더로 돌아가기"), L.T("방금 있던 폴더와 지금 폴더를 오갈 때"), A | System.Windows.Forms.Keys.Back);
         }
 
         private static void Add(string id, string name, string helpName, string when, Keys key)
@@ -99,7 +101,7 @@ namespace KanKan
             if (code == System.Windows.Forms.Keys.Escape) return L.T("Esc는 닫기·취소에 써요");
             if (code == System.Windows.Forms.Keys.Enter) return L.T("Enter는 열기·확인에 써요");
             if (code == System.Windows.Forms.Keys.Space) return L.T("스페이스는 고르기·입력에 써요");
-            if (code == System.Windows.Forms.Keys.Back) return L.T("Backspace는 지우기·위 폴더에 써요");
+            if (code == System.Windows.Forms.Keys.Back && mods == System.Windows.Forms.Keys.None) return L.T("Backspace는 지우기·위 폴더에 써요");
             if (code == System.Windows.Forms.Keys.Delete) return L.T("Delete는 파일 지우기에 써요");
             if (code == System.Windows.Forms.Keys.Insert) return L.T("Insert는 복사·붙여넣기에 써요");
             if (code == System.Windows.Forms.Keys.PrintScreen || code == System.Windows.Forms.Keys.Apps) return L.T("Windows가 쓰는 키예요");
@@ -116,16 +118,16 @@ namespace KanKan
                 switch (code)
                 {
                     case System.Windows.Forms.Keys.C: case System.Windows.Forms.Keys.X: case System.Windows.Forms.Keys.V:
-                        return "복사·잘라내기·붙여넣기 키예요";
-                    case System.Windows.Forms.Keys.Z: case System.Windows.Forms.Keys.Y: return "되돌리기·다시 하기 키예요";
-                    case System.Windows.Forms.Keys.A: return "모두 고르기 키예요";
-                    case System.Windows.Forms.Keys.T: return "Ctrl+T는 새 탭이에요";
-                    case System.Windows.Forms.Keys.W: return "Ctrl+W는 탭 닫기예요";
-                    case System.Windows.Forms.Keys.D: return "Ctrl+D는 즐겨찾기 추가예요";
-                    case System.Windows.Forms.Keys.F: return "Ctrl+F는 이름 찾기예요";
-                    case System.Windows.Forms.Keys.L: return "Ctrl+L은 주소 쓰기예요";
+                        return L.T("복사·잘라내기·붙여넣기 키예요");
+                    case System.Windows.Forms.Keys.Z: case System.Windows.Forms.Keys.Y: return L.T("되돌리기·다시 하기 키예요");
+                    case System.Windows.Forms.Keys.A: return L.T("모두 고르기 키예요");
+                    case System.Windows.Forms.Keys.T: return L.T("Ctrl+T는 새 탭이에요");
+                    case System.Windows.Forms.Keys.W: return L.T("Ctrl+W는 탭 닫기예요");
+                    case System.Windows.Forms.Keys.D: return L.T("Ctrl+D는 즐겨찾기 추가예요");
+                    case System.Windows.Forms.Keys.F: return L.T("Ctrl+F는 이름 찾기예요");
+                    case System.Windows.Forms.Keys.L: return L.T("Ctrl+L은 주소 쓰기예요");
                     case System.Windows.Forms.Keys.D1: case System.Windows.Forms.Keys.D2: case System.Windows.Forms.Keys.D3: case System.Windows.Forms.Keys.D4:
-                        return "Ctrl+1~4는 칸 고르기예요";
+                        return L.T("Ctrl+1~4는 칸 고르기예요");
                 }
             }
             if (pressed == (C | S | System.Windows.Forms.Keys.N)) return L.T("Ctrl+Shift+N은 Windows의 새 폴더 키예요");

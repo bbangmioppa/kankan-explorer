@@ -141,17 +141,17 @@ namespace KanKan
             string folder = Path.Combine(work, "문서 모음"), sub = Path.Combine(folder, "아래 폴더");
             Directory.CreateDirectory(sub);
             File.WriteAllText(Path.Combine(folder, "메모.txt"), "첫 줄\r\n관리번호 ZEBRA-774 입니다\r\n", new UTF8Encoding(false));
-            File.WriteAllText(Path.Combine(sub, "옛글자.txt"), "접지   저항\r\n측정 zebra-774", Encoding.GetEncoding(949));
+            File.WriteAllText(Path.Combine(sub, "옛글자.txt"), "예제   문구\r\n측정 zebra-774", Encoding.GetEncoding(949));
             File.WriteAllText(Path.Combine(folder, "안맞음.txt"), "ZEBRA 774 는 다른 글", Encoding.UTF8);
             MakeZip(Path.Combine(folder, "워드.docx"), "word/document.xml",
-                "<w:document xmlns:w=\"x\"><w:body><w:p><w:r><w:t>관리번호 ZEB</w:t></w:r><w:r><w:t>RA-774</w:t></w:r></w:p><w:p><w:r><w:t xml:space=\"preserve\">접지 </w:t></w:r><w:r><w:t>저항</w:t></w:r></w:p></w:body></w:document>");
+                "<w:document xmlns:w=\"x\"><w:body><w:p><w:r><w:t>관리번호 ZEB</w:t></w:r><w:r><w:t>RA-774</w:t></w:r></w:p><w:p><w:r><w:t xml:space=\"preserve\">예제 </w:t></w:r><w:r><w:t>문구</w:t></w:r></w:p></w:body></w:document>");
             MakeZip(Path.Combine(folder, "표.xlsx"),
                 "xl/workbook.xml", "<workbook><sheets><sheet name=\"자재표\"/></sheets></workbook>",
                 "xl/sharedStrings.xml", "<sst><si><t>ZEBRA-774</t></si></sst>",
                 "xl/worksheets/sheet1.xml", "<worksheet><sheetData><row><c t=\"s\"><v>0</v></c><c><v>987654</v></c></row></sheetData></worksheet>");
             MakeZip(Path.Combine(folder, "새한글.hwpx"), "Contents/section0.xml",
                 "<hs:sec xmlns:hs=\"s\" xmlns:hp=\"p\"><hp:p><hp:run><hp:t>관리번호<hp:tab/>ZEBRA-774</hp:t></hp:run></hp:p></hs:sec>");
-            MakeHwp(Path.Combine(folder, "옛한글.hwp"), "압축된 본문 ZEBRA-774 접지 저항", 1);
+            MakeHwp(Path.Combine(folder, "옛한글.hwp"), "압축된 본문 ZEBRA-774 예제 문구", 1);
             MakeHwp(Path.Combine(folder, "안압축.hwp"), "그냥 본문 ZEBRA-774", 0);
             MakeHwp(Path.Combine(folder, "암호.hwp"), "ZEBRA-774", 3);
             string pdf = Environment.GetEnvironmentVariable("KANKAN_TEST_IDEAS_PDF"), pdfs = Environment.GetEnvironmentVariable("KANKAN_TEST_IDEAS_PDFS");
@@ -194,10 +194,10 @@ namespace KanKan
                 string shown = PreviewPanel.TestPreviewText(Encoding.UTF8.GetBytes("첫 줄\r\n\t둘째 줄\r\n"));
                 Check("글 파일 미리보기: 줄바꿈·탭이 깨진 글자로 안 바뀜", shown.IndexOf('\ufffd') < 0 && shown.Contains("첫 줄\r\n\t둘째 줄"), "");
 
-                done = Search(window, "접지 저항", 30000);
+                done = Search(window, "예제 문구", 30000);
                 got = Names(window);
                 Check("한글 · 빈칸이 여러 개거나 조각난 글도 찾음", done && new[] { "옛글자.txt", "워드.docx", "옛한글.hwp" }.All(got.Contains), String.Join(", ", got));
-                done = Search(window, "접지저항 측정값", 30000);
+                done = Search(window, "예제문구 확인값", 30000);
                 Check("PDF 안의 한글 낱말", done && Names(window).Contains("피디에프.pdf"), String.Join(", ", Names(window)));
                 done = Search(window, "987654", 30000);
                 Check("엑셀의 숫자 칸·시트 이름", done && Names(window).SequenceEqual(new[] { "표.xlsx" }) && Search(window, "자재표", 30000) && Names(window).SequenceEqual(new[] { "표.xlsx" }), String.Join(", ", Names(window)));

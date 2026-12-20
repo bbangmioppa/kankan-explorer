@@ -1,4 +1,4 @@
-﻿// 칸칸 편의 2건 (12/1): ① 폴더 크기 보기 ② 사진 '찍은 날짜로 정리'
+﻿// 칸칸 편의 2건: ① 폴더 크기 보기 ② 사진 '찍은 날짜로 정리'
 // 둘 다 파일을 지우지 않는다. 정리는 이름 바꾸기+옮기기뿐이고 기록 파일로 한 번에 되돌린다.
 // 기록은 data\photo-date-logs\ 안에만 남는다. C# 5 문법만 사용(Windows 기본 csc).
 using System;
@@ -14,7 +14,7 @@ using System.Windows.Forms;
 
 namespace KanKan
 {
-    // 보호 폴더: 정리·이름 바꾸기를 막을 폴더를 정하는 자리예요(지금은 빈 경로만 막아요).
+    // 보호 폴더 검사 훅(빈 경로 차단).
     internal static class ProtectedFolders
     {
         internal static bool IsBlocked(string path)
@@ -88,6 +88,7 @@ namespace KanKan
         {
             double mb = bytes / 1048576.0;
             if (mb >= 1024) return (mb / 1024.0).ToString("0.00", CultureInfo.InvariantCulture) + " GB";
+            if (bytes > 0 && mb < 1) return Math.Max(1, (long)Math.Round(bytes / 1024.0)).ToString(CultureInfo.InvariantCulture) + " KB";
             return mb.ToString(mb >= 10 ? "0" : "0.0", CultureInfo.InvariantCulture) + " MB";
         }
 

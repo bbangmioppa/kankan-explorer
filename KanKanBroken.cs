@@ -237,6 +237,8 @@ namespace KanKan
             buttons.Controls.AddRange(new Control[] { close, delete, open });
             bottom.Controls.Add(status, 0, 0);
             bottom.Controls.Add(buttons, 0, 1);
+            // 결과 줄이 길 때(영어 화면·창을 줄였을 때) 오른쪽이 잘리지 않고 줄을 바꿔 보이게
+            bottom.Resize += delegate { status.MaximumSize = new Size(Math.Max(200, bottom.ClientSize.Width - bottom.Padding.Horizontal), 0); };
 
             Controls.Add(list);
             Controls.Add(top);

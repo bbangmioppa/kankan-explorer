@@ -147,7 +147,11 @@ namespace KanKan
         {
             var open = OpenFolderList();
             if (open.Count == 0) { ShowBundleNotice(L.T("묶을 폴더가 없어요. 폴더를 먼저 열어 주세요.")); return; }
-            using (var dialog = new BundleSaveDialog(open, L.F("묶음 {0}", (FolderBundles.Names(favorites).Count + 1))))
+            // 묶음을 지운 뒤에도 이미 있는 이름(예: '묶음 2')을 처음 제안하지 않게 빈 번호를 찾는다
+            var taken = FolderBundles.Names(favorites);
+            int number = taken.Count + 1;
+            while (taken.Contains(L.F("묶음 {0}", number), StringComparer.CurrentCultureIgnoreCase)) number++;
+            using (var dialog = new BundleSaveDialog(open, L.F("묶음 {0}", number)))
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
                 SaveBundle(dialog.Name_.Text, dialog.Chosen);

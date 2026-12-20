@@ -743,7 +743,7 @@ namespace KanKan
 
         protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); dragFrom = -1; }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); HoverAt(new Point(-1, -1)); }
-        protected override void OnMouseWheel(MouseEventArgs e) { base.OnMouseWheel(e); ScrollTo(scroll - e.Delta / 120 * Math.Max(S(60), Math.Min(RowHeight, ClientSize.Height / 2))); }
+        protected override void OnMouseWheel(MouseEventArgs e) { base.OnMouseWheel(e); ScrollTo(scroll - e.Delta * Math.Max(S(60), Math.Min(RowHeight, ClientSize.Height / 2)) / 120); }   // 곱한 뒤 나눔: 터치패드처럼 120보다 작게 오는 휠도 움직이게
 
         protected override bool IsInputKey(Keys keyData)
         {

@@ -1,4 +1,4 @@
-// 칸칸 실행 인자 읽기 · 브라우저가 연 폴더에서 방금 받은 파일 고르기 · 파일 열기(화면 안 멈추게) (12/1 사용자)
+// 칸칸 실행 인자 읽기 · 브라우저가 연 폴더에서 방금 받은 파일 고르기 · 파일 열기(화면 안 멈추게) (12/1)
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -149,14 +149,15 @@ namespace KanKan
         // 따옴표로 감쌀 때 끝 \ 가 따옴표를 먹지 않게(드라이브 맨 위 D:\ 는 띄어쓰기가 없어 그대로)
         internal static string Quote(string p)
         {
-            if (p.IndexOf(' ') < 0 && p.IndexOf('"') < 0) return p;
+            // 쉼표도 감싸요: explorer.exe 는 따옴표 밖 쉼표를 인자 구분으로 읽어 엉뚱한 곳을 열어요
+            if (p.IndexOfAny(new[] { ' ', '"', ',' }) < 0) return p;
             string trimmed = p.Length > 3 ? p.TrimEnd('\\') : p;
             return "\"" + (trimmed.EndsWith("\\") ? trimmed + "\\" : trimmed) + "\"";
         }
     }
 
     // 파일 열기: Windows 연결 프로그램 실행을 뒤에서 해서 칸칸 화면이 멈추지 않게.
-    // 실패하면(연결 깨짐·없음) '연결 프로그램 고르기' 창을 띄움 — 연결 설정은 사용자이 그 창에서 직접 고름
+    // 실패하면(연결 깨짐·없음) '연결 프로그램 고르기' 창을 띄움 — 연결 설정은 사용자가 그 창에서 직접 고름
     internal static class FileLauncher
     {
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

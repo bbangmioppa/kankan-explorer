@@ -1,4 +1,4 @@
-﻿// 칸칸 탐색기 (KanKan Explorer) - 창을 여러 칸으로 나눠 쓰는 파일 탐색기
+// 칸칸 탐색기 (KanKan Explorer) - 창을 여러 칸으로 나눠 쓰는 파일 탐색기
 // 외부 라이브러리 없이 Windows 기본 기능(.NET Framework + Windows 셸)만 사용합니다.
 // 빌드: build.bat (Windows에 기본으로 들어 있는 csc.exe 사용)
 using System;
@@ -368,6 +368,8 @@ namespace KanKan
             catch (Exception) { return false; }
         }
 
+        internal static Bitmap LoadSync(string path, int size) { return Load(path, size, true); }
+
         private static Bitmap Load(string path, int size, bool thumbnailOnly)
         {
             int cacheOnly = CloudSafe && thumbnailOnly && IsCloudOnly(path) ? 0x10 : 0; // SIIGBF_INCACHEONLY
@@ -502,160 +504,15 @@ namespace KanKan
         }
     }
 
-    internal static class FileOps
+    internal static partial class FileOps
     {
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        private struct SHFILEOPSTRUCT
-        {
-            public IntPtr hwnd; public uint wFunc;
-            public string pFrom; public string pTo;
-            public ushort fFlags; public bool fAnyOperationsAborted;
-            public IntPtr hNameMappings; public string lpszProgressTitle;
-        }
-        [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern int SHFileOperation(ref SHFILEOPSTRUCT op);
-        [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern int SHCreateItemFromParsingName(string path, IntPtr bind, ref Guid riid, out IShellItemLite item);
 #if KANKAN_TESTS
         internal static string TestMissingFileIdAt;
         internal static uint TestMoveFlags;   // 점검: 창 없이(덮어쓰기 확인·진행 창 안 뜨게) · 이름 바꿔 옮기기
 #endif
 
-        // Windows 가 알려 준 옮기기·복사 결과(원본 경로 → 실제 도착 경로). 부탁한 항목의 알림만 받는다.
-        private sealed class ResultSink : IFileOperationSink
-        {
-            internal readonly List<KeyValuePair<string, string>> Done = new List<KeyValuePair<string, string>>();
-            internal readonly Dictionary<string, FileStamp> Stamps = new Dictionary<string, FileStamp>(StringComparer.OrdinalIgnoreCase);
-            internal int Recycled, Deleted;
-            internal bool RecycleOnly, Blocked;   // 휴지통에 못 넣을 항목이면 지우기 직전에 멈춤
-            private readonly Dictionary<string, string> asked = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            private readonly bool recordStamps;
-            private readonly Dictionary<string, FileStamp> recycling;
-            internal ResultSink(string[] sources, bool recordStamps)
-            {
-                this.recordStamps = recordStamps;
-                foreach (string s in sources) asked[s.TrimEnd('\\')] = s;
-            }
-            internal ResultSink(Dictionary<string, FileStamp> recycling) { this.recycling = recycling; }
-
-            private static string PathOf(IShellItemLite item)
-            {
-                IntPtr text;
-                if (item == null || item.GetDisplayName(0x80058000 /* SIGDN_FILESYSPATH */, out text) != 0) return null;
-                try { return Marshal.PtrToStringUni(text); }
-                finally { Marshal.FreeCoTaskMem(text); }
-            }
-
-            public int PostMoveItem(uint flags, IShellItemLite item, IntPtr folder, IntPtr newName, int result, IShellItemLite made)
-            { return Report(item, result, made, true, MayOverwrite(flags)); }
-            public int PostCopyItem(uint flags, IShellItemLite item, IntPtr folder, IntPtr newName, int result, IShellItemLite made)
-            { return Report(item, result, made, false, false); }
-            private static bool MayOverwrite(uint flags)
-            {
-#if KANKAN_TESTS
-                // 대화상자를 끈 시험은 충돌 여부와 무관하게 이 플래그를 받는다. 충돌은 작업 전 목록으로 확인한다.
-                if ((TestMoveFlags & 0x10) != 0) return false;   // FOF_NOCONFIRMATION
-#endif
-                return (flags & 0x2) != 0;   // TSF_OVERWRITE_EXIST
-            }
-            private const int DontProcessChildren = 0x00270008;   // COPYENGINE_S_DONT_PROCESS_CHILDREN
-            private int Report(IShellItemLite item, int result, IShellItemLite made, bool moveOrRename, bool overwritten)
-            {
-                try
-                {
-                    string old = PathOf(item), now = PathOf(made), source;
-                    if (result >= 0 && old != null && now != null && asked.TryGetValue(old.TrimEnd('\\'), out source))
-                    {
-                        Done.Add(new KeyValuePair<string, string>(source, now));
-                        if (recordStamps && (result == 0 || (moveOrRename && result == DontProcessChildren)) && !overwritten)
-                        {
-                            FileStamp stamp = UndoStamp(now);
-                            if (stamp != null) Stamps[now] = stamp;
-                        }
-                    }
-                }
-                catch (Exception ex) { Program.Log("옮긴·복사한 결과 읽기: " + ex.Message); }
-                return 0;
-            }
-            public int StartOperations() { return 0; }
-            public int FinishOperations(int result) { return 0; }
-            public int PreRenameItem(uint flags, IntPtr item, IntPtr newName) { return 0; }
-            public int PostRenameItem(uint flags, IShellItemLite item, IntPtr newName, int result, IShellItemLite made)
-            { return Report(item, result, made, true, MayOverwrite(flags)); }
-            public int PreMoveItem(uint flags, IntPtr item, IntPtr folder, IntPtr newName) { return 0; }
-            public int PreCopyItem(uint flags, IntPtr item, IntPtr folder, IntPtr newName) { return 0; }
-            public int PreDeleteItem(uint flags, IShellItemLite item)
-            {
-                if (RecycleOnly)
-                {
-                    if ((flags & 0x80) != 0) return 0;   // TSF_DELETE_RECYCLE_IF_POSSIBLE: Windows가 휴지통에 넣겠다고 함
-                    Blocked = true;
-                    return unchecked((int)0x80004004);   // E_ABORT: 영구 삭제가 될 것이면 아무것도 안 지움
-                }
-                if (recycling == null) return 0;   // 보통 지우기(고침1): 결과만 센다
-                try
-                {
-                    string path = PathOf(item);
-                    FileStamp stamp;
-                    if (path != null && recycling.TryGetValue(path, out stamp) && stamp.Same(UndoStamp(path))) return 0;
-                }
-                catch (Exception ex) { Program.Log("휴지통에 보내기 전 확인: " + ex.Message); }
-                return unchecked((int)0x80004004);   // E_ABORT: 넘긴 뒤 달라진 항목이 있으면 남은 작업 중단
-            }
-            public int PostDeleteItem(uint flags, IntPtr item, int result, IntPtr made)
-            {
-                if (result >= 0 && made != IntPtr.Zero) Recycled++;
-                if (result >= 0) Deleted++;
-                return 0;
-            }
-            public int PreNewItem(uint flags, IntPtr folder, IntPtr newName) { return 0; }
-            public int PostNewItem(uint flags, IntPtr folder, IntPtr newName, IntPtr template, uint attributes, int result, IntPtr made) { return 0; }
-            public int UpdateProgress(uint total, uint done) { return 0; }
-            public int ResetTimer() { return 0; }
-            public int PauseTimer() { return 0; }
-            public int ResumeTimer() { return 0; }
-        }
-
-        private static IShellItemLite Item(string path)
-        {
-            Guid iid = typeof(IShellItemLite).GUID;
-            IShellItemLite item;
-            Marshal.ThrowExceptionForHR(SHCreateItemFromParsingName(path, IntPtr.Zero, ref iid, out item));
-            return item;
-        }
-
         // 고침1(12/7): 마지막 지우기에서 Windows가 실제로 휴지통에 넣은 수(-1 = 알 수 없음). 성공 문구를 실제 결과에 맞추려고.
         internal static int LastRecycled = -1;
-
-        // 지우기를 Windows 작업(IFileOperation)으로 하고, 항목마다 휴지통에 들어갔는지 센다.
-        // 휴지통을 못 쓰는 곳(공유 폴더·USB·휴지통 꺼짐·너무 큼)이면 Windows가 '영구 삭제' 경고를 띄우게 WarnPermanent를 늘 붙인다.
-        // 준비(COM)가 안 되면 예전 방식(SHFileOperation)으로 하고 LastRecycled는 -1(모름)로 둔다.
-        private static bool DeleteReported(IWin32Window owner, string[] sources, ushort flags)
-        {
-            foreach (string source in sources) MarkOwnWrite(source);
-            var sink = new ResultSink(sources, false);
-            IFileOperationLite op = null;
-            try
-            {
-                try
-                {
-                    op = NewFileOperation();
-                    Marshal.ThrowExceptionForHR(op.SetOperationFlags((uint)(flags | WarnPermanent)));
-                    if (owner != null) op.SetOwnerWindow(owner.Handle);
-                    foreach (string source in sources)
-                        Marshal.ThrowExceptionForHR(op.DeleteItem(Item(source), sink));
-                }
-                catch (Exception ex)
-                {
-                    Program.Log("지우기 준비: " + ex.Message);
-                    return Shell(owner, Delete, sources, null, flags);
-                }
-                int result = op.PerformOperations();
-                bool aborted;
-                op.GetAnyOperationsAborted(out aborted);
-                LastRecycled = sink.Recycled;
-                return result >= 0 && !aborted;
-            }
-            finally { if (op != null) Marshal.ReleaseComObject(op); }
-        }
 
         internal static bool LastRecycleBlocked;
         internal static Func<string, DriveType> DriveKind = root => new DriveInfo(root).DriveType;   // 점검 때만 바꿔 끼움
@@ -665,79 +522,6 @@ namespace KanKan
         {
             try { return NetworkDelete.IsNetworkPath(path, DriveKind) || DriveKind(Path.GetPathRoot(path)) != DriveType.Fixed; }
             catch (Exception) { return true; }
-        }
-
-        // 휴지통 단추·칸에 끌어 놓기(12/8): 휴지통에 넣을 수 있을 때만 지운다. 다른 지우기 방식으로 넘어가지 않음.
-        private static bool RecycleReported(IWin32Window owner, string[] sources)
-        {
-            const uint RecycleOnDelete = 0x80000, NoConnectedElements = 0x2000;
-            foreach (string source in sources) MarkOwnWrite(source);
-            var sink = new ResultSink(sources, false) { RecycleOnly = true };
-            IFileOperationLite op = null;
-            try
-            {
-                op = NewFileOperation();
-                Marshal.ThrowExceptionForHR(op.SetOperationFlags(AllowUndo | RecycleOnDelete | WarnPermanent | NoConnectedElements));
-                if (owner != null) op.SetOwnerWindow(owner.Handle);
-                foreach (string source in sources)
-                    Marshal.ThrowExceptionForHR(op.DeleteItem(Item(source), sink));
-                int result = op.PerformOperations();
-                bool aborted;
-                op.GetAnyOperationsAborted(out aborted);
-                LastRecycled = sink.Recycled;
-                LastRecycleBlocked = sink.Blocked;
-                return result >= 0 && !aborted;
-            }
-            catch (Exception ex) { Program.Log("휴지통에 보내기: " + ex.Message); LastRecycleBlocked = true; return false; }
-            finally { if (op != null) Marshal.ReleaseComObject(op); }
-        }
-
-        // 옮기기·복사. Windows 가 알려 준 성공 항목만 done 에 담는다. 반환 = 빠짐없이 끝났나.
-        // 준비(COM)가 안 되면 예전 방식으로 하고 done 은 비운다(확인 못 한 것은 되돌리기에 안 넣음).
-        private static bool Reported(IWin32Window owner, uint kind, string[] sources, string target, ushort flags, ResultSink sink)
-        {
-            foreach (string source in sources)
-            {
-                if (kind != Copy) MarkOwnWrite(source);
-                MarkOwnWrite(kind == Rename ? target : Path.Combine(target, Path.GetFileName(source.TrimEnd('\\'))));
-            }
-            IFileOperationLite op = null;
-            try
-            {
-                try
-                {
-                    op = NewFileOperation();
-                    uint all = flags;
-#if KANKAN_TESTS
-                    all |= TestMoveFlags;
-#endif
-                    Marshal.ThrowExceptionForHR(op.SetOperationFlags(all));
-                    if (owner != null) op.SetOwnerWindow(owner.Handle);
-                    if (kind == Rename)
-                        Marshal.ThrowExceptionForHR(op.RenameItem(Item(sources[0]), Path.GetFileName(target), sink));
-                    else
-                    {
-                        IShellItemLite folder = Item(target);
-                        foreach (string source in sources)
-                            Marshal.ThrowExceptionForHR(kind == Move ? op.MoveItem(Item(source), folder, null, sink) : op.CopyItem(Item(source), folder, null, sink));
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Program.Log("옮기기·복사 준비: " + ex.Message);
-                    return Shell(owner, kind, sources, target, flags);
-                }
-                int result = op.PerformOperations();
-                bool aborted;
-                op.GetAnyOperationsAborted(out aborted);
-                return result >= 0 && !aborted;
-            }
-            finally { if (op != null) Marshal.ReleaseComObject(op); }
-        }
-
-        private static IFileOperationLite NewFileOperation()
-        {
-            return (IFileOperationLite)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("3ad05575-8857-4850-9277-11b85bdb8e09")));
         }
 
         private static FileStamp UndoStamp(string path)
@@ -755,31 +539,6 @@ namespace KanKan
             catch (IOException) { return null; }
             catch (UnauthorizedAccessException) { return null; }
             catch (System.Security.SecurityException) { return null; }
-        }
-
-        // 복사 되돌리기는 휴지통으로만 요청한다. Windows 작업 준비에 실패해도 다른 삭제 방식으로 다시 하지 않는다.
-        private static int RecycleCopies(IWin32Window owner, Dictionary<string, FileStamp> copies)
-        {
-            const uint RecycleOnDelete = 0x80000, WarnPermanent = 0x4000, NoConnectedElements = 0x2000;
-            var sink = new ResultSink(copies);
-            IFileOperationLite op = NewFileOperation();
-            try
-            {
-                uint flags = AllowUndo | RecycleOnDelete | WarnPermanent | NoConnectedElements;
-#if KANKAN_TESTS
-                flags |= TestMoveFlags & 0x4u;   // 진행 창만 끔. 영구 삭제 경고에는 자동 응답하지 않음.
-#endif
-                Marshal.ThrowExceptionForHR(op.SetOperationFlags(flags));
-                if (owner != null) op.SetOwnerWindow(owner.Handle);
-                foreach (string path in copies.Keys)
-                {
-                    MarkOwnWrite(path);
-                    Marshal.ThrowExceptionForHR(op.DeleteItem(Item(path), sink));
-                }
-                op.PerformOperations();
-                return sink.Recycled;
-            }
-            finally { Marshal.ReleaseComObject(op); }
         }
 
         public const uint Move = 1, Copy = 2, Delete = 3, Rename = 4;
@@ -816,6 +575,77 @@ namespace KanKan
             catch (InvalidOperationException) { }   // 창이 이미 닫힘
         }
 
+        internal enum TransferState { Active, Completed, Failed, Ended }
+
+        internal sealed class TransferRow
+        {
+            internal uint Kind;
+            internal int Count;
+            internal int EndTick;
+            internal TransferState State;
+        }
+
+        internal const int TransferFillMs = 150, TransferHoldMs = 400, TransferFadeMs = 300;
+        private static readonly Dictionary<string, TransferRow> transferRows =
+            new Dictionary<string, TransferRow>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Queue<string> transferHistory = new Queue<string>();
+        internal static event Action<string> TransferRowChanged;
+
+        private static void MarkTransferRow(string path, uint kind, TransferState state)
+        {
+            OnUi(delegate
+            {
+                TransferRow row;
+                if (state == TransferState.Active)
+                {
+                    if (!transferRows.TryGetValue(path, out row)) transferRows.Add(path, row = new TransferRow());
+                    row.Kind = kind;
+                    row.State = TransferState.Active;
+                    row.Count++;
+                }
+                else if (transferRows.TryGetValue(path, out row) && --row.Count == 0)
+                {
+                    if (state == TransferState.Ended) transferRows.Remove(path);
+                    else
+                    {
+                        row.State = state;
+                        row.EndTick = Environment.TickCount;
+                        transferHistory.Enqueue(path);
+                        if (transferHistory.Count > 500)
+                        {
+                            string oldest = transferHistory.Dequeue();
+                            TransferRow old;
+                            if (transferRows.TryGetValue(oldest, out old) && old.Count == 0 && !transferHistory.Contains(oldest))
+                                transferRows.Remove(oldest);
+                        }
+                    }
+                }
+                if (TransferRowChanged != null) TransferRowChanged(path);
+            });
+        }
+
+        internal static TransferRow GetTransferRow(string path)
+        {
+            TransferRow row;
+            return path != null && transferRows.TryGetValue(path, out row) ? row : null;
+        }
+
+        internal static double CompletedTransferFill(TransferRow row)
+        {
+            if (row == null || row.State != TransferState.Completed) return 0;
+            if (!Fx.Allowed) return 1;
+            int elapsed = unchecked(Environment.TickCount - row.EndTick);
+            return Math.Min(1, Math.Max(0, elapsed / (double)TransferFillMs));
+        }
+
+        internal static double TransferOpacity(TransferRow row)
+        {
+            if (row.State != TransferState.Completed) return 1;
+            int elapsed = unchecked(Environment.TickCount - row.EndTick);
+            if (elapsed <= TransferHoldMs) return 1;
+            if (!Fx.Allowed) return 0;
+            return Math.Max(0, 1 - (elapsed - TransferHoldMs) / (double)TransferFadeMs);
+        }
         private sealed class OwnerHandle : IWin32Window
         {
             private readonly IntPtr handle;
@@ -903,9 +733,27 @@ namespace KanKan
             var sink = intoFolder || kind == Rename
                 ? new ResultSink(sources, (kind == Copy && before != null) || originals.Count > 0) : null;
             if (kind == Delete) { LastRecycled = -1; LastRecycleBlocked = false; }
-            bool ok = sink != null ? Reported(owner, kind, sources, target, flags, sink)
-                : kind == Delete ? (recycleOnly ? RecycleReported(owner, sources) : DeleteReported(owner, sources, flags))
-                : Shell(owner, kind, sources, target, flags);
+            bool ok;
+            if (intoFolder)
+            {
+                foreach (string source in sources) MarkTransferRow(source, kind, TransferState.Active);
+                bool finished = false;
+                try { ok = Reported(owner, kind, sources, target, flags, sink); finished = true; }
+                finally
+                {
+                    var completed = new HashSet<string>(sink.Done.Select(pair => pair.Key), StringComparer.OrdinalIgnoreCase);
+                    foreach (string source in sources)
+                    {
+                        TransferState state = completed.Contains(source) ? TransferState.Completed
+                            : sink.TransferFailures.Contains(source) || !finished ? TransferState.Failed : TransferState.Ended;
+                        MarkTransferRow(source, kind, state);
+                    }
+                }
+            }
+            else
+                ok = sink != null ? Reported(owner, kind, sources, target, flags, sink)
+                    : kind == Delete ? (recycleOnly ? RecycleReported(owner, sources) : DeleteReported(owner, sources, flags))
+                    : Shell(owner, kind, sources, target, flags);
             if (!ok && !intoFolder && !recycleOnly) return false;   // 휴지통에 일부만 간 것도 되돌리기에 남김
 
             // 실제로 생긴 파일(이름 충돌로 "- 복사본"이 된 것 포함)을 찾아 둔다. 앞뒤 목록이 모두 완전할 때만.
@@ -975,6 +823,7 @@ namespace KanKan
                 if (gone.Count > 0)
                     step = new UndoStep { Label = L.F("{0}개 휴지통으로", gone.Count), Undo = delegate(IWin32Window w) { return RecycleBin.Restore(gone); } };
             }
+            string copyFailNote = kind == Copy && sink != null ? CopyFailNote(sink.CopyFailed, target) : null;   // 실패가 없으면 null → 화면은 그대로
             OnUi(delegate
             {
             if (step != null)
@@ -998,6 +847,7 @@ namespace KanKan
                 UndoSkipped(L.F("{0} 이번 {1}는 되돌리기를 남기지 않았어요.", skipped, (kind == Move ? L.T("옮기기") : kind == Rename ? L.T("이름 바꾸기") : L.T("복사"))), thisMove != null);
             else if (copyExcluded > 0 && UndoSkipped != null)
                 UndoSkipped(L.F("복사한 폴더나 확인할 수 없는 파일 {0}개는 되돌리기에서 뺐어요. 파일 {1}개를 되돌리기에 추가했어요.", copyExcluded, step.Copied.Count), false);
+            if (copyFailNote != null && UndoSkipped != null) UndoSkipped(copyFailNote, false);   // 복사 실패 이유 한 줄(알림줄)
             if (arrived.Count > 0 || movedNow.Count > 0)
             {
                 foreach (string path in arrived) MarkOwnWrite(path);
@@ -1013,6 +863,7 @@ namespace KanKan
             {
                 int done = kind == Move ? movedNow.Count : kind == Copy ? Math.Max(arrived.Count, sink != null ? sink.Done.Count : 0) : sources.Length;
                 if (done > 0) Fx.Notify(L.F("✓ {0}개 {1}", done, (kind == Move ? L.T("옮김") : kind == Copy ? L.T("복사함") : L.T("이름 바꿈"))));
+                if (done > 0 && kind != Rename && target != null) FxBd.RaiseTransfer(owner, kind == Move, done, target);   // 12/17 효과 B: 꼬리표
             }
             });
             return ok;
@@ -1031,25 +882,6 @@ namespace KanKan
             MarkOwnWrite(from);
             MarkOwnWrite(to);
             return true;
-        }
-
-        private static bool Shell(IWin32Window owner, uint kind, string[] sources, string target, ushort flags)
-        {
-            foreach (string source in sources)
-            {
-                if (kind != Copy) MarkOwnWrite(source);
-                if ((kind == Copy || kind == Move) && target != null) MarkOwnWrite(Path.Combine(target, Path.GetFileName(source.TrimEnd('\\'))));
-            }
-            if (kind == Rename) MarkOwnWrite(target);
-            var op = new SHFILEOPSTRUCT
-            {
-                hwnd = owner != null ? owner.Handle : IntPtr.Zero, wFunc = kind,
-                pFrom = String.Join("\0", sources) + "\0\0",
-                pTo = target == null ? null : target + "\0\0",
-                fFlags = flags
-            };
-            int result = SHFileOperation(ref op);
-            return result == 0 && !op.fAnyOperationsAborted;
         }
 
         internal static Func<string, IEnumerable<string>> Entries = folder => Directory.EnumerateFileSystemEntries(folder);   // 점검 때만 바꿔 끼움(읽다 끊김 흉내)
@@ -1188,6 +1020,7 @@ namespace KanKan
                     if (!newest.TryGetValue(original, out seen) || seen.Key < when)
                         newest[original] = new KeyValuePair<DateTime, object>(when, item);
                 }
+                FxReveal.Note(originals);   // 12/19 되돌린 줄 펼침 효과: 파일이 나타나기 전에 적어 둠
                 foreach (KeyValuePair<DateTime, object> pick in newest.Values) Call(pick.Value, "InvokeVerb", "undelete");
                 for (int wait = 0; wait < 20; wait++)
                 {
@@ -1459,6 +1292,7 @@ namespace KanKan
         private readonly List<string> history = new List<string>();
         private int historyIndex = -1;
         private int historyTarget = -1;
+        internal string PrevFolder;   // 방금 있던 폴더(이전 폴더로 돌아가기 · 12/19)
         private string[] nativeSelection;
         public IShellView View;
         public string ParsingName = "";
@@ -1728,7 +1562,7 @@ namespace KanKan
             {
                 networkNotice = new Panel { Name = "networkDeleteNotice", Dock = DockStyle.Top, Height = 30,
                     Padding = new Padding(8, 2, 4, 2), BackColor = ExplorerTheme.Toolbar };
-                var close = new Button { Text = L.T("닫기"), AccessibleName = L.T("공유 폴더 삭제 안내 닫기"), Dock = DockStyle.Right, Width = 54 };
+                var close = new RoundedButton { Text = L.T("닫기"), AccessibleName = L.T("공유 폴더 삭제 안내 닫기"), Dock = DockStyle.Right, Width = 54 };
                 var label = new Label { Text = NetworkDelete.Notice, Dock = DockStyle.Fill,
                     TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
                 close.Click += delegate { networkNotice.Hide(); FocusView(); };
@@ -1774,6 +1608,55 @@ namespace KanKan
                 finally { Native.ILFree(pidl); }
             }
         }
+
+        internal bool SleepIdleRows(DateTime utcNow) { return fileRows != null && fileRows.SleepIfIdle(utcNow); }
+
+        public bool InvertSelection() { return RowsVisible && fileRows.InvertSelection(); }
+        public bool HasFileRows { get { return RowsVisible && fileRows.HasRows; } }
+
+        internal async void FindNameInFolder(string query, Func<bool> currentRequest, Action<int> showCount)
+        {
+            if (RowsVisible)
+            {
+                fileRows.FindName(query);
+                FocusView();
+                return;
+            }
+            string folder = ParsingName;
+            int stamp = NavStamp;
+            int count = 0;
+            var matches = new List<string>();
+            try
+            {
+                if (!SlowPath.IsDriveOrUnc(folder)) return;
+                await System.Threading.Tasks.Task.Run(delegate
+                {
+                    foreach (string path in Directory.EnumerateFileSystemEntries(folder))
+                    {
+                        if (Path.GetFileName(path).IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        count++;
+                        if (matches.Count < 100) matches.Add(path);
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                Program.Log("이름 찾기: " + ex.Message);
+                count = 0;
+                matches.Clear();
+            }
+            if (IsDisposed || stamp != NavStamp || !currentRequest()) return;
+            showCount(count);
+            if (matches.Count > 0) SelectInWindowsView(matches.ToArray());
+            else
+            {
+                var form = FindForm() as MainForm;
+                if (form != null) form.ShowStatus(L.T("이름이 맞는 항목을 찾지 못했어요."));
+            }
+            FocusView();
+        }
+
+        internal int? AddressMatchCount(string query) { return RowsVisible ? (int?)fileRows.CountNameMatches(query) : null; }
 
         public void FocusFileFilter()
         {
@@ -1862,7 +1745,7 @@ namespace KanKan
             if (!String.IsNullOrEmpty(pdfFix) && File.Exists(pdfFix)) File.Copy(pdfFix, Path.Combine(src, "가짜PDF.pdf"), true); else pdfFix = null;
             try
             {
-                // C. 줄 구분: 스킨 10개 모두 메인 목록 홀수 줄이 짝수 줄과 눈에 띄게 다른지(RGB 합 차이)
+                // C. 줄 구분: 스킨 모두 메인 목록 홀수 줄이 짝수 줄과 눈에 띄게 다른지(RGB 합 차이)
                 SkinPalette saved = ExplorerTheme.Palette;
                 var weak = new List<string>();
                 for (int i = 0; i < SkinSettings.Presets.Length; i++)
@@ -1874,7 +1757,7 @@ namespace KanKan
                     log.AppendLine("  (줄 색 차이) " + SkinSettings.Presets[i] + (ExplorerTheme.IsDark ? " 어두움" : " 밝음") + " = " + gap);
                 }
                 ExplorerTheme.Palette = saved;
-                check("C 메인 목록 줄 구분: 스킨 10개 모두 홀수·짝수 줄 색이 다름(차이 9 이상)", weak.Count == 0, String.Join(", ", weak));
+                check("C 메인 목록 줄 구분: 스킨 " + SkinSettings.Presets.Length + "개 모두 홀수·짝수 줄 색이 다름(차이 9 이상)", weak.Count == 0, String.Join(", ", weak));
 
                 // 검색 창(B·C·E)
                 using (var index = new PcFileIndex(Path.Combine(work, "index.cache"), new[] { src }))
@@ -1983,7 +1866,7 @@ namespace KanKan
                                 try { if (before != null) Clipboard.SetDataObject(before, true); else Clipboard.Clear(); log.AppendLine("  (클립보드 되돌림)"); } catch (Exception ex) { log.AppendLine("  (클립보드 되돌리기 실패 · " + ex.Message + ")"); }
                             }
                         }
-                        else log.AppendLine("[확인 안 됨] B 클립보드 복사·잘라내기·붙여넣기 — 사용자이 PC를 쓰는 중이라 클립보드를 건드리지 않음");
+                        else log.AppendLine("[확인 안 됨] B 클립보드 복사·잘라내기·붙여넣기 — 사용자가 PC를 쓰는 중이라 클립보드를 건드리지 않음");
                         window.Close();
                     }
                 }
@@ -2021,7 +1904,7 @@ namespace KanKan
         [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
 
         // 점검용(12/7): KANKAN_TEST_MENU="작업 폴더" → 오른쪽 클릭 '속성'·왼쪽 나무 메뉴·오늘 판 휴지통·띠 없애기(화면 밖 창 · 가짜 파일만)
-        //              KANKAN_TEST_MENU_PROPS=1 이면 속성 창을 실제로 띄웠다가 바로 닫음(사용자 손 뗐을 때만)
+        //              KANKAN_TEST_MENU_PROPS=1 이면 속성 창을 실제로 띄웠다가 바로 닫음(사용자 입력이 없을 때만)
         internal static void MenuTest(string work)
         {
             string outFile = Environment.GetEnvironmentVariable("KANKAN_TEST_OUT") ?? Path.Combine(work, "menu_test.txt");
@@ -2340,7 +2223,7 @@ namespace KanKan
                 log.AppendLine((ok ? "[통과] " : "[실패] ") + title + (detail.Length > 0 ? " · " + detail : ""));
                 File.WriteAllText(outFile, log.ToString(), Encoding.UTF8);
             };
-            string[] places = { @"C:\ProgramData", @"C:\Windows", @"C:\Users\사람\AppData\Local\Temp\" };
+            string[] places = { @"C:\ProgramData", @"C:\Windows", @"C:\Users\Default\AppData\Local\Temp\" };
             Func<string, FileAttributes?> none = path => FileAttributes.Directory;
             Func<string, FileAttributes?> hiddenSys = path => FileAttributes.Directory | FileAttributes.Hidden | FileAttributes.System;
             Func<bool?> yes = () => true, no = () => false, unknown = () => null;
@@ -2356,14 +2239,14 @@ namespace KanKan
             check("CD 시간 초과(모름) → 보이기", r(5, @"\Device\CdRom0", unknown, big, none) == null, "");
             check("가상 드라이브 → ProgramData 아래 → 숨김", r(3, @"\??\C:\ProgramData\어떤앱\임시\1", yes, big, none) != null, r(3, @"\??\C:\ProgramData\어떤앱\임시\1", yes, big, none) ?? "");
             check("가상 드라이브 → Windows 아래 → 숨김", r(3, @"\??\c:\windows\temp", yes, big, none) != null, "");
-            check("가상 드라이브 → 사용자 Temp 아래 → 숨김", r(3, @"\??\C:\Users\사람\AppData\Local\Temp\abc", yes, big, none) != null, "");
+            check("가상 드라이브 → 사용자 Temp 아래 → 숨김", r(3, @"\??\C:\Users\Default\AppData\Local\Temp\abc", yes, big, none) != null, "");
             check("가상 드라이브 → 숨김+시스템 폴더 → 숨김", r(3, @"\??\D:\$비밀", yes, big, hiddenSys) != null, "");
             check("가상 드라이브 → ProgramData 아래 사용자 작업 폴더(임시 아님) → 보이기", r(3, @"\??\C:\ProgramData\우리팀\설계도면", yes, big, none) == null, r(3, @"\??\C:\ProgramData\우리팀\설계도면", yes, big, none) ?? "");
             check("가상 드라이브 → ProgramData 아래 TempAdmin(앱 임시) → 숨김", r(3, @"\??\C:\ProgramData\Samsung\StorageShare\TempAdminS", yes, big, none) != null, "");
             check("볼륨 읽기: 준비 안 됨(21)·미디어 없음(1112) → 없음 · 권한(5)·장치 오류(1117) → 모름(보이기)",
                 DriveFilter.ReadyFromResult(false, 21) == false && DriveFilter.ReadyFromResult(false, 1112) == false && DriveFilter.ReadyFromResult(false, 5) == null && DriveFilter.ReadyFromResult(false, 1117) == null && DriveFilter.ReadyFromResult(true, 0) == true, "");
             check("이동식 · 볼륨 읽기 오류(모름) → 보이기", r(2, @"\Device\Harddisk2\DR2", unknown, big, none) == null, "");
-            check("가상 드라이브 → 바탕화면 → 보이기", r(3, @"\??\C:\Users\사람\Desktop", yes, big, none) == null, "");
+            check("가상 드라이브 → 바탕화면 → 보이기", r(3, @"\??\C:\Users\Default\Desktop", yes, big, none) == null, "");
             check("가상 드라이브 → ProgramDataX(비슷한 이름) → 보이기", r(3, @"\??\C:\ProgramDataX\a", yes, big, none) == null, "");
             check("가상 드라이브 → 공유 폴더(UNC) → 보이기", r(3, @"\??\UNC\서버\공유", yes, big, none) == null, "");
             check("네트워크 드라이브 → 보이기(아무것도 안 읽음)", r(4, @"\Device\LanmanRedirector\;Z:0\서버\공유", () => { throw new Exception("읽으면 안 됨"); }, big, none) == null, "");
@@ -3703,9 +3586,11 @@ namespace KanKan
         private void SetLocation(IntPtr pidl, ParsedPath read)
         {
             bool known = read != null && read.Parsing != null;   // 느린 드라이브: 이름은 뒤 스레드에서 이미 읽음
+            string leftFolder = ParsingName;
             ParsingName = known ? read.Parsing : Native.NameOf(pidl, Native.SIGDN_DESKTOPABSOLUTEPARSING);
             DisplayPath = known ? read.Display : Native.NameOf(pidl, Native.SIGDN_DESKTOPABSOLUTEEDITING);
             Title = known ? read.Title : Native.NameOf(pidl, Native.SIGDN_NORMALDISPLAY);
+            if (!String.IsNullOrEmpty(leftFolder) && !String.Equals(leftFolder, ParsingName, StringComparison.OrdinalIgnoreCase)) PrevFolder = leftFolder;
             navigationReady = true;
             UpdateNetworkNotice(ParsingName);
             if (OwnerPane != null) { folderLook = OwnerPane.ResolveLook(ParsingName); LookBeforeTemporary = null; }
@@ -4557,7 +4442,7 @@ namespace KanKan
                 ForeColor = ExplorerTheme.Text, AutoScaleMode = AutoScaleMode.Dpi };
             properties = dialog;
             var details = new Label { Dock = DockStyle.Fill, Padding = new Padding(14), Text = L.F("{0}\r\n드라이브 정보를 읽는 중…", path) };
-            var close = new Button { Text = L.T("닫기"), Dock = DockStyle.Bottom, DialogResult = DialogResult.Cancel };
+            var close = new RoundedButton { Text = L.T("닫기"), Dock = DockStyle.Bottom, DialogResult = DialogResult.Cancel };
             dialog.Controls.Add(details);
             dialog.Controls.Add(close);
             dialog.CancelButton = close;
@@ -4630,9 +4515,100 @@ namespace KanKan
             editBrush = IntPtr.Zero;
         }
 
+        // ── v1.9.7 부드러운 휠 스크롤 (설정 › 모양, 기본 켜짐 · 15ms 간격 빠른 감속으로 늦지 않게) ──
+        internal static bool SmoothScrollOn = true;
+        private readonly Timer smoothTimer = new Timer { Interval = 15 };
+        private double smoothRemRows, smoothRemPx;
+        internal bool TestSmoothActive { get { return smoothTimer.Enabled; } }
+        internal int TestSmoothTicks { get; private set; }
+
         public SkinFileList()
         {
             DoubleBuffered = true;
+            smoothTimer.Tick += SmoothTick;
+        }
+
+        private void StopSmoothScroll()
+        {
+            smoothTimer.Stop();
+            smoothRemRows = 0;
+            smoothRemPx = 0;
+        }
+
+        internal void SmoothWheel(int delta)
+        {
+            if (Items.Count == 0 || delta == 0) return;
+            int lines = SystemInformation.MouseWheelScrollLines > 0 ? SystemInformation.MouseWheelScrollLines : 3;
+            if (View == System.Windows.Forms.View.Details)
+            {
+                double addRows = -(delta / 120.0) * lines;
+                if (!SmoothScrollOn || Motion.Reduced || SystemInformation.HighContrast)
+                {
+                    StopSmoothScroll();
+                    ScrollToRow(TopRow + (int)Math.Round(addRows));
+                    return;
+                }
+                if (smoothRemRows * addRows < 0) smoothRemRows = 0;
+                smoothRemRows = Math.Max(-36, Math.Min(36, smoothRemRows + addRows));
+                if (!smoothTimer.Enabled) smoothTimer.Start();
+                SmoothTick(null, EventArgs.Empty);
+                return;
+            }
+            // 아이콘·타일·목록 보기는 픽셀 단위 부드러운 이동
+            double addPx = -(delta / 120.0) * lines * 26.0;
+            if (!SmoothScrollOn || Motion.Reduced || SystemInformation.HighContrast)
+            {
+                StopSmoothScroll();
+                SendMessage(Handle, 0x1014, IntPtr.Zero, new IntPtr((int)Math.Round(addPx)));
+                NotifyScrollStateChanged();
+                return;
+            }
+            if (smoothRemPx * addPx < 0) smoothRemPx = 0;
+            smoothRemPx = Math.Max(-720, Math.Min(720, smoothRemPx + addPx));
+            if (!smoothTimer.Enabled) smoothTimer.Start();
+            SmoothTick(null, EventArgs.Empty);
+        }
+
+        private void SmoothTick(object sender, EventArgs e)
+        {
+            if (IsDisposed || !IsHandleCreated || Items.Count == 0) { StopSmoothScroll(); return; }
+            TestSmoothTicks++;
+            if (View == System.Windows.Forms.View.Details)
+            {
+                if (Math.Abs(smoothRemRows) < 0.5) { StopSmoothScroll(); return; }
+                int step = (int)Math.Round(smoothRemRows * 0.45);
+                if (step == 0) step = Math.Sign(smoothRemRows);
+                int before = TopRow;
+                ScrollToRow(before + step);
+                smoothRemRows -= step;
+                if (TopRow == before || Math.Abs(smoothRemRows) < 0.5) StopSmoothScroll();
+                return;
+            }
+            if (Math.Abs(smoothRemPx) < 1.5)
+            {
+                int dy = (int)Math.Round(smoothRemPx);
+                if (dy != 0) { SendMessage(Handle, 0x1014, IntPtr.Zero, new IntPtr(dy)); NotifyScrollStateChanged(); }
+                StopSmoothScroll();
+                return;
+            }
+            double move = smoothRemPx * 0.42;
+            if (Math.Abs(move) < 1) move = Math.Sign(smoothRemPx);
+            int px = (int)Math.Round(move);
+            smoothRemPx -= px;
+            SendMessage(Handle, 0x1014, IntPtr.Zero, new IntPtr(px));
+            NotifyScrollStateChanged();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                smoothTimer.Dispose();
+                if (magnetRun != null) { magnetRun.Dispose(); magnetPulseRun.Dispose(); }
+                if (capsuleRun != null) capsuleRun.Dispose();
+                if (capsuleWatch != null) capsuleWatch.Dispose();
+            }
+            base.Dispose(disposing);
         }
 
         // 빈 곳을 누르면 Windows 기본 처리(목록 자체 선택·끌기)에 넘기지 않고 칸칸이 직접 처리한다.
@@ -4767,11 +4743,11 @@ namespace KanKan
                 int style = GetWindowLong(Handle, GWL_STYLE);
                 if ((style & WS_SCROLLBARS) != 0) SetWindowLong(Handle, GWL_STYLE, style & ~WS_SCROLLBARS);
             }
-            if (message.Msg == 0x020A && View == System.Windows.Forms.View.Details && Items.Count > 0 && !SystemInformation.HighContrast)
+            if (message.Msg == 0x020A && Items.Count > 0 && !SystemInformation.HighContrast && (View == System.Windows.Forms.View.Details || SmoothScrollOn))
             {
-                // 기본 막대를 숨겼으므로 휠은 칸칸이 직접 줄 단위로 움직인다.
+                // 기본 막대를 숨겼으므로 휠은 칸칸이 직접 부드럽게 움직인다.
                 int delta = (short)((message.WParam.ToInt64() >> 16) & 0xFFFF);
-                ScrollToRow(TopRow - delta / 120 * SystemInformation.MouseWheelScrollLines);
+                SmoothWheel(delta);
                 return;
             }
             if ((message.Msg == 0x0201 || message.Msg == 0x0203) && BlankMouseDown != null)
@@ -4811,8 +4787,232 @@ namespace KanKan
                     NotifyScrollStateChanged();
                     break;
             }
+            if (message.Msg == 0x000F && Items.Count == 0 && !String.IsNullOrEmpty(emptyText) && IsHandleCreated) DrawEmpty();
+            if (message.Msg == 0x0005 && Items.Count == 0 && !String.IsNullOrEmpty(emptyText)) Invalidate();   // 크기가 바뀌면 가운데 글 자리도 바뀜
             if (SystemInformation.HighContrast || !IsHandleCreated) return;
             if (message.Msg == 0x000F && ShowBand) DrawBand();
+            if (message.Msg == 0x000F) { if (magnetOn) DrawMagnet(); if (capsuleOn) DrawCapsule(); }
+        }
+
+        // ── 12/19 드래그 자석 테두리: 파일을 끌어 폴더 줄 위에 올리면 테두리가 옆 줄에서 미끄러져 와 '찰칵' 붙는다(화면 효과만) ──
+        private bool magnetOn, magnetFlying;
+        private RectangleF magnetNow;
+        private Rectangle magnetTo, magnetDrawn;
+        private double magnetAlpha, magnetPulse;
+        private FxRun magnetRun, magnetPulseRun;
+        internal int MagnetStarts, MagnetLands;                      // 점검용
+        internal bool MagnetShown { get { return magnetOn; } }
+        internal bool MagnetFlying { get { return magnetFlying; } }  // 날아가는 동안엔 줄 자체의 고정 테두리를 잠시 숨긴다
+        internal Rectangle MagnetRect { get { return Rectangle.Round(magnetNow); } }
+        internal double MagnetAlpha { get { return magnetAlpha; } }
+
+        // 줄 하나의 화면 자리(칸 안쪽 좌표). 자세히 보기는 줄 전체 너비
+        internal Rectangle RowFrame(int index)
+        {
+            if (index < 0 || index >= Items.Count) return Rectangle.Empty;
+            Rectangle b = Items[index].Bounds;
+            if (b.Width <= 0 || b.Height <= 0) return Rectangle.Empty;
+            return Rectangle.Intersect(b, ClientRectangle);
+        }
+
+        // 자석이 붙을 자리를 알린다. Rectangle.Empty = 끄기. 같은 자리면 아무것도 안 한다.
+        internal void MagnetAim(Rectangle target)
+        {
+            if (!IsHandleCreated || SystemInformation.HighContrast) target = Rectangle.Empty;
+            if (target.IsEmpty)
+            {
+                if (!magnetOn) return;
+                if (magnetRun != null) magnetRun.Stop();
+                if (magnetPulseRun != null) magnetPulseRun.Stop();
+                Rectangle old = magnetDrawn;
+                magnetOn = false; magnetFlying = false; magnetPulse = 0; magnetAlpha = 0;
+                if (IsHandleCreated && !old.IsEmpty) Invalidate(Rectangle.Inflate(old, 10, 10));
+                return;
+            }
+            if (magnetOn && target == magnetTo) return;
+            if (magnetRun == null) { magnetRun = new FxRun(); magnetPulseRun = new FxRun(); }
+            RectangleF from;
+            double fromAlpha;
+            if (!magnetOn) { from = RectangleF.Inflate(target, 14, 8); fromAlpha = 0; }   // 처음엔 바깥에서 끌려 들어온다
+            else { from = magnetNow; fromAlpha = magnetAlpha; }
+            magnetOn = true; magnetTo = target; magnetFlying = true; MagnetStarts++;
+            magnetPulseRun.Stop(); magnetPulse = 0;
+            magnetRun.Start(this, 190, t =>
+            {
+                double e = Fx.Ease(t);
+                Rectangle before = magnetDrawn;
+                magnetNow = new RectangleF((float)Fx.Lerp(from.X, target.X, e), (float)Fx.Lerp(from.Y, target.Y, e),
+                    (float)Fx.Lerp(from.Width, target.Width, e), (float)Fx.Lerp(from.Height, target.Height, e));
+                magnetAlpha = Fx.Lerp(fromAlpha, 1, e);
+                MagnetRepaint(before);
+            }, delegate
+            {
+                magnetNow = target; magnetAlpha = 1; magnetFlying = false; MagnetLands++;
+                Rectangle before = magnetDrawn;
+                MagnetRepaint(before);
+                Invalidate(Rectangle.Inflate(target, 2, 2));   // 줄 자체의 고정 테두리도 이제 보이게
+                magnetPulseRun.Start(this, 140, t => { magnetPulse = Math.Sin(Math.PI * t); MagnetRepaint(magnetDrawn); }, delegate { magnetPulse = 0; MagnetRepaint(magnetDrawn); });
+            });
+        }
+
+        private void MagnetRepaint(Rectangle before)
+        {
+            if (!IsHandleCreated) return;
+            Rectangle now = Rectangle.Round(magnetNow);
+            Rectangle area = before.IsEmpty ? now : Rectangle.Union(before, now);
+            Invalidate(Rectangle.Inflate(area, 10, 10));
+        }
+
+        private void DrawMagnet()
+        {
+            using (Graphics g = Graphics.FromHwnd(Handle)) PaintMagnet(g);
+        }
+
+        // 점검용으로 그림 위에도 겹쳐 그릴 수 있게, 그리는 일만 따로 둔다
+        internal void PaintOverlays(Graphics g)
+        {
+            if (magnetOn) PaintMagnet(g);
+            if (capsuleOn) PaintCapsule(g);
+        }
+
+        private void PaintMagnet(Graphics g)
+        {
+            Rectangle r = Rectangle.Round(magnetNow);
+            magnetDrawn = r;
+            if (r.Width < 6 || r.Height < 6) return;
+            {
+                g.SetClip(ClientRectangle);
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                Color ring = TodayColors.Ensure(ExplorerTheme.Accent(0), BackColor, 3.0);
+                int a = (int)Math.Round(255 * Math.Max(0, Math.Min(1, magnetAlpha)));
+                float width = (float)(2 + 1.5 * magnetPulse);
+                var box = new Rectangle(r.X + 1, r.Y + 1, r.Width - 3, r.Height - 3);
+                using (var glow = new Pen(Color.FromArgb(a * 55 / 255, ring), 6f + (float)(3 * magnetPulse)))
+                    RoundedChrome.Stroke(g, glow, box, 6);
+                using (var edge = new Pen(Color.FromArgb(a, ring), width))
+                    RoundedChrome.Stroke(g, edge, box, 5);
+            }
+        }
+
+        // ── 12/19 이름 바꾸기 캡슐 강조: F2로 이름을 고칠 때 글 칸 둘레에 알약(캡슐) 모양 테두리와 옅은 바탕이 떠오른다 ──
+        private bool capsuleOn;
+        private Rectangle capsuleEdit, capsuleDrawn;
+        private double capsuleT;
+        private FxRun capsuleRun;
+        private Timer capsuleWatch;
+        private int capsuleWaited;
+        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out RectNative rect);
+        [StructLayout(LayoutKind.Sequential)] private struct RectNative { public int Left, Top, Right, Bottom; }
+        internal int CapsuleStarts;                                  // 점검용
+        internal bool CapsuleShown { get { return capsuleOn; } }
+        internal Rectangle CapsuleEditRect { get { return capsuleEdit; } }
+        internal double CapsuleT { get { return capsuleT; } }
+
+        // 글 칸(Windows 이름 바꾸기 칸)의 칸칸 안쪽 좌표. 아직 없으면 Empty
+        private Rectangle EditBox()
+        {
+            IntPtr edit = SendMessage(Handle, 0x1018, IntPtr.Zero, IntPtr.Zero);   // LVM_GETEDITCONTROL
+            RectNative r;
+            if (edit == IntPtr.Zero || !GetWindowRect(edit, out r)) return Rectangle.Empty;
+            return RectangleToClient(Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom));
+        }
+
+        // 이름 바꾸기 칸이 열리면(BeforeLabelEdit) 켠다. 칸이 실제로 생길 때까지 잠깐 기다렸다가 나타낸다.
+        internal void CapsuleBegin()
+        {
+            if (SystemInformation.HighContrast) return;
+            CapsuleEnd();
+            if (capsuleWatch == null)
+            {
+                capsuleWatch = new Timer { Interval = 40 };
+                capsuleWatch.Tick += delegate
+                {
+                    Rectangle box = EditBox();
+                    if (!capsuleOn)
+                    {
+                        if (box.IsEmpty) { if (++capsuleWaited > 50) capsuleWatch.Stop(); return; }
+                        capsuleOn = true; capsuleEdit = box; CapsuleStarts++;
+                        if (capsuleRun == null) capsuleRun = new FxRun();
+                        capsuleRun.Start(this, 170, t => { capsuleT = Fx.Ease(t); CapsuleRepaint(Rectangle.Empty); }, delegate { capsuleT = 1; CapsuleRepaint(Rectangle.Empty); });
+                        return;
+                    }
+                    if (!box.IsEmpty && box != capsuleEdit) { Rectangle old = capsuleDrawn; capsuleEdit = box; CapsuleRepaint(old); }   // 글을 치면 칸이 늘어난다
+                };
+            }
+            capsuleWaited = 0;
+            capsuleWatch.Start();
+        }
+
+        internal void CapsuleEnd()
+        {
+            if (capsuleWatch != null) capsuleWatch.Stop();
+            if (capsuleRun != null) capsuleRun.Stop();
+            if (!capsuleOn) return;
+            Rectangle old = capsuleDrawn;
+            capsuleOn = false; capsuleT = 0;
+            if (IsHandleCreated && !old.IsEmpty) Invalidate(Rectangle.Inflate(old, 8, 8));
+        }
+
+        private Rectangle CapsuleFrame()
+        {
+            double t = Math.Max(0, Math.Min(1, capsuleT));
+            return Rectangle.Inflate(capsuleEdit, (int)Math.Round(6 * t), (int)Math.Round(4 * t));
+        }
+
+        private void CapsuleRepaint(Rectangle before)
+        {
+            if (!IsHandleCreated) return;
+            Rectangle now = CapsuleFrame();
+            Invalidate(Rectangle.Inflate(before.IsEmpty ? now : Rectangle.Union(before, now), 8, 8));
+        }
+
+        private void DrawCapsule()
+        {
+            using (Graphics g = Graphics.FromHwnd(Handle)) PaintCapsule(g);
+        }
+
+        private void PaintCapsule(Graphics g)
+        {
+            Rectangle frame = CapsuleFrame();
+            capsuleDrawn = frame;
+            if (frame.Width < 10 || frame.Height < 8) return;
+            {
+                g.SetClip(ClientRectangle);
+                g.ExcludeClip(capsuleEdit);   // 글 칸 안은 건드리지 않는다(글이 가려지면 안 됨)
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                Color ring = TodayColors.Ensure(ExplorerTheme.Accent(0), BackColor, 3.0);
+                int a = (int)Math.Round(255 * Math.Max(0, Math.Min(1, capsuleT)));
+                int radius = frame.Height / 2;
+                using (var wash = new SolidBrush(Color.FromArgb(a * 70 / 255, ring)))
+                    RoundedChrome.Fill(g, wash, frame, radius);
+                using (var edge = new Pen(Color.FromArgb(a, ring), 2f))
+                    RoundedChrome.Stroke(g, edge, new Rectangle(frame.X, frame.Y, frame.Width - 1, frame.Height - 1), radius);
+            }
+        }
+
+        // 12/16 빈 화면 안내(1차 · 글만): 목록이 비었을 때 가운데에 이유와 다음에 할 일을 흐린 글로 보여 준다.
+        private string emptyText;
+        internal string EmptyText
+        {
+            get { return emptyText; }
+            set { if (emptyText == value) return; emptyText = value; if (IsHandleCreated) Invalidate(); }
+        }
+
+        private void DrawEmpty()
+        {
+            using (Graphics g = Graphics.FromHwnd(Handle))
+            {
+                Rectangle r = ClientRectangle;
+                r.Inflate(-16, -16);
+                if (r.Width <= 0 || r.Height <= 0) return;
+                Color ink = SystemInformation.HighContrast ? SystemColors.GrayText : ExplorerTheme.MutedText;
+                const TextFormatFlags flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix;
+                // 일부만 다시 그려질 때 글이 겹쳐 진해지지 않게 글 자리를 바탕색으로 먼저 지운다(빈 목록이라 그 자리엔 줄이 없음).
+                Size size = TextRenderer.MeasureText(g, emptyText, Font, r.Size, flags);
+                Rectangle spot = new Rectangle(r.X + (r.Width - size.Width) / 2 - 2, r.Y + (r.Height - size.Height) / 2 - 2, size.Width + 4, size.Height + 4);
+                using (var back = new SolidBrush(BackColor)) g.FillRectangle(back, Rectangle.Intersect(spot, r));
+                TextRenderer.DrawText(g, emptyText, Font, r, ink, flags);
+            }
         }
 
         // 빈 곳 끌어 고르기 표시(반투명 강조색 사각형 + 얇은 테두리)
@@ -5256,6 +5456,19 @@ namespace KanKan
                 width > 0 && height > 0 && (long)width * height <= 40000000 && width <= 10000 && height <= 10000;
         }
 
+        // 크기 글자만 필요할 때: 그림 머리글만 읽어요(그림 전체를 메모리에 올리지 않음). 안 되면 예전 방식으로.
+        internal static string ImageSizeText(string path)
+        {
+            try
+            {
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (Image image = Image.FromStream(stream, false, false))
+                    return image.Width + " x " + image.Height;
+            }
+            catch { }
+            using (Image image = Image.FromFile(path)) return image.Width + " x " + image.Height;
+        }
+
         internal static string ImageCopy(string path, int kind, int width, int height)
         {
             using (Image image = Image.FromFile(path))
@@ -5322,7 +5535,36 @@ namespace KanKan
         private bool fittingColumns;
         private bool showDividers = true;
         private readonly ImageList bigLayout = new ImageList { ColorDepth = ColorDepth.Depth32Bit, ImageSize = new Size(48, 48) };
-        private readonly Dictionary<string, Bitmap> thumbs = new Dictionary<string, Bitmap>(StringComparer.OrdinalIgnoreCase);
+        private const int ThumbLimit = 500;
+        private readonly LinkedList<KeyValuePair<string, Bitmap>> thumbOrder = new LinkedList<KeyValuePair<string, Bitmap>>();
+        private readonly Dictionary<string, LinkedListNode<KeyValuePair<string, Bitmap>>> thumbs =
+            new Dictionary<string, LinkedListNode<KeyValuePair<string, Bitmap>>>(StringComparer.OrdinalIgnoreCase);
+
+        private void RemoveThumb(string path)
+        {
+            LinkedListNode<KeyValuePair<string, Bitmap>> node;
+            if (!thumbs.TryGetValue(path, out node)) return;
+            thumbs.Remove(path);
+            thumbOrder.Remove(node);
+            if (node.Value.Value != null) node.Value.Value.Dispose();
+        }
+
+        private void StoreThumb(string path, Bitmap picture)
+        {
+            thumbs.Add(path, thumbOrder.AddLast(new KeyValuePair<string, Bitmap>(path, picture)));
+            if (thumbs.Count > ThumbLimit) RemoveThumb(thumbOrder.First.Value.Key);
+        }
+
+        private bool TryUseThumb(string path, out Bitmap picture)
+        {
+            picture = null;
+            LinkedListNode<KeyValuePair<string, Bitmap>> node;
+            if (!thumbs.TryGetValue(path, out node)) return false;
+            thumbOrder.Remove(node);
+            thumbOrder.AddLast(node);
+            picture = node.Value.Value;
+            return true;
+        }
         private readonly Dictionary<string, ListViewItem> thumbPending = new Dictionary<string, ListViewItem>(StringComparer.OrdinalIgnoreCase);
         private int thumbGeneration;
         private int thumbSize = 48;
@@ -5332,6 +5574,10 @@ namespace KanKan
         private readonly Timer reloadTimer = new Timer { Interval = 400 };
         private readonly Timer flashTimer = new Timer { Interval = 1600 };
         private readonly HashSet<string> flashedRows = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> newFilePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> sparklingRows = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly FxRun sparkleRun = new FxRun();
+        private double sparkle;
         private SkinScrollBar bar, horizontalBar;
         // 기본은 보임. 보기 메뉴 "스크롤 막대 보이기"로 끌 수 있다.
         internal static bool ShowBars = true;
@@ -5355,6 +5601,7 @@ namespace KanKan
         internal TabViewState CaptureTabView()
         {
             if (PendingTabView != null) return PendingTabView;
+            if (slept && sleptView != null) return sleptView;
             string top = null;
             try { if (list.TopItem != null) top = list.TopItem.Tag as string; }
             catch (InvalidOperationException) { var item = list.GetItemAt(8, 8); if (item != null) top = item.Tag as string; }
@@ -5437,18 +5684,89 @@ namespace KanKan
 
         private void ClearThumbs()
         {
-            foreach (Bitmap b in thumbs.Values) if (b != null) b.Dispose();
-            thumbs.Clear();
+            while (thumbOrder.First != null) RemoveThumb(thumbOrder.First.Value.Key);
             thumbPending.Clear();
             thumbGeneration++;
         }
         private bool showExtensions = true;
 
+        private readonly System.Windows.Forms.Timer transferTimer = new System.Windows.Forms.Timer { Interval = 33 };
+        private int transferRedrawStarted;
+
+        private void TransferRowChanged(string path)
+        {
+            const char separator = '\\';
+            string folder = Path.GetDirectoryName(path.TrimEnd(separator));
+            if (currentFolder == null || folder == null ||
+                !String.Equals(currentFolder.TrimEnd(separator), folder.TrimEnd(separator), StringComparison.OrdinalIgnoreCase)) return;
+            list.Invalidate();
+            FileOps.TransferRow row = FileOps.GetTransferRow(path);
+            if (Visible && row != null && row.State == FileOps.TransferState.Completed)
+            {
+                transferRedrawStarted = Environment.TickCount;
+                transferTimer.Start();
+            }
+        }
+
+        private static Color DrawCompletedTransfer(Graphics g, ListViewItem item, Rectangle clip, Rectangle row, Color background)
+        {
+            FileOps.TransferRow state = FileOps.GetTransferRow(item.Tag as string);
+            double fraction = FileOps.CompletedTransferFill(state);
+            if (fraction <= 0) return background;
+            row.Width = (int)(row.Width * fraction);
+            Rectangle fill = Rectangle.Intersect(clip, row);
+            if (fill.Width <= 0) return background;
+            Color tint = SkinPalette.Mix(background, TransferVisual.Accent, .22 * FileOps.TransferOpacity(state));
+            using (var brush = new SolidBrush(tint)) g.FillRectangle(brush, fill);
+            return tint;
+        }
+
+        private void DrawTransferStatus(Graphics g, ListViewItem item, Rectangle clip, Rectangle row, Color background)
+        {
+            FileOps.TransferRow state = FileOps.GetTransferRow(item.Tag as string);
+            if (state == null) return;
+            double opacity = FileOps.TransferOpacity(state);
+            if (opacity <= 0) return;
+            bool move = state.Kind == FileOps.Move;
+            bool failed = state.State == FileOps.TransferState.Failed;
+            bool completed = state.State == FileOps.TransferState.Completed;
+            string message = failed ? (move ? L.T("옮기지 못했어요") : L.T("복사하지 못했어요"))
+                : completed ? (move ? L.T("옮겼어요") : L.T("복사했어요"))
+                : move ? L.T("옮기는 중") : L.T("복사 중");
+            // Windows Shell does not report a percentage for these individual rows.
+            int icon = failed ? 16 : 0;
+            int width = Math.Min(row.Width, TextRenderer.MeasureText(message, list.Font).Width + icon + 10);
+            int right = Math.Min(row.Right, list.ClientSize.Width);
+            Rectangle badge = new Rectangle(right - width, row.Top, width, row.Height);
+            if (!badge.IntersectsWith(clip)) return;
+            var saved = g.Save();
+            try
+            {
+                g.SetClip(clip, System.Drawing.Drawing2D.CombineMode.Intersect);
+                using (var brush = new SolidBrush(Color.FromArgb((int)(255 * opacity), background))) g.FillRectangle(brush, badge);
+                Color ink = failed ? ExplorerTheme.BadText : ExplorerTheme.SubInk(background);
+                if (failed && ExplorerTheme.Contrast(ink, background) < 4.5) ink = TodayColors.Ensure(ink, background, 4.5);
+                if (failed) Icons.Draw(g, "close", ink, badge.Left + 3, badge.Top + (badge.Height - 12) / 2, 12);
+                Color visibleInk = SkinPalette.Mix(background, ink, opacity);
+                TextRenderer.DrawText(g, message, list.Font,
+                    new Rectangle(badge.Left + 4 + icon, badge.Top, Math.Max(1, width - 8 - icon), badge.Height),
+                    visibleInk, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
+                    TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping);
+            }
+            finally { g.Restore(saved); }
+        }
         public FileRows(BrowserHost owner)
         {
             browser = owner;
             hint.TextChanged += delegate { hintUndoId = 0; };
             FileOps.UndoChanged += HideStaleArrivalUndo;
+            FileOps.TransferRowChanged += TransferRowChanged;
+            transferTimer.Tick += delegate
+            {
+                list.Invalidate();
+                if (!Visible || unchecked((uint)(Environment.TickCount - transferRedrawStarted)) >= FileOps.TransferHoldMs + FileOps.TransferFadeMs)
+                    transferTimer.Stop();
+            };
             DoubleBuffered = true;
             ResizeRedraw = true;
             Dock = DockStyle.Fill;
@@ -5467,21 +5785,37 @@ namespace KanKan
                 using (var brush = new SolidBrush(ExplorerTheme.Toolbar)) e.Graphics.FillRectangle(brush, e.Bounds);
                 using (var pen = new Pen(ExplorerTheme.Divider)) e.Graphics.DrawRectangle(pen, e.Bounds);
                 Rectangle label = Rectangle.Inflate(e.Bounds, -5, 0);
-                TextRenderer.DrawText(e.Graphics, e.Header.Text, list.Font, label, ExplorerTheme.Text,
+                bool activeSort = e.ColumnIndex >= 0 && e.ColumnIndex < detailColumns.Length && detailColumns[e.ColumnIndex] == sortColumn;
+                Color ink = ExplorerTheme.Text;
+                if (activeSort && !SystemInformation.HighContrast)
+                {
+                    if (ExplorerTheme.Contrast(TransferVisual.Accent, ExplorerTheme.Toolbar) >= 4.5) ink = TransferVisual.Accent;
+                    else if (ExplorerTheme.Contrast(ExplorerTheme.Mark, ExplorerTheme.Toolbar) >= 4.5) ink = ExplorerTheme.Mark;
+                }
+                TextRenderer.DrawText(e.Graphics, e.Header.Text, list.Font, label, ink,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             };
             list.DrawItem += delegate(object sender, DrawListViewItemEventArgs e)
             {
                 if (list.View == System.Windows.Forms.View.Details) return;
                 if (SystemInformation.HighContrast) { e.DrawDefault = true; return; }
+                if (RevealPaint(e.Graphics, e.Item, e.Bounds, delegate { DrawLookItem(e); })) return;
+                if (SortCascadePaint(e.Graphics, e.Item, e.Bounds, delegate { DrawLookItem(e); })) return;
                 DrawLookItem(e);
             };
-            list.DrawSubItem += DrawThemedCell;
+            list.DrawSubItem += delegate(object sender, DrawListViewSubItemEventArgs e)
+            {
+                if (!SystemInformation.HighContrast && RevealPaint(e.Graphics, e.Item, e.Bounds, delegate { DrawThemedCell(sender, e); })) return;
+                if (!SystemInformation.HighContrast && SortCascadePaint(e.Graphics, e.Item, e.Bounds, delegate { DrawThemedCell(sender, e); })) return;
+                DrawThemedCell(sender, e);
+            };
+            InitFxBand();
             list.ClientSizeChanged += delegate { FitTiles(); };
             list.ItemDrag += delegate
             {
                 string[] paths = SelectedPaths();
                 if (paths.Length == 0) return;
+                FxNoteDragStart();
                 var data = new DataObject(DataFormats.FileDrop, paths);
                 dragging = new HashSet<string>(paths, StringComparer.OrdinalIgnoreCase);
                 list.Invalidate();
@@ -5532,6 +5866,7 @@ namespace KanKan
             list.AfterLabelEdit += List_AfterLabelEdit;
             list.BeforeLabelEdit += delegate(object sender, LabelEditEventArgs e)
             {
+                list.CapsuleBegin();   // 12/19 이름 칸 둘레 캡슐 강조
                 // F2: 파일은 확장자 앞까지만 골라 이름만 바로 고칠 수 있게
                 if (!RenameNameOnly || e.Item < 0 || e.Item >= list.Items.Count) return;
                 string path = list.Items[e.Item].Tag as string;
@@ -5557,7 +5892,7 @@ namespace KanKan
                 }
                 if (currentFolder != null && !list.LabelEdit) LoadFolder(currentFolder, false);
             };
-            VisibleChanged += delegate { ResumeHidden(); };
+            VisibleChanged += delegate { SetWatchPaused(PauseHidden && !Visible); ResumeHidden(); };
             list.ClientSizeChanged += delegate { FitTrailingColumn(); };
             list.ColumnWidthChanged += delegate(object sender, ColumnWidthChangedEventArgs e)
             {
@@ -5633,15 +5968,6 @@ namespace KanKan
                 ((RoundedButton)columnSettings).IconOnly = tight;
                 columnSettings.Width = tight ? 32 : 84;
             };
-            tagButton = new RoundedButton { Text = L.T("태그"), Width = 62, Dock = DockStyle.Right, AccessibleName = L.T("색 태그로 거르기"), Kind = Kind.Quiet };
-            var tagChoices = MainForm.CreateSkinMenu();
-            for (int i = 0; i < FileNotes.TagNames.Length; i++)
-            {
-                int tag = i;
-                tagChoices.Items.Add(i == 0 ? L.T("모든 파일") : L.F("{0}만 보기", FileNotes.TagNames[i]), null, delegate { SetTagFilter(tag); });
-            }
-            tagButton.Click += delegate { tagChoices.Show(tagButton, new Point(0, tagButton.Height)); };
-            filterBar.Controls.Add(tagButton);
             filterBar.Controls.Add(filterLabel);
             MainForm.ApplySkinTo(filterBar);
             hint.Dock = DockStyle.Bottom;
@@ -5674,8 +6000,6 @@ namespace KanKan
             ApplySkin();
         }
 
-        private int tagFilter;
-        private Button tagButton;
         internal static bool PauseHidden = true;
         internal static bool RenameNameOnly = true;
         internal static string[] MenuNames;
@@ -5719,8 +6043,15 @@ namespace KanKan
                 string value = QuickFileActions.PathText(paths, kind);
                 if (value.Length > 0) try { Clipboard.SetText(value); } catch (ExternalException) { }
             });
+            var invertItem = new ToolStripMenuItem(L.T("선택 뒤집기"), null, delegate { InvertSelection(); }); menu.Items.Add(invertItem);
+            invertItem.ShortcutKeyDisplayString = Shortcuts.Text(Shortcuts.Invert);
+            invertItem.ToolTipText = L.T("고른 파일은 풀고 안 고른 파일은 고르고 싶을 때 써요. 몇 개만 빼고 다 고를 때 편해요.");
             long menuUndoId = 0;
             ToolStripItem undoItem = menu.Items.Add(L.T("되돌리기"), null, delegate { UndoLast(menuUndoId); });
+            menu.Items.Add(new ToolStripSeparator());
+            ToolStripItem basketAdd = menu.Items.Add(L.T("파일 바구니에 담기"), null, delegate { FileBasket.ShowFor(FindForm(), SelectedPaths()); });
+            ToolStripItem basketOpen = menu.Items.Add(L.T("파일 바구니 열기…"), null, delegate { FileBasket.ShowFor(FindForm(), new string[0]); });
+            basketOpen.ToolTipText = L.T("지금 모아 둔 파일을 보여 줘요");
             menu.Items.Add(new ToolStripSeparator());
             // ③ 압축
             ToolStripItem compress = menu.Items.Add(L.T("압축하기 (zip)"), null, delegate { CompressSelected(); });
@@ -5734,19 +6065,7 @@ namespace KanKan
             // ④ 이름·삭제
             ToolStripItem rename = menu.Items.Add(L.T("이름 바꾸기 (F2)"), null, delegate { StartRename(); });
             // 12/2 편의: 파일·폴더를 여러 개 고르면 '이름 한꺼번에 바꾸기' (보호 폴더에선 메뉴가 안 뜸)
-            ToolStripItem renameItem = menu.Items.Add(L.T("이름 한꺼번에 바꾸기…"), null, delegate
-            {
-                string[] sel = SelectedPaths();
-                if (sel.Length < 2) return;
-                if (RenameBatch.AnyBlocked(sel)) { MessageBox.Show(FindForm(), L.T("보호 폴더 안의 파일은 이름을 바꿀 수 없어요."), L.T("이름 한꺼번에 바꾸기")); return; }
-                using (var dlg = new RenameDialog(sel))
-                {
-                    dlg.ShowDialog(FindForm());
-                    RenameRunResult ran = dlg.LastRun;
-                    if (ran != null && ran.Ok && ran.Moved > 0) Fx.Notify(L.F("✓ {0}개 이름 바꿈", ran.Moved));   // 12/7 끝 알림(실패·취소엔 안 띄움)
-                }
-                browser.RefreshView();
-            });
+            ToolStripItem renameItem = menu.Items.Add(L.T("이름 한꺼번에 바꾸기…"), null, delegate { OpenBatchRename(); });
             ToolStripItem remove = menu.Items.Add(L.T("휴지통으로 보내기 (Delete)"), null, delegate { DeleteSelected(); });
             menu.Items.Add(new ToolStripSeparator());
             // ⑤ 새로 만들기
@@ -5773,9 +6092,6 @@ namespace KanKan
                 string t = ToolsTarget();
                 if (window != null && t != null) window.AddFavoritePath(t);
             });
-            var tagMenu = new ToolStripMenuItem(L.T("색 태그"));
-            AddQuickChoices(tagMenu, FileNotes.TagNames, tag => FileNotes.SetTag(SelectedPaths(), tag));
-            menu.Items.Add(tagMenu);
             ToolStripItem memoItem = menu.Items.Add(L.T("메모 쓰기…"), null, delegate { EditMemo(); });
             ToolStripItem memoClear = menu.Items.Add(L.T("메모 지우기"), null, delegate { FileNotes.SetMemo(MemoTargets(), ""); });
             var imageEdit = new ToolStripMenuItem(L.T("이미지 빠른 편집 · 다른 파일로 저장"));
@@ -5802,6 +6118,8 @@ namespace KanKan
                 browser.RefreshView();
             });
             ToolStripItem lockCheck = menu.Items.Add(L.T("이 파일을 사용 중인 프로그램…"), null, delegate { CheckSelectedLock(); });
+            Action tidyRefresh;
+            menu.Items.Add(BuildTidyMenu(out tidyRefresh));   // 864 정리 도구
             menu.Items.Add(new ToolStripSeparator());
             // ⑦ 속성 · Windows 메뉴(12/7 속성: 고른 것, 없으면 지금 폴더)
             menu.Items.Add(L.T("속성 (Alt+Enter)"), null, delegate { ShowSelectedProperties(); });
@@ -5832,11 +6150,14 @@ namespace KanKan
                 pasteFolder = oneFolder ? paths[0] : null;
                 paste.Text = pasteFolder == null ? L.T("붙여넣기 (Ctrl+V)") : L.F("「{0}」 안에 붙여넣기", ShortName(pasteFolder).Replace("&", "&&"));
                 pathCopy.Available = form != null && form.QuickPathCopy && (any || here);
+                invertItem.Enabled = list.Items.Count > 0;
+                invertItem.ShortcutKeyDisplayString = Shortcuts.Text(Shortcuts.Invert);
                 string last = FileOps.UndoLabel;
                 menuUndoId = FileOps.LatestUndoId;
                 undoItem.Enabled = menuUndoId != 0;
                 undoItem.Text = last != null ? L.F("되돌리기: {0}", last) : L.T("되돌리기");
 
+                basketAdd.Available = paths.Any(File.Exists);
                 compress.Available = any && here;
                 extractItem.Available = any && here && paths.All(p => p.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) && IsZip(paths[0]);
                 zipItem.Available = one && IsZip(paths[0]);
@@ -5849,7 +6170,6 @@ namespace KanKan
 
                 favorite.Available = form != null && target != null && !form.IsFavorite(target);
                 string[] memos = MemoTargets();
-                tagMenu.Available = form != null && form.FileTagMenu && any;
                 memoItem.Available = form != null && form.FileTagMenu && memos.Length > 0;
                 bool memoFolder = memos.Length == 1 && Directory.Exists(memos[0]);
                 bool has = memos.Any(m => FileNotes.MemoOf(m).Length > 0);
@@ -5857,15 +6177,13 @@ namespace KanKan
                     : memoFolder ? (has ? L.T("폴더 메모 고치기…") : L.T("폴더 메모 쓰기…")) : (has ? L.T("메모 고치기…") : L.T("메모 쓰기…"));
                 memoClear.Available = memoItem.Available && has;
                 memoClear.Text = memoFolder || !any ? L.T("폴더 메모 지우기") : L.T("메모 지우기");
-                int current = one ? FileNotes.TagOf(paths[0]) : -1;
-                for (int i = 0; i < tagMenu.DropDownItems.Count; i++)
-                    ((ToolStripMenuItem)tagMenu.DropDownItems[i]).Checked = i == current;
                 imageEdit.Available = oneFile && form != null && form.QuickImageEdit && QuickFileActions.CanEditImage(paths[0]);
                 printItem.Available = form != null && form.PrintListMenu && paths.Any(File.Exists);
                 sizeItem.Available = target != null;
                 photoItem.Available = target != null && !ProtectedFolders.IsBlocked(target);
                 lockCheck.Available = oneFile && form != null && form.ShowLockCheck;
                 windowsMenu.Available = here;
+                tidyRefresh();
             };
             // 메뉴 순서 바꾸기: 처음 글자를 이름표로 삼아 저장한 순서대로 다시 놓는다.
             foreach (ToolStripItem it in menu.Items) if (String.IsNullOrEmpty(it.Name) && !(it is ToolStripSeparator)) it.Name = it.Text;
@@ -6005,7 +6323,28 @@ namespace KanKan
             string folder = currentFolder;
             var form = FindForm();
             if (paths.Length == 0 || folder == null || form == null) return;
-            LastZipJob = ZipProgressForm.Start(form, L.T("압축 풀기"), (stop, progress) => ZipWork.Extract(paths, folder, stop, progress), r => ZipDone(r, L.T("압축 풀기"), L.T("압축을 풀었어요")));
+            LastZipJob = ZipProgressForm.Start(form, L.T("압축 풀기"), (stop, progress) => ZipWork.Extract(paths, folder, stop, progress, conflicts =>
+                (bool)form.Invoke(new Func<bool>(() => ConfirmZipConflicts(form, conflicts,
+                    L.T("기존 파일은 그대로 둬요. 겹친 이름은 가능한 경우 새 이름으로 만들고, 만들 수 없으면 건너뛰어요."))))), r => ZipDone(r, L.T("압축 풀기"), L.T("압축을 풀었어요")));
+        }
+
+        internal static bool ConfirmZipConflicts(IWin32Window owner, ZipWork.Conflicts conflicts, string policy)
+        {
+            // 871: '항상 적용'으로 정해 둔 방법이 있으면 묻지 않음
+            if (ZipWork.Remembered >= 0) { conflicts.Choice = (ZipClash)ZipWork.Remembered; return true; }
+            using (var dialog = new ZipConflictDialog(conflicts, policy))
+            {
+                DialogResult answer;
+#if KANKAN_TESTS
+                if (ZipConflictDialog.TestAnswer != null) answer = ZipConflictDialog.TestAnswer(dialog);
+                else
+#endif
+                answer = dialog.ShowDialog(owner);
+                if (answer != DialogResult.OK) return false;
+                conflicts.Choice = dialog.Choice;
+                if (dialog.Remember) ZipWork.Remembered = (int)(dialog.Choice == ZipClash.SkipOnce ? ZipClash.Skip : dialog.Choice);
+                return true;
+            }
         }
 
         private void ZipDone(ZipResult result, string title, string doneText)
@@ -6017,10 +6356,12 @@ namespace KanKan
             if (result.Locked > 0) notes.Add(L.F("🔒 암호가 걸린 {0}개는 풀지 않았어요.", result.Locked));
             if (result.Skipped > 0) notes.Add(L.F("폴더 밖으로 나가려 하거나 Windows에서 못 쓰는 이름 {0}개는 풀지 않았어요.", result.Skipped));
             if (result.Links > 0) notes.Add(L.F("다른 곳을 가리키는 바로 연결 폴더 {0}개는 압축에 넣지 않았어요.", result.Links));
+            // 871: 겹침 결과는 창 대신 아래 글에(클릭 줄이기)
+            string clashNote = (result.Clashed > 0 ? L.F(" · 겹친 {0}개 건너뜀", result.Clashed) : "") + (result.Replaced > 0 ? L.F(" · 겹친 {0}개 덮어씀", result.Replaced) : "");
             if (result.Made.Count > 0)
             {
                 string name = Path.GetFileName(result.Made[0]) + (result.Made.Count > 1 ? L.F(" 등 {0}개", result.Made.Count) : "");
-                notice = "✓ " + doneText + ": " + name; noticeAt = DateTime.Now; UpdateHint();
+                notice = "✓ " + doneText + ": " + name + clashNote; noticeAt = DateTime.Now; UpdateHint();
                 Fx.Notify("✓ " + doneText);
             }
             else if (result.Cancelled) { notice = L.F("{0}를 취소했어요.", title); noticeAt = DateTime.Now; UpdateHint(); }
@@ -6057,24 +6398,11 @@ namespace KanKan
             if (staleHidden && ShownNow()) { staleHidden = false; reloadTimer.Stop(); reloadTimer.Start(); }
         }
 
-        private void SetTagFilter(int tag)
-        {
-            tagFilter = tag;
-            tagButton.Text = tag == 0 ? L.T("태그") : "● " + FileNotes.TagNames[tag];
-            ((RoundedButton)tagButton).Ink = tag == 0 ? Color.Empty : FileNotes.ColorOf(tag);
-            RenderRows();
-            FxFade.Play(list);   // 12/7: 거른 결과가 0.2초 부드럽게 나타남(그리기가 끝난 뒤라 거르기는 안 늦어짐)
-        }
-
         private void OnNotesChanged()
         {
-            if (tagButton != null) tagButton.Visible = FileNotes.ShowTagFilter;
             ShowFolderMemo();
-            if (!FileNotes.ShowTagFilter && tagFilter > 0) { SetTagFilter(0); return; }
             if (currentFolder == null) return;
-            foreach (ListViewItem item in list.Items) SetRowTip(item);
-            if (fillRows != null) foreach (ListViewItem item in fillRows) SetRowTip(item);
-            if (tagFilter > 0 || detailColumns.Contains(7)) RenderRows(); else list.Invalidate();
+            RenderRows();
         }
 
         // 고른 항목, 아무것도 안 골랐으면 지금 열린 폴더
@@ -6320,6 +6648,8 @@ namespace KanKan
             int mark = FolderCompare.MarkOf(browser, path);   // 두 폴더 비교 표시(KanKanCompare.cs · 비교 중인 두 칸만)
             if (mark != 0) baseColor = FolderCompare.RowTint(baseColor, mark);
             else if (IsDownloaded(item)) baseColor = RecentDownload.RowTint(baseColor, ExplorerTheme.IsDark);   // 방금 내려받은 파일
+            if (sparkle > 0 && sparklingRows.Contains(path))
+                return SkinPalette.Mix(baseColor, ExplorerTheme.Accent(0), sparkle);
             return flashedRows.Count > 0 && flashedRows.Contains(path)
                 ? SkinPalette.Mix(baseColor, ExplorerTheme.Accent(0), .26) : baseColor;
         }
@@ -6341,12 +6671,16 @@ namespace KanKan
                 {
                     e.Graphics.SetClip(bounds, System.Drawing.Drawing2D.CombineMode.Intersect);
                     using (var fill = new SolidBrush(background)) RoundedChrome.Fill(e.Graphics, fill, row, 4);
-                    if (drop)
+                    if (drop && !list.MagnetFlying)
                         using (var edge = new Pen(ExplorerTheme.Accent(0), 2))
                             RoundedChrome.Stroke(e.Graphics, edge, new Rectangle(row.Left + 1, row.Top + 1, row.Width - 2, row.Height - 2), 4);
                 }
                 finally { e.Graphics.Restore(state); }
+                if (e.ColumnIndex == 0 && e.Item.Selected) DrawSelectBand(e.Graphics, e.Item, bounds);   // 12/17 효과 D: 고른 줄 왼쪽 띠
             }
+            Color statusBack = e.Item.Selected || drop ? background : ChangeBackground(e.Item, e.ItemIndex);
+            Rectangle statusRow = Rectangle.Union(e.Item.Bounds, bounds);
+            Color transferBack = DrawCompletedTransfer(e.Graphics, e.Item, bounds, statusRow, statusBack);
             bool faint = IsFaint((string)e.Item.Tag);
             if (showDividers)
             {
@@ -6364,7 +6698,11 @@ namespace KanKan
                     e.Graphics.DrawLine(line, bounds.Left, bounds.Bottom - 1, bounds.Right, bounds.Bottom - 1);
             }
             if (e.ColumnIndex == 0 && IsDownloaded(e.Item)) DrawDownloadStripe(e.Graphics, bounds);
-            if (e.ColumnIndex >= detailColumns.Length) return;
+            if (e.ColumnIndex >= detailColumns.Length)
+            {
+                DrawTransferStatus(e.Graphics, e.Item, bounds, statusRow, transferBack);
+                return;
+            }
             int inset = 6;
             if (detailColumns[e.ColumnIndex] == 0 && icons.Images.ContainsKey(e.Item.ImageKey))
             {
@@ -6372,8 +6710,6 @@ namespace KanKan
                 icons.Draw(e.Graphics, icon.Location, icons.Images.IndexOfKey(e.Item.ImageKey));
                 if (faint) Fade(e.Graphics, icon, background);
                 inset = 25;
-                int tag = FileNotes.TagOf((string)e.Item.Tag);
-                if (tag > 0) { FileNotes.DrawDot(e.Graphics, tag, bounds.Left + 24, bounds.Top + (bounds.Height - 8) / 2, 8); inset = 36; }
                 // 메모가 있으면 이름 칸 오른쪽 위에 작은 접힌 모서리 표시 (마우스를 올리면 풍선으로 메모)
                 if (FileNotes.MemoOf((string)e.Item.Tag).Length > 0)
                     using (var brush = new SolidBrush(ExplorerTheme.Accent(0)))
@@ -6391,16 +6727,41 @@ namespace KanKan
                 TextRenderer.DrawText(e.Graphics, word, list.Font, badge, FolderCompare.InkOf(mark), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 text.Width = Math.Max(1, text.Width - wide - 4);
             }
+            if (detailColumns[e.ColumnIndex] == 0)
+                text.Width = Math.Max(1, text.Width - ExtensionChip.Draw(e.Graphics, new Rectangle(bounds.Left, bounds.Top, mark != 0 ? text.Right - bounds.Left : bounds.Width, bounds.Height), (string)e.Item.Tag, list.Font));
             TextFormatFlags align = detailColumns[e.ColumnIndex] == 3 ? TextFormatFlags.Right : TextFormatFlags.Left;
             Color ink = !faint ? ExplorerTheme.Text : e.Item.Selected ? ExplorerTheme.SubInk(ExplorerTheme.Tab)
                 : FolderCompare.MarkOf(browser, (string)e.Item.Tag) == 0 && !IsDownloaded(e.Item) ? ExplorerTheme.MutedText
                 : ExplorerTheme.SubInk(ChangeBackground(e.Item, e.ItemIndex));   // 비교·내려받은 색 줄의 흐린 글
+            if (transferBack != statusBack) ink = TodayColors.Ensure(ink, transferBack, 4.5);
             TextRenderer.DrawText(e.Graphics, e.SubItem.Text, list.Font, text, ink,
                 align | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            DrawTransferStatus(e.Graphics, e.Item, bounds, statusRow, transferBack);
         }
 
         public void FocusList() { list.Focus(); }
+        internal void FindName(string query) { filter.Text = query; }
+        internal int CountNameMatches(string query)
+        {
+            if (String.Equals(query, filter.Text.Trim(), StringComparison.Ordinal)) return list.Items.Count;
+            bool compareOnly = FolderCompare.OnlyShown != null && FolderCompare.OnlyShown == browser;
+            return entries.Count(entry => entry.Name.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0
+                && (!compareOnly || !FolderCompare.Hides(browser, entry.FullName)));
+        }
         public void FocusFilter() { filter.Focus(); filter.SelectAll(); }
+
+        // 선택 뒤집기: 고른 줄은 풀고, 안 고른 줄은 고른다(12/19). 빈 폴더면 false.
+        public bool InvertSelection()
+        {
+            FlushFill();
+            if (list.Items.Count == 0) return false;
+            list.BeginUpdate();
+            try { foreach (ListViewItem item in list.Items) item.Selected = !item.Selected; }
+            finally { list.EndUpdate(); }
+            list.Focus();
+            return true;
+        }
+        public bool HasRows { get { return list.Items.Count > 0; } }
 
         public string[] SelectedPaths()
         {
@@ -6411,6 +6772,8 @@ namespace KanKan
 
         public void LoadFolder(string path, bool folderChanged)
         {
+            slept = false;
+            sleptView = null;
             int version = ++request;
             string[] selection = SelectedPaths();
             if (folderChanged || !String.Equals(currentFolder, path, StringComparison.OrdinalIgnoreCase))
@@ -6422,6 +6785,8 @@ namespace KanKan
                 ClearThumbs();
                 CancelFill();
                 entries.Clear();
+                loadingFolder = true;     // 빈 화면 안내: 다 읽기 전엔 '비어 있어요'를 안 띄움
+                list.EmptyText = null;
                 list.Items.Clear();
                 hint.Text = L.T("파일을 불러오는 중…");
             }
@@ -6451,11 +6816,13 @@ namespace KanKan
                     {
                         if (version != request || IsDisposed) return;
                         entries = found;
+                        loadingFolder = false;
                         if (sortedBy != sortColumn || sortedDesc != descending) entries.Sort(Compare);
                         fillError = error;
                         TabViewState restore = PendingTabView;
                         PendingTabView = null;
                         RenderRows(restore == null ? selection : restore.Selection, restore);
+                        SparkleNewFiles(found);
                         if (FolderCompare.ListReloaded != null) FolderCompare.ListReloaded(path);
                     });
                 }
@@ -6492,7 +6859,7 @@ namespace KanKan
                 case 7: order = StringComparer.CurrentCultureIgnoreCase.Compare(FileNotes.MemoOf(a.FullName), FileNotes.MemoOf(b.FullName)); break;
                 default: order = 0; break;
             }
-            if (order == 0) order = StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+            if (order == 0) order = Merge10.Names.Compare(a.Name, b.Name);
             return descending ? -order : order;
         }
 
@@ -6514,16 +6881,20 @@ namespace KanKan
         private void SortVisibleRows()
         {
             FlushFill();
+            StopSortCascade();
             // Keep the native rows, selection and thumbnail data when only the order changes.
             ListViewItem top = list.View == System.Windows.Forms.View.Details || list.View == System.Windows.Forms.View.List ? list.TopItem : null;
+            ListViewItem keepSelected = list.SelectedItems.Count > 0 ? list.SelectedItems[0] : null;
             list.BeginUpdate();
             try
             {
                 list.ListViewItemSorter = new FileRowOrder(this);
                 list.ListViewItemSorter = null;
-                if (top != null) list.TopItem = top;
+                if (keepSelected != null) keepSelected.EnsureVisible();
+                else if (top != null) list.TopItem = top;
             }
             finally { list.EndUpdate(); }
+            StartSortCascade();
         }
 
         private void RenderRows() { RenderRows(SelectedPaths()); }
@@ -6531,6 +6902,7 @@ namespace KanKan
         private void RenderRows(string[] selection, TabViewState restore = null)
         {
             CancelFill();
+            StopSortCascade();
             HashSet<string> selected = new HashSet<string>(selection, StringComparer.OrdinalIgnoreCase);
             int arrived = 0;
             if (restore == null && FileOps.ArrivedPaths != null && currentFolder != null && (DateTime.Now - FileOps.ArrivedAt).TotalSeconds < 6 &&
@@ -6546,10 +6918,11 @@ namespace KanKan
             // Entries are already sorted; filtering only changes which rows are visible.
             int[] fields = list.View == System.Windows.Forms.View.Details ? detailColumns : new[] { 0, 1, 2, 3 };
             List<ListViewItem> rows = new List<ListViewItem>(entries.Count);
+            bool compareOnly = FolderCompare.OnlyShown != null && FolderCompare.OnlyShown == browser;
             foreach (FileSystemInfo entry in entries)
             {
                 if (entry.Name.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) < 0) continue;
-                if (tagFilter > 0 && FileNotes.TagOf(entry.FullName) != tagFilter) continue;
+                if (compareOnly && FolderCompare.Hides(browser, entry.FullName)) continue;
                 var columns = new string[fields.Length + 1];
                 for (int i = 0; i < fields.Length; i++) columns[i] = ColumnValue(entry, fields[i]);
                 columns[fields.Length] = "";
@@ -6565,8 +6938,8 @@ namespace KanKan
             catch (InvalidOperationException) { }
             if (restore != null) topPath = restore.TopPath;
             fillHorizontal = restore == null ? -1 : restore.Horizontal;
-            countText = L.Count(rows.Count) + (query.Length == 0 && tagFilter == 0 ? "" : L.F(" / 전체 {0}개", entries.Count)) +
-                (tagFilter > 0 ? " · " + L.F("{0} 태그만", FileNotes.TagNames[tagFilter]) : "");
+            countText = L.Count(rows.Count) + (query.Length == 0 && !compareOnly ? "" : L.F(" / 전체 {0}개", entries.Count)) +
+                (compareOnly ? " · " + L.T("비교: 한쪽에만 있는 것만") : "");
             fillRows = rows; fillIndex = 0; fillSelected = selected; fillTopPath = topPath; fillKeep = null; fillArrived = arrived;
             list.BeginUpdate();
             try { list.Items.Clear(); }
@@ -6617,6 +6990,7 @@ namespace KanKan
         {
             fillTimer.Stop();
             fillRows = null;
+            RevealCheck();   // 방금 휴지통에서 되돌린 줄이면 펼쳐지는 효과(12/19)
             // 새로 고침해도 보던 위치를 지킨다.
             if (fillArrived > 0 && list.SelectedItems.Count > 0) list.SelectedItems[0].EnsureVisible();
             else if (fillKeep != null)
@@ -6628,6 +7002,7 @@ namespace KanKan
             if (fillHorizontal >= 0) list.ScrollToHorizontal(fillHorizontal);
             fillHorizontal = -1;
             RenameNewEntry();
+            list.EmptyText = EmptyReason();
             UpdateHint();
             TellSelection();
             if (fillArrived > 0)
@@ -6638,6 +7013,17 @@ namespace KanKan
             }
             if (fillError != null) { hint.Text = fillError; fillError = null; }
         }
+        // 빈 화면 안내: 왜 비었는지 + 다음에 할 일(1차는 글만). 폴더를 못 읽은 경우는 기존 안내(fillError)를 쓴다.
+        private bool loadingFolder;
+        private string EmptyReason()
+        {
+            if (list.Items.Count > 0 || fillError != null || currentFolder == null || loadingFolder) return null;
+            if (entries.Count == 0) return L.T("이 폴더는 비어 있어요.\n파일을 끌어다 놓거나 Ctrl+V로 붙여 넣을 수 있어요.");
+            if (filter.Text.Trim().Length > 0) return L.T("이름에 찾는 글자가 든 항목이 없어요.\n찾는 글자를 줄이거나 지워 보세요.");
+            if (FolderCompare.OnlyShown == browser) return L.T("이 칸에만 있는 항목이 없어요.\n위 비교 요약 줄을 다시 누르면 전체가 보여요.");
+            return null;
+        }
+
         private string IconKey(FileSystemInfo entry)
         {
             bool directory = entry is DirectoryInfo;
@@ -6691,8 +7077,10 @@ namespace KanKan
                 CutChanged -= OnCutChanged;
                 FileNotes.Changed -= OnNotesChanged;
                 FileOps.UndoChanged -= HideStaleArrivalUndo;
+                FileOps.TransferRowChanged -= TransferRowChanged;
+                transferTimer.Dispose();
                 CloseDownloadMarks();
-                icons.Dispose(); bigLayout.Dispose(); ClearThumbs(); flashTimer.Dispose(); reloadTimer.Dispose(); fillTimer.Dispose(); bandTimer.Dispose();
+                icons.Dispose(); bigLayout.Dispose(); ClearThumbs(); sparkleRun.Dispose(); DisposeSortCascade(); revealRun.Dispose(); flashTimer.Dispose(); reloadTimer.Dispose(); fillTimer.Dispose(); bandTimer.Dispose();
                 FileSystemWatcher dw;
                 lock (watchLock) { watchClosed = true; dw = watcher; watcher = null; }
                 if (dw != null) { try { dw.EnableRaisingEvents = false; dw.Dispose(); } catch { } }
@@ -6760,7 +7148,7 @@ namespace KanKan
                 if (kind == 2)
                 {
                     string sample;
-                    try { using (Image image = Image.FromFile(path)) sample = image.Width + " x " + image.Height; }
+                    try { sample = QuickFileActions.ImageSizeText(path); }
                     catch (Exception error) { MessageBox.Show(this, error.Message, L.T("이미지를 열 수 없어요.")); return; }
                     string size = InputBox.Show(FindForm(), L.T("가로 x 세로를 픽셀로 입력하세요. 새 파일로 저장돼요."), L.T("이미지 크기 바꾸기"), sample);
                     if (size == null) return;
@@ -6913,8 +7301,27 @@ namespace KanKan
             FileOps.Run(FindForm(), FileOps.Delete, paths, null, network);
         }
 
+        private void OpenBatchRename()
+        {
+            string[] sel = SelectedPaths();
+            if (sel.Length < 2) return;
+            if (currentFolder == null || ProtectedFolders.IsBlocked(currentFolder) || RenameBatch.AnyBlocked(sel))
+            {
+                MessageBox.Show(FindForm(), L.T("보호 폴더 안의 파일은 이름을 바꿀 수 없어요."), L.T("이름 한꺼번에 바꾸기"));
+                return;
+            }
+            using (var dlg = new RenameDialog(sel))
+            {
+                dlg.ShowDialog(FindForm());
+                RenameRunResult ran = dlg.LastRun;
+                if (ran != null && ran.Ok && ran.Moved > 0) Fx.Notify(L.F("✓ {0}개 이름 바꿈", ran.Moved));   // 12/7 끝 알림(실패·취소엔 안 띄움)
+            }
+            browser.RefreshView();
+        }
+
         private void StartRename()
         {
+            if (list.SelectedItems.Count >= 2) { OpenBatchRename(); return; }
             if (list.SelectedItems.Count != 1) return;
             list.LabelEdit = true;
             if (list.View == System.Windows.Forms.View.Details && detailColumns[0] != 0)
@@ -6932,6 +7339,7 @@ namespace KanKan
         private void List_AfterLabelEdit(object sender, LabelEditEventArgs e)
         {
             list.LabelEdit = false;
+            list.CapsuleEnd();
             e.CancelEdit = true; // 목록은 폴더 감시로 다시 읽는다
             FlushFill();
             if (e.Label == null || e.Item < 0 || e.Item >= list.Items.Count) return;
@@ -7187,6 +7595,7 @@ namespace KanKan
         private void ShowDrop(int index, string message, bool allowed = true)
         {
             bool onList = allowed && message != null && index < 0;
+            list.MagnetAim(allowed && message != null && index >= 0 ? list.RowFrame(index) : Rectangle.Empty);   // 12/19 자석 테두리
             if (dropIndex != index || dropOnList != onList)
             {
                 dropIndex = index; dropOnList = onList;
@@ -7197,7 +7606,8 @@ namespace KanKan
             }
             if (message == null) { hint.BackColor = Color.Empty; hint.ForeColor = ExplorerTheme.MutedText; UpdateHint(); return; }
             hint.BackColor = allowed ? ExplorerTheme.Accent(0) : SkinPalette.Bad;
-            hint.ForeColor = Color.White;
+            Color darkInk = Color.FromArgb(25, 33, 43);
+            hint.ForeColor = ExplorerTheme.Contrast(Color.White, hint.BackColor) >= ExplorerTheme.Contrast(darkInk, hint.BackColor) ? Color.White : darkInk;
             hint.Text = message;
         }
 
@@ -7235,6 +7645,7 @@ namespace KanKan
             DragDropEffects effect = DropEffect(e, out files, out target);
             ShowDrop(-1, null);
             if (effect == DragDropEffects.None) return;
+            if (effect == DragDropEffects.Move) FxSinkBegin(files, e.X, e.Y);   // 폴더 줄에 이동으로 놓으면 아이콘이 쏙 들어가는 효과(화면 효과만)
             // 끌기가 끝난 뒤 Windows 작업 창을 띄워야 끌던 쪽이 멈추지 않는다.
             BeginInvoke((MethodInvoker)delegate
             {
@@ -7246,6 +7657,10 @@ namespace KanKan
         {
             flashTimer.Stop();
             flashedRows.Clear();
+            newFilePaths.Clear();
+            sparklingRows.Clear();
+            sparkleRun.Stop();
+            sparkle = 0;
             FileSystemWatcher old;
             int version;
             lock (watchLock) { old = watcher; watcher = null; version = ++watchVersion; }
@@ -7254,6 +7669,59 @@ namespace KanKan
             bool fixedDisk = SlowGuard.IsSystemPath(path);   // 외장 '고정 디스크'도 UI에서 만들지 않는다
             if (fixedDisk) StartWatcher(path, version);
             else System.Threading.ThreadPool.QueueUserWorkItem(delegate { StartWatcher(path, version); });
+        }
+
+        // 안 보이는 탭은 폴더 감시를 잠시 멈추고, 오래 안 본 탭은 목록 메모리를 비워 두었다가 다시 보이면 채운다(12/19).
+        internal static int TabSleepMinutes = 10;
+        private volatile bool watchPaused;
+        private DateTime hiddenSinceUtc = DateTime.MinValue;
+        private bool slept;
+        private TabViewState sleptView;
+        internal bool WatchPaused { get { return watchPaused; } }
+        internal bool IsSlept { get { return slept; } }
+        private void SetWatchPaused(bool pause)
+        {
+            if (pause == watchPaused) return;
+            FileSystemWatcher w;
+            lock (watchLock) { watchPaused = pause; w = watcher; }
+            if (w != null) { try { w.EnableRaisingEvents = !pause; } catch { } }
+            if (pause)
+            {
+                hiddenSinceUtc = DateTime.UtcNow;
+                return;
+            }
+            hiddenSinceUtc = DateTime.MinValue;
+            if (slept && currentFolder != null)
+            {
+                TabViewState restore = sleptView;
+                slept = false;
+                sleptView = null;
+                if (restore != null) PendingTabView = restore;
+                LoadFolder(currentFolder, false);
+                return;
+            }
+            if (currentFolder != null) { reloadTimer.Interval = 400; reloadTimer.Stop(); reloadTimer.Start(); }   // 쉬는 동안 놓친 바뀜을 한 번에 반영
+        }
+
+        internal bool SleepIfIdle(DateTime utcNow)
+        {
+            if (!watchPaused || Visible || slept || currentFolder == null || hiddenSinceUtc == DateTime.MinValue) return false;
+            if ((utcNow - hiddenSinceUtc).TotalMinutes < TabSleepMinutes) return false;
+            SleepRows();
+            return slept;
+        }
+
+        internal void SleepRows()
+        {
+            if (Visible || slept || currentFolder == null || loadingFolder) return;
+            if (entries.Count == 0 && list.Items.Count == 0 && thumbs.Count == 0) return;
+            sleptView = CaptureTabView();
+            CancelFill();
+            StopSortCascade();
+            entries.Clear();
+            list.Items.Clear();
+            ClearThumbs();
+            slept = true;
         }
 
         private readonly object watchLock = new object();
@@ -7268,10 +7736,15 @@ namespace KanKan
                 SlowTest.At("watch", path);
                 w = new FileSystemWatcher(path) { IncludeSubdirectories = false,
                     NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size | NotifyFilters.LastWrite };
-                FileSystemEventHandler changed = delegate(object s, FileSystemEventArgs e) { ScheduleReload(e.FullPath); };
-                w.Created += changed; w.Deleted += changed; w.Changed += changed;
-                w.Renamed += delegate(object s, RenamedEventArgs e) { ScheduleReload(e.OldFullPath); ScheduleReload(e.FullPath); };
-                w.EnableRaisingEvents = true;
+                w.Created += delegate(object s, FileSystemEventArgs e) { ScheduleReload(e.FullPath, version, true); };
+                w.Deleted += delegate(object s, FileSystemEventArgs e) { ScheduleReload(e.FullPath, version, false, true); };
+                w.Changed += delegate(object s, FileSystemEventArgs e) { ScheduleReload(e.FullPath, version); };
+                w.Renamed += delegate(object s, RenamedEventArgs e)
+                {
+                    ScheduleReload(e.OldFullPath, version, false, true);
+                    ScheduleReload(e.FullPath, version, true);
+                };
+                w.EnableRaisingEvents = !watchPaused;   // 안 보이는 탭이면 켜지 않고 보일 때 켠다
             }
             catch (Exception ex)
             {
@@ -7281,29 +7754,58 @@ namespace KanKan
             }
             lock (watchLock)
             {
-                if (version == watchVersion && !watchClosed && !IsDisposed) { watcher = w; return; }
+                if (version == watchVersion && !watchClosed && !IsDisposed) { watcher = w; try { w.EnableRaisingEvents = !watchPaused; } catch { } return; }
             }
             try { w.Dispose(); } catch { }   // 그 사이 다른 폴더로 옮겼으면 버림
         }
 
-        private void ScheduleReload(string changedPath)
+        private void SparkleNewFiles(List<FileSystemInfo> found)
+        {
+            if (newFilePaths.Count == 0) return;
+            var owner = FindForm() as MainForm;
+            if (owner == null || !owner.FlashExternalChanges || Fx.HighlightHidden(list) || !Fx.Allowed)
+            {
+                newFilePaths.Clear();
+                return;
+            }
+            bool arrived = false;
+            foreach (FileSystemInfo entry in found)
+            {
+                if (!(entry is FileInfo) || !newFilePaths.Remove(entry.FullName)) continue;
+                if (FileOps.IsOwnWrite(entry.FullName)) continue;
+                flashedRows.Remove(entry.FullName);
+                sparklingRows.Add(entry.FullName);
+                arrived = true;
+            }
+            if (!reloadTimer.Enabled) newFilePaths.Clear();
+            if (!arrived) return;
+            sparkleRun.Start(list, 1050, t =>
+            {
+                sparkle = .46 * (1 - Fx.Ease(t));
+                list.Invalidate();
+            }, delegate { sparkle = 0; sparklingRows.Clear(); list.Invalidate(); }, Fx.HighlightHidden);
+        }
+
+        private void ScheduleReload(string changedPath, int version, bool arrived = false, bool removed = false)
         {
             try
             {
                 BeginInvoke((MethodInvoker)delegate
                 {
-                    if (IsDisposed || currentFolder == null || !String.Equals(Path.GetDirectoryName(changedPath).TrimEnd(Path.DirectorySeparatorChar), currentFolder.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)) return;
+                    if (IsDisposed || version != watchVersion || currentFolder == null) return;
+                    if (removed) newFilePaths.Remove(changedPath);
+                    if (arrived && newFilePaths.Count < 2048) newFilePaths.Add(changedPath);
                     var owner = FindForm() as MainForm;
                     if (owner != null && owner.FlashExternalChanges && !SystemInformation.HighContrast &&
-                        !FileOps.IsOwnWrite(changedPath) && flashedRows.Count < 2048)
+                        !Fx.HighlightHidden(list) &&
+                        !sparklingRows.Contains(changedPath) && !FileOps.IsOwnWrite(changedPath) && flashedRows.Count < 2048)
                     {
                         flashedRows.Add(changedPath);
                         flashTimer.Stop();
                         flashTimer.Start();
                     }
                     // 바뀐 파일의 썸네일만 버리고 나머지는 그대로 둬 깜박이지 않게 한다.
-                    Bitmap old;
-                    if (thumbs.TryGetValue(changedPath, out old)) { if (old != null) old.Dispose(); thumbs.Remove(changedPath); }
+                    RemoveThumb(changedPath);
                     // 큰 폴더는 자주 바뀌어도 덜 자주 새로 고침(11/29 · System32처럼 계속 바뀌는 폴더가 쉴 때 CPU 3%를 먹던 원인)
                     int rowsNow = entries == null ? 0 : entries.Count;
                     if (rowsNow > 500) { if (!reloadTimer.Enabled) { reloadTimer.Interval = rowsNow > 2000 ? 10000 : 3000; reloadTimer.Start(); } }   // 큰 폴더: 정해진 간격에 한 번(계속 바뀌어도 늦게라도 반영)
@@ -7326,18 +7828,26 @@ namespace KanKan
             {
                 using (var fill = new SolidBrush(back)) RoundedChrome.Fill(g, fill, b, 4);
                 int inset = drop ? 1 : 0;
+                if (!(drop && !selected && list.MagnetFlying))   // 자석 테두리가 날아오는 동안엔 고정 테두리를 숨김(도착하면 나타남)
                 using (var edge = new Pen(ExplorerTheme.Accent(0), drop ? 3 : 1))
                     RoundedChrome.Stroke(g, edge, new Rectangle(b.Left + inset, b.Top + inset, b.Width - 1 - 2 * inset, b.Height - 1 - 2 * inset), 4);
             }
             else if (e.Item.Focused && list.Focused)
                 using (var edge = new Pen(ExplorerTheme.Divider)) g.DrawRectangle(edge, b.Left, b.Top, b.Width - 1, b.Height - 1);
 
+            Color statusBack = selected || drop ? back : ChangeBackground(e.Item, e.ItemIndex);
+            Color transferBack = DrawCompletedTransfer(g, e.Item, b, b, statusBack);
             string path = (string)e.Item.Tag;
             bool faint = IsFaint(path);
             bool downloaded = IsDownloaded(e.Item);
             Color muted = selected ? ExplorerTheme.SubInk(ExplorerTheme.Tab)
                 : downloaded && !drop ? ExplorerTheme.SubInk(ChangeBackground(e.Item, e.ItemIndex)) : ExplorerTheme.MutedText;
             Color ink = faint ? muted : ExplorerTheme.Text;
+            if (transferBack != statusBack)
+            {
+                ink = TodayColors.Ensure(ink, transferBack, 4.5);
+                muted = TodayColors.Ensure(muted, transferBack, 4.5);
+            }
             FileSystemInfo entry = ((FileRow)e.Item).Entry;
             TextFormatFlags plain = TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis;
             Font font = list.Font;
@@ -7394,9 +7904,8 @@ namespace KanKan
                     break;
                 }
             }
+            DrawTransferStatus(g, e.Item, b, b, transferBack);
             if (downloaded) DrawDownloadStripe(g, b);
-            int tag = FileNotes.TagOf(path);
-            if (tag > 0) FileNotes.DrawDot(g, tag, b.Left + 4, b.Top + 3, 8);
         }
 
         private bool IsFaint(string path)
@@ -7413,7 +7922,8 @@ namespace KanKan
         {
             string path = (string)item.Tag;
             Bitmap picture;
-            if (thumbs.TryGetValue(path, out picture) && picture != null)
+            bool cached = TryUseThumb(path, out picture);
+            if (picture != null)
             {
                 double scale = Math.Min(1.0, Math.Min(area.Width / (double)picture.Width, area.Height / (double)picture.Height));
                 int w = Math.Max(1, (int)(picture.Width * scale)), h = Math.Max(1, (int)(picture.Height * scale));
@@ -7424,7 +7934,7 @@ namespace KanKan
             // 썸네일이 오기 전에는 작은 종류 아이콘을 가운데에 둔다.
             if (icons.Images.ContainsKey(item.ImageKey))
                 icons.Draw(g, area.Left + (area.Width - 16) / 2, area.Top + (area.Height - 16) / 2, icons.Images.IndexOfKey(item.ImageKey));
-            if (thumbs.ContainsKey(path)) return;
+            if (cached) return;
             if (thumbPending.ContainsKey(path)) { thumbPending[path] = item; return; }
             thumbPending.Add(path, item);
             int size = thumbSize, generation = thumbGeneration;
@@ -7441,7 +7951,7 @@ namespace KanKan
                             return;
                         }
                         thumbPending.Remove(path);
-                        thumbs[path] = made;
+                        StoreThumb(path, made);
                         if (visible.ListView == list && (list.View == System.Windows.Forms.View.LargeIcon ||
                             look == FolderLook.Tiles || look == FolderLook.Content))
                             list.Invalidate(visible.Bounds);
@@ -8117,7 +8627,7 @@ namespace KanKan
         private static volatile Dictionary<string, Note> notes;
         private static readonly object loadLock = new object();
         public static event Action Changed;
-        // 이름 찾기 줄의 "태그" 버튼 표시 (설정 창 · 파일 작업)
+        // 파일 목록 위의 색 태그 필터 표시 (설정 창 · 파일 작업)
         internal static bool ShowTagFilter = true;
         internal static void SetShowTagFilter(bool on) { ShowTagFilter = on; Raise(); }
         // 폴더를 열면 경로 줄 아래에 그 폴더 메모 한 줄 (설정 창 · 파일 작업)
@@ -8703,7 +9213,7 @@ namespace KanKan
             prefix = folder;
             where.Text = Path.GetFileName(zipPath) + (folder.Length == 0 ? "" : " › " + folder.TrimEnd('/').Replace("/", " › "));
             up.Enabled = folder.Length > 0;
-            var folders = new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase);
+            var folders = new SortedSet<string>(Merge10.Names);
             var files = new List<ZipItem>();
             foreach (ZipItem item in items)
             {
@@ -8714,7 +9224,7 @@ namespace KanKan
                 if (slash >= 0) folders.Add(rest.Substring(0, slash));
                 else files.Add(item);
             }
-            files.Sort((a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name));
+            files.Sort((a, b) => Merge10.Names.Compare(a.Name, b.Name));
             list.BeginUpdate();
             try
             {
@@ -8793,7 +9303,8 @@ namespace KanKan
                         extract.Text = label; extract.Icon = "folder"; extract.Enabled = list.SelectedItems.Count > 0;
                         hint.Text = stopExtract ? L.F("멈췄어요. {0}개는 풀렸어요.", done.Length) : L.F("{0}개 파일을 풀었어요.", done.Length);
                         if (closeAfter) { Close(); return; }
-                        if (tell && (!stopExtract || error != null)) ReportExtract(done, target, skipped, error);
+                        // 잘 풀렸으면 아래 글(hint)로만 알리고 확인 창은 안 띄움(클릭 1번 줄임) · 오류·건너뜀·암호 있을 때만 창
+                        if (tell && ((!stopExtract && (skipped > 0 || SkippedEncrypted > 0)) || error != null)) ReportExtract(done, target, skipped, error);
                     });
                 }
                 catch (InvalidOperationException) { }   // 창이 이미 닫힘
@@ -8816,7 +9327,6 @@ namespace KanKan
             var written = new List<string>();
             skipped = 0;
             error = null;
-            bool? overwrite = ask ? (bool?)null : false;
             SkippedEncrypted = 0;
             var buffer = new byte[81920];
             int shown = Environment.TickCount - 1000;
@@ -8833,37 +9343,65 @@ namespace KanKan
                         string full = item.FullName.Replace('\\', '/');
                         return chosen.Any(pick => pick.EndsWith("/") ? full.StartsWith(pick, StringComparison.OrdinalIgnoreCase) : String.Equals(full, pick, StringComparison.OrdinalIgnoreCase));
                     }).ToList();
-                    int at = 0;
+                    var conflicts = new ZipWork.Conflicts();
+                    var names = new ZipWork.EntryNames(root);
+                    var planned = new List<System.IO.Compression.ZipArchiveEntry>();
                     foreach (var entry in picked)
+                    {
+                        if (stopExtract) return written.ToArray();
+                        string name = entry.FullName.Replace('\\', '/');
+                        string relative = name.Substring(prefix.Length);
+                        if (locked.Contains(name)) { SkippedEncrypted++; continue; }
+                        if (!ZipWork.SafeName(relative)) { skipped++; continue; }
+                        if (!names.Add(relative))
+                        {   // 871: 겹친 파일은 고른 방법(이름 바꾸기·덮어쓰기·건너뛰기)대로 아래에서 처리 · 폴더 겹침은 예전처럼 건너뜀
+                            conflicts.Add(relative);
+                            if (relative.EndsWith("/")) { skipped++; continue; }
+                        }
+                        planned.Add(entry);
+                    }
+                    ZipClash clash = ZipClash.SkipOnce;   // 묻지 않는 길은 예전처럼 겹친 것만 건너뜀
+                    if (ask && conflicts.Count > 0)
+                    {
+                        Func<bool> confirm = () => !stopExtract && FileRows.ConfirmZipConflicts(this, conflicts,
+                            L.T("겹친 항목은 건너뛰고 나머지만 풀어요. 기존 파일은 그대로 둬요."));
+                        if (!(InvokeRequired ? (bool)Invoke(confirm) : confirm()))
+                        {
+                            stopExtract = true;
+                            return written.ToArray();
+                        }
+                        clash = conflicts.Choice;
+                    }
+                    int at = 0;
+                    foreach (var entry in planned)
                     {
                         if (stopExtract) break;
                         at++;
                         if (InvokeRequired && unchecked(Environment.TickCount - shown) >= 150)
                         {
                             shown = Environment.TickCount;
-                            string progress = L.F("푸는 중 {0} / {1} · {2}", at, picked.Count, Path.GetFileName(entry.FullName));
+                            string progress = L.F("푸는 중 {0} / {1} · {2}", at, planned.Count, Path.GetFileName(entry.FullName));
                             BeginInvoke((MethodInvoker)delegate { if (extracting != null && !stopExtract) hint.Text = progress; });
                         }
                         string name = entry.FullName.Replace('\\', '/');
                         string relative = name.Substring(prefix.Length);
                         string destination = Path.GetFullPath(Path.Combine(root, relative.Replace('/', '\\')));
-                        // 압축 파일 안의 "..\" 같은 이름이 고른 폴더 밖으로 나가지 못하게 막는다.
                         if (!destination.StartsWith(root, StringComparison.OrdinalIgnoreCase)) { skipped++; continue; }
-                        if (name.EndsWith("/")) { Directory.CreateDirectory(destination); continue; }
-                        if (locked.Contains(name)) { SkippedEncrypted++; continue; }
-                        if (File.Exists(destination))
-                        {
-                            if (overwrite == null)
-                            {
-                                Func<DialogResult> box = () => MessageBox.Show(this, L.F("같은 이름의 파일이 이미 있어요:\n{0}\n\n예: 덮어쓰기 · 아니요: 있는 파일은 건너뛰기", Path.GetFileName(destination)), L.T("압축 풀기"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
-                                var answer = InvokeRequired ? (DialogResult)Invoke(box) : box();
-                                if (answer == DialogResult.Cancel) break;
-                                overwrite = answer == DialogResult.Yes;
-                            }
-                            if (overwrite == false) { skipped++; continue; }
+                        // 확인 창을 보는 사이 다른 작업이 만든 경로도 덮어쓰지 않는다.
+                        string folder = name.EndsWith("/") ? destination : Path.GetDirectoryName(destination);
+                        bool taken = File.Exists(destination) || (!name.EndsWith("/") && Directory.Exists(destination)) ||
+                            !new ZipWork.EntryNames(root).Add(relative);
+                        bool overwrite = false;
+                        if (taken && !name.EndsWith("/") && clash != ZipClash.Skip && clash != ZipClash.SkipOnce)
+                        {   // 871: 윗 폴더 길이 멀쩡할 때만 새 이름 · 덮어쓰기(파일 자리일 때만)
+                            int cut = relative.LastIndexOf('/');
+                            bool parentOk = cut < 0 || new ZipWork.EntryNames(root).Add(relative.Substring(0, cut + 1));
+                            if (parentOk && clash == ZipClash.Rename) { destination = ZipWork.FreeName(folder, Path.GetFileNameWithoutExtension(destination), Path.GetExtension(destination)); taken = false; }
+                            else if (parentOk && clash == ZipClash.Overwrite && File.Exists(destination)) { overwrite = true; taken = false; }
                         }
-                        Directory.CreateDirectory(Path.GetDirectoryName(destination));
-                        // 임시 이름에 다 쓴 뒤 바꿔 넣는다: 멈추거나 닫아도 반쪽 파일이 안 남고, 덮어쓸 파일도 안 깨진다
+                        if (taken) { skipped++; continue; }
+                        Directory.CreateDirectory(folder);
+                        if (name.EndsWith("/")) continue;
                         string temp = Path.Combine(Path.GetDirectoryName(destination), "~kk" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".tmp");
                         try
                         {
@@ -8879,10 +9417,12 @@ namespace KanKan
                             }
                             if (stopExtract) break;
                             try { File.SetLastWriteTime(temp, entry.LastWriteTime.LocalDateTime); } catch (Exception) { }
-                            if (!File.Exists(destination)) File.Move(temp, destination);
-                            else
-                                try { File.Replace(temp, destination, null); }
-                                catch (Exception) { File.Copy(temp, destination, true); }   // 바꿔치기가 안 되는 드라이브
+                            try { if (overwrite) File.Copy(temp, destination, true); else File.Move(temp, destination); }
+                            catch (IOException)
+                            {
+                                if (!File.Exists(destination) && !Directory.Exists(destination)) throw;
+                                skipped++; continue;
+                            }
                             written.Add(destination);
                         }
                         finally { try { if (File.Exists(temp)) File.Delete(temp); } catch (Exception) { } }
@@ -8900,7 +9440,7 @@ namespace KanKan
         }
     }
 
-    // 12/2: 시스템 드라이브(C:) 밖(USB·외장 SSD·네트워크·처음 보는 드라이브)에선
+    // 12/2(검토 반영): 시스템 드라이브(C:) 밖(USB·외장 SSD·네트워크·처음 보는 드라이브)에선
     // 아이콘·desktop.ini·드라이브 이름 같은 Shell 호출을 뒤 스레드에서 짧은 시간 제한으로만 한다. 늦으면 기본 모양.
     // 점검용: 느린 드라이브의 각 단계(parse·names·watch·list)를 실제로 하는 스레드에서 불린다. 평소엔 비어 있음.
     internal static class SlowTest
@@ -9348,9 +9888,93 @@ namespace KanKan
         // Windows 문서 보기와 칸칸의 문서 요약 표시 여부.
         internal static volatile bool DocumentPreview = true;
 
+        private readonly PreviewLoadingOverlay loadingOverlay = new PreviewLoadingOverlay();
+        private readonly Timer loadingDelay = new Timer { Interval = 120 };
+        // 870: 불러오기 카드가 15초 넘게 떠 있으면 멈춘 것처럼 보이지 않게 쉬운 말 오류 안내로 바꿈
+        private readonly Timer loadingWatch = new Timer { Interval = LoadingWatchMs };
+        private string loadingWatchPath, loadingWatchWhy;
+#if KANKAN_TESTS
+        private static readonly int LoadingWatchMs = ReadLoadingWatchMs();
+        private static int ReadLoadingWatchMs() { int v; return Int32.TryParse(Environment.GetEnvironmentVariable("KANKAN_TEST_LOADWATCH"), out v) && v > 0 ? v : 15000; }
+#else
+        private const int LoadingWatchMs = 15000;
+#endif
+        internal static int LoadingWatchFired;   // 점검용
+        private readonly MediaPreviewPane mediaPane = new MediaPreviewPane();
+        private RoundedButton spotButton;
+        private string loadingPendingPath, loadingPendingStage;
+        internal event Action SpotRequested;
+        internal bool TestLoadingVisible { get { return loadingOverlay.Visible; } }
+        internal bool TestMediaVisible { get { return mediaPane.Visible; } }
+        internal MediaPreviewPane TestMediaPane { get { return mediaPane; } }
+
+        internal void UpdateSpotLabel(string spot)
+        {
+            if (spotButton == null) return;
+            spotButton.Text = spot == "left" ? "오른쪽 ▶" : spot == "right" ? "◀ 왼쪽" : "자리 바꾸기";
+            spotButton.AccessibleName = "미리보기 위치 바꾸기";
+            spotButton.Width = CButton.WantWidth(spotButton.Text, spotButton.Font, null);
+            spotButton.Visible = !enlargedWindow && SpotRequested != null;
+            tips.SetToolTip(spotButton, "미리보기 창 위치(왼쪽·오른쪽·아래·따로 창)와 화면 배치를 바꿔요");
+            FitBar();
+        }
+
+        private void StartLoadingCard(string path, string stage, bool immediate)
+        {
+            loadingPendingPath = path;
+            loadingPendingStage = stage;
+            loadingDelay.Stop();
+            if (immediate) loadingOverlay.Begin(path, stage);
+            else loadingDelay.Start();
+            loadingWatch.Stop();
+            loadingWatchPath = path;
+            loadingWatchWhy = L.T("15초가 넘도록 파일을 다 읽지 못했어요. 공유 폴더·클라우드가 느리거나 응답하지 않을 수 있어요. 다시 고르면 다시 시도해요.");
+            loadingWatch.Start();
+        }
+
+        // 870: 15초가 지나도 카드가 그대로면 카드를 닫고 이유를 글로 보여 줌(뒤에서 늦게 끝나면 그때 정상 표시)
+        private void LoadingTooLong()
+        {
+            loadingWatch.Stop();
+            string path = loadingWatchPath;
+            if (IsDisposed || path == null || !String.Equals(path, key, StringComparison.OrdinalIgnoreCase)) return;
+            if (!loadingOverlay.Visible && loadingPendingPath == null) return;   // 이미 다 보였음
+            LoadingWatchFired++;
+            StopLoadingCard();
+            failedKey = path;   // 다시 고르면 처음부터 다시 시도
+            details.Text = Path.GetFileName(path) + "\n" + L.T("미리보기를 열 수 없어요") + " — " + loadingWatchWhy;
+            Arrange();
+        }
+
+        private void StopLoadingCard()
+        {
+            loadingDelay.Stop();
+            loadingPendingPath = null;
+            loadingWatch.Stop();
+            loadingOverlay.End();
+        }
+
+        internal void CancelLoading()
+        {
+            generation++;
+            StopLoadingCard();
+            if (opening != null) { opening.Dispose(); opening = null; }
+            openTimer.Stop();
+            failedKey = key;
+            details.Text = (key == null ? "" : Path.GetFileName(key) + "\n") + "미리보기를 멈췄어요. 다시 보려면 여기를 누르세요.";
+            Arrange();
+        }
+
         public PreviewPanel()
         {
             openTimer.Tick += delegate { OpenTimedOut(); };
+            loadingDelay.Tick += delegate
+            {
+                loadingDelay.Stop();
+                if (loadingPendingPath != null && !IsDisposed) loadingOverlay.Begin(loadingPendingPath, loadingPendingStage);
+            };
+            loadingOverlay.CancelRequested += CancelLoading;
+            loadingWatch.Tick += delegate { LoadingTooLong(); };
             Padding = new Padding(10);
             BackColor = ExplorerTheme.Toolbar;
             details.Dock = DockStyle.Top;
@@ -9381,6 +10005,7 @@ namespace KanKan
             note.AutoEllipsis = true;
             note.Visible = false;
             note.ForeColor = ExplorerTheme.MutedText;
+            Controls.Add(mediaPane);
             Controls.Add(docHost);
             Controls.Add(picture);
             Controls.Add(text);
@@ -9389,6 +10014,7 @@ namespace KanKan
             Controls.Add(details);
             title.Font = ExplorerTheme.UiFont(10f, FontStyle.Bold);
             Controls.Add(title);
+            Controls.Add(loadingOverlay);
             details.Text = L.T("목록에서 파일을 한 번 클릭하세요.\n파일을 열기 전에 내용이나 정보를 확인해요.");
             // 12/2: 못 읽은 파일은 이 글을 누르면 다시 시도(다음 갱신 때 같은 파일을 새로 읽음)
             EventHandler retry = delegate { if (failedKey != null && String.Equals(key, failedKey, StringComparison.OrdinalIgnoreCase)) { key = null; details.Text += L.T("\n다시 시도하는 중…"); } };
@@ -9405,12 +10031,12 @@ namespace KanKan
             bar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             bar.Padding = new Padding(0, 0, 0, 4);
             bar.Visible = false;
-            pdfPrevious = BarButton(L.T("이전 쪽"), "back", L.T("이전 쪽"), delegate { if (pdfPage > 0) MovePdfPage(pdfPage - 1); });
+            pdfPrevious = BarButton(L.T("이전 쪽"), "back", L.T("이전 쪽"), delegate { if (SheetMode) MoveSheet(direct.SheetIndex - 1); else if (pdfPage > 0) MovePdfPage(pdfPage - 1); });
             pdfNavigation.TextAlign = ContentAlignment.MiddleCenter;
             pdfNavigation.Margin = new Padding(0, 0, 2, 2);
             pdfNavigation.Visible = false;
             bar.Controls.Add(pdfNavigation);
-            pdfNext = BarButton(L.T("다음 쪽"), "forward", L.T("다음 쪽"), delegate { MovePdfPage(pdfPage + 1); });
+            pdfNext = BarButton(L.T("다음 쪽"), "forward", L.T("다음 쪽"), delegate { if (SheetMode) MoveSheet(direct.SheetIndex + 1); else MovePdfPage(pdfPage + 1); });
             pdfRetry = BarButton(L.T("다시 시도"), "undo", L.T("PDF 그림 다시 만들기"), delegate { MovePdfPage(0); });
             smaller = BarButton(L.T("작게"), "minus", L.T("작게 — 휠·Ctrl+휠로도 돼요"), delegate { ZoomStep(-120); });
             bigger = BarButton(L.T("크게"), "plus", L.T("크게 — 휠·Ctrl+휠로도 돼요"), delegate { ZoomStep(120); });
@@ -9420,6 +10046,9 @@ namespace KanKan
             viewMode = BarButton(L.T("원래 보기"), "eye", "", SwitchView);
             info = BarButton(L.T("정보 보이기"), null, "", delegate { ShowInfo = !ShowInfo; Arrange(); });
             info.IconOnly = false;
+            spotButton = BarButton("◀ 왼쪽", null, "미리보기 창 위치(왼쪽·오른쪽·아래·따로 창)와 화면 배치를 바꿔요", delegate { if (SpotRequested != null) SpotRequested(); });
+            spotButton.IconOnly = false;
+            spotButton.Visible = false;
         }
 
         private RoundedButton BarButton(string name, string icon, string tip, Action click)
@@ -9461,6 +10090,84 @@ namespace KanKan
             else if (windowsThumbnail != null) { useWindowsThumbnail = !useWindowsThumbnail; ShowDirect(); }
         }
 
+        // 826(12/19): 원드라이브 '온라인 전용' 파일은 고르면 그 파일 하나만 저절로 내려받아 미리보기를 띄운다(설정에서 끌 수 있음 · 기본 켜짐).
+        //   실패하면 안내 글은 그대로 두고 이유 한 줄만 덧붙임. 받는 동안 다른 파일을 고르면 그 읽기는 그만둔다.
+        internal static volatile bool AutoCloudFetch = true;
+        private string fetchedPath; private int fetchedTick;   // 방금 받았는데도 또 온라인 전용으로 보일 때 끝없이 되풀이하지 않게
+        private const long CloudFetchLimit = 100L * 1024 * 1024;
+#if KANKAN_TESTS
+        internal static readonly HashSet<string> TestCloud = new HashSet<string>(StringComparer.OrdinalIgnoreCase);       // 점검용: 온라인 전용인 척하는 파일
+        internal static readonly HashSet<string> TestCloudFail = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // 점검용: 내려받기에 일부러 실패할 파일
+        internal static int TestCloudTries;   // 점검용: 내려받기를 시도한 횟수
+#endif
+
+        private void StartCloudFetch(string path, int version)
+        {
+            if (direct == null || !direct.CloudOnly) return;
+            if (String.Equals(fetchedPath, path, StringComparison.OrdinalIgnoreCase) && Environment.TickCount - fetchedTick < 15000) return;
+            string summary = direct.Summary;
+            details.Text = L.F("{0}\n내려받는 중…", Path.GetFileName(path));
+            Arrange();
+            // 870: 내려받는 동안 불러오기 카드를 띄워 멈춘 것처럼 보이지 않게(15초 넘으면 쉬운 말 안내, 다 받으면 저절로 표시)
+            StartLoadingCard(path, L.T("클라우드에서 내려받는 중…"), true);
+            loadingWatchWhy = L.T("15초가 넘도록 아직 내려받는 중이에요. 다 받으면 저절로 보여 드려요. 원드라이브·구글 드라이브가 켜져 있는지 확인해 주세요.");
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                string problem;
+                try { problem = FetchOnlineFile(path, delegate { return version != generation; }); }
+                catch (Exception ex)
+                {   // 0x8007016A = 클라우드 파일 공급자(원드라이브)가 꺼져 있음
+                    problem = ex.HResult == unchecked((int)0x8007016A) ? L.T("원드라이브가 꺼져 있어요. 원드라이브를 켠 뒤 다시 골라 주세요") : ex.Message.Trim();
+                }
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        if (IsDisposed || version != generation) return;   // 다른 파일로 바뀜: 이 결과는 쓰지 않음
+                        StopLoadingCard();
+                        if (problem == null)
+                        {   // 받았으니 같은 파일을 다시 읽어 보여 줌
+                            fetchedPath = path; fetchedTick = Environment.TickCount;
+                            key = null;
+                            ShowFiles(new[] { path });
+                            return;
+                        }
+                        if (direct != null && direct.CloudOnly)
+                        {   // 실패: 안내 글은 그대로, 이유 한 줄만 덧붙임
+                            details.Text = summary + "\n" + L.F("이 파일은 아직 내려받지 못했어요 · {0}", problem);
+                            Arrange();
+                        }
+                    });
+                }
+                catch (InvalidOperationException) { }
+            });
+        }
+
+        // 뒤 스레드에서: 파일을 끝까지 읽어 원드라이브가 이 PC로 받게 한다. 문제가 있으면 쉬운 말 이유, 잘 받았으면 null.
+        private static string FetchOnlineFile(string path, Func<bool> cancelled)
+        {
+#if KANKAN_TESTS
+            if (TestCloud.Contains(path))
+            {
+                System.Threading.Interlocked.Increment(ref TestCloudTries);
+                System.Threading.Thread.Sleep(400);
+                if (TestCloudFail.Contains(path)) return "시험: 일부러 실패";
+                TestCloud.Remove(path);
+                return null;
+            }
+#endif
+            long length = new FileInfo(path).Length;
+            if (length > CloudFetchLimit) return L.F("파일이 커서({0} 넘음) 미리보기용으로는 받지 않아요. 두 번 눌러 열어 주세요", FormatSize(CloudFetchLimit));
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.SequentialScan))
+            {
+                byte[] buffer = new byte[1 << 20];
+                while (stream.Read(buffer, 0, buffer.Length) > 0)
+                    if (cancelled()) return L.T("다른 파일로 바꿔서 그만뒀어요");
+            }
+            if (((int)File.GetAttributes(path) & (0x400000 | 0x40000 | 0x1000)) != 0) return L.T("아직 이 PC에 내려받아지지 않았어요");
+            return null;
+        }
+
         // 볼 것(그림·글·Windows 화면)이 있으면 단추 줄 + 꼭 필요한 줄만, 없으면 안내 글. 이름·크기·날짜는 마우스 올림 설명으로.
         private void Arrange()
         {
@@ -9473,15 +10180,21 @@ namespace KanKan
             if (details.Visible)
                 details.Height = Math.Max(55, TextRenderer.MeasureText(all, details.Font, new Size(Math.Max(40, ClientSize.Width - Padding.Horizontal), 0), TextFormatFlags.WordBreak).Height + 6);
             string[] important = details.Visible ? new string[0] : all.Split('\n').Skip(1).Where(line =>
-                new[] { "※", L.T("메모: "), L.T("못했"), L.T("못 읽"), L.T("못 만"), L.T("여는 중"), L.T("그만뒀"), L.T("다시 시도") }.Any(mark => line.Contains(mark))).ToArray();
+                new[] { "※", L.T("메모: "), L.T("못했"), L.T("못 읽"), L.T("못 만"), L.T("여는 중"), L.T("받는 중"), L.T("그만뒀"), L.T("다시 시도") }.Any(mark => line.Contains(mark))).ToArray();
             note.Text = String.Join("\n", important);
             note.Height = Math.Min(2, important.Length) * (note.Font.Height + 2) + 4;
             note.Visible = important.Length > 0;
             bar.BackColor = BackColor;   // 스킨 칠하기가 Panel 바탕을 따로 칠해 띠가 보이지 않게
-            bar.Visible = media || direct != null && direct.PdfBytes != null && direct.PdfPages == 0 && !useWindowsThumbnail;
+            bool hasSpot = !enlargedWindow && SpotRequested != null;
+            bar.Visible = media || mediaPane.Visible || hasSpot || direct != null && direct.PdfBytes != null && direct.PdfPages == 0 && !useWindowsThumbnail;
             info.Text = info.AccessibleName = ShowInfo ? L.T("정보 숨기기") : L.T("정보 보이기");
             info.Width = CButton.WantWidth(info.Text, info.Font, null);
-            info.Visible = true;
+            info.Visible = media || mediaPane.Visible;
+            if (spotButton != null)
+            {
+                spotButton.Visible = hasSpot;
+                if (hasSpot) spotButton.Width = CButton.WantWidth(spotButton.Text, spotButton.Font, null);
+            }
             tips.SetToolTip(info, ShowInfo ? L.T("위의 제목과 파일 이름·크기·날짜를 숨길 때") : L.T("파일 이름·크기·날짜를 화면에 계속 보고 싶을 때"));
             string tip = media && !ShowInfo ? all : "";
             tips.SetToolTip(bar, tip);
@@ -9494,8 +10207,8 @@ namespace KanKan
         // 좁으면 윗줄 = 쪽 넘기기, 아랫줄 = 확대·큰 창·보기. 보기 단추는 자리가 있으면 글씨까지('그래도 보기'는 늘 글씨)
         private void FitBar()
         {
-            Control[] order = { pdfPrevious, pdfNavigation, pdfNext, pdfRetry, smaller, bigger, fit, drag, large, viewMode, info };
-            for (int i = 0; i < order.Length; i++) if (bar.Controls.GetChildIndex(order[i]) != i) bar.Controls.SetChildIndex(order[i], i);
+            Control[] order = { pdfPrevious, pdfNavigation, pdfNext, pdfRetry, smaller, bigger, fit, drag, large, viewMode, info, spotButton };
+            for (int i = 0; i < order.Length; i++) if (order[i] != null && bar.Controls.GetChildIndex(order[i]) != i) bar.Controls.SetChildIndex(order[i], i);
             int room = ClientSize.Width - Padding.Horizontal;
             Func<Control, int> wide = c => c.Visible ? c.Width + c.Margin.Horizontal : 0;
             int paging = order.Take(4).Sum(wide), tools = order.Skip(4).Take(5).Sum(wide) + wide(info);
@@ -9580,7 +10293,7 @@ namespace KanKan
             else if (text.Visible)
             {
                 bool wasEnlarged = text.IsEnlarged;
-                text.ZoomFactor = (float)Math.Max(0.25, Math.Min(5.0, text.ZoomFactor * Math.Pow(1.2, delta / 120.0)));
+                text.ZoomFactor = (float)Math.Max(0.25, Math.Min(8.0, text.ZoomFactor * Math.Pow(1.2, delta / 120.0)));
                 if (!text.IsEnlarged) text.SelectWhileZoomed = false;
                 if (wasEnlarged != text.IsEnlarged) ShowZoomHelp(false);
                 ShowZoomBadge(text.ZoomFactor);
@@ -9823,6 +10536,7 @@ namespace KanKan
                 if (!bounds.IsEmpty)
                 {
                     e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    e.Graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;   // 12/18 항목 747: 크게 늘릴 때 가장자리가 반 칸 밀려 번지는 것 막기
                     e.Graphics.DrawImage(Image, bounds);
                 }
             }
@@ -10022,8 +10736,32 @@ namespace KanKan
             return size + " B";
         }
 
-        private static readonly HashSet<string> ImageTypes = new HashSet<string>(new[] { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".tif", ".tiff" }, StringComparer.OrdinalIgnoreCase);
-        private static readonly HashSet<string> TextTypes = new HashSet<string>(new[] { ".txt", ".md", ".log", ".csv", ".tsv", ".json", ".xml", ".yaml", ".yml", ".ini", ".cs", ".ps1", ".py", ".js", ".ts", ".html", ".css", ".sql" }, StringComparer.OrdinalIgnoreCase);
+        private static readonly HashSet<string> ImageTypes = new HashSet<string>(new[] { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".tif", ".tiff", ".webp", ".heic", ".heif", ".avif" }, StringComparer.OrdinalIgnoreCase);
+        private static readonly HashSet<string> TextTypes = new HashSet<string>(new[] { ".txt", ".md", ".log", ".csv", ".tsv", ".json", ".jsonl", ".xml", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".svg", ".cs", ".ps1", ".py", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".vue", ".svelte", ".html", ".htm", ".css", ".scss", ".sql", ".bat", ".cmd", ".sh", ".java", ".kt", ".go", ".rs", ".c", ".h", ".cpp", ".hpp", ".php", ".rb", ".reg", ".vbs", ".ahk", ".props", ".targets", ".csproj", ".sln" }, StringComparer.OrdinalIgnoreCase);
+        private static readonly HashSet<string> VideoTypes = new HashSet<string>(new[] { ".mp4", ".mov", ".mkv", ".avi", ".wmv", ".webm", ".m4v", ".mpg", ".mpeg", ".3gp", ".flv" }, StringComparer.OrdinalIgnoreCase);
+        private static readonly HashSet<string> AudioTypes = new HashSet<string>(new[] { ".mp3", ".wav", ".m4a", ".flac", ".wma", ".aac", ".ogg", ".opus" }, StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, string> UnsupportedReasons = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { ".7z", "7z 압축 파일은 별도 압축 프로그램이 필요해요." },
+            { ".rar", "RAR 압축 파일은 별도 압축 프로그램이 필요해요." },
+            { ".gz", "GZ 압축 파일은 압축을 풀어야 내용을 볼 수 있어요." },
+            { ".bz2", "BZ2 압축 파일은 압축을 풀어야 내용을 볼 수 있어요." },
+            { ".xz", "XZ 압축 파일은 압축을 풀어야 내용을 볼 수 있어요." },
+            { ".cab", "CAB 설치 압축 파일은 미리보기를 지원하지 않아요." },
+            { ".iso", "디스크 이미지(ISO) 파일은 미리보기를 지원하지 않아요." },
+            { ".exe", "실행 프로그램(.exe)은 안전을 위해 미리보기하지 않아요." },
+            { ".msi", "설치 프로그램(.msi)은 안전을 위해 미리보기하지 않아요." },
+            { ".dll", "프로그램 부품(.dll)은 글로 볼 수 없는 파일이에요." },
+            { ".sys", "시스템 파일(.sys)은 미리보기를 지원하지 않아요." },
+            { ".psd", "포토샵(.psd) 전용 파일은 전용 프로그램에서 열어 보세요." },
+            { ".ai", "일러스트레이터(.ai) 전용 파일은 전용 프로그램에서 열어 보세요." },
+            { ".dwg", "캐드 도면(.dwg)은 전용 뷰어에서 열어 보세요." },
+            { ".dxf", "캐드 도면(.dxf)은 전용 뷰어에서 열어 보세요." },
+            { ".ttf", "글꼴 파일은 도구 → [글꼴 크게 미리보기…]에서 볼 수 있어요." },
+            { ".otf", "글꼴 파일은 도구 → [글꼴 크게 미리보기…]에서 볼 수 있어요." },
+            { ".woff", "웹 글꼴 파일은 미리보기를 지원하지 않아요." },
+            { ".woff2", "웹 글꼴 파일은 미리보기를 지원하지 않아요." }
+        };
 
         private void SetViewLink(string label, string explanation)
         {
@@ -10039,7 +10777,7 @@ namespace KanKan
         private void EnsureDockOrder()
         {
             if (cleanedUp) return;
-            Control[] order = { docHost, picture, text, note, bar, details, title };
+            Control[] order = { mediaPane, docHost, picture, text, note, bar, details, title };
             foreach (Control child in order) if (child == null || child.Parent != this) return;   // 자식이 이미 빠졌으면 순서를 만질 것이 없음
             int start = zoomBadge != null && Controls.Contains(zoomBadge) ? 1 : 0;
             bool wrong = false;
@@ -10048,6 +10786,7 @@ namespace KanKan
             SuspendLayout();
             for (int i = 0; i < order.Length; i++) Controls.SetChildIndex(order[i], start + i);
             if (start == 1) Controls.SetChildIndex(zoomBadge, 0);
+            if (loadingOverlay.Visible) loadingOverlay.BringToFront();
             ResumeLayout(true);
         }
 
@@ -10067,6 +10806,7 @@ namespace KanKan
                 catch (InvalidOperationException) { preview.Dispose(); }
             });
             if (opening == null) { OriginalFailed(path, version, null); return; }
+            StartLoadingCard(path, "Windows 문서 화면을 여는 중…", true);
             details.Text = L.F("{0}\nWindows 문서 화면을 여는 중… (큰 파일은 몇 초 걸려요)", details.Text.TrimEnd());
             openTimer.Stop(); openTimer.Start();
         }
@@ -10092,6 +10832,7 @@ namespace KanKan
             opening = null;
             openTimer.Stop();
             if (version != generation || IsDisposed) { preview.Dispose(); return; }
+            StopLoadingCard();
             if (!ok) { preview.Dispose(); OriginalFailed(path, version, null); return; }
             document = preview;
             Form owner = FindForm();
@@ -10129,6 +10870,8 @@ namespace KanKan
 
         private void ShowOriginal()
         {
+            StopLoadingCard();
+            mediaPane.StopAndUnload();
             directMode = false;
             picture.Hide();
             text.Hide();
@@ -10149,7 +10892,22 @@ namespace KanKan
 
         private void ShowDirect(bool refreshContent = true)
         {
+            StopLoadingCard();
             docHost.Hide();
+            if (direct != null && (direct.IsVideo || direct.IsAudio) && !String.IsNullOrEmpty(direct.MediaPath))
+            {
+                picture.Hide();
+                text.Hide();
+                HideZoomButtons();
+                HidePdfButtons();
+                viewMode.Hide();
+                if (refreshContent) mediaPane.LoadMedia(direct.MediaPath, direct.IsVideo, direct.Thumb as Bitmap);
+                details.Text = direct.Summary;
+                EnsureDockOrder();
+                Arrange();
+                return;
+            }
+            mediaPane.StopAndUnload();
             if (document == null && direct != null && direct.BigSkip && direct.OriginalPossible)
             {
                 SetViewLink(L.T("그래도 보기"), L.T("파일이 커서 건너뛴 Windows 문서 화면을 열어요(몇 초 걸릴 수 있어요)"));
@@ -10186,9 +10944,11 @@ namespace KanKan
                 if (text.Visible && TextZoom != 1f) text.ZoomFactor = TextZoom;
                 if (picture.Visible || text.Visible) ShowZoomHelp(picture.Visible);
                 else HideZoomButtons();
+                ShowZipRows(useWindowsThumbnail ? null : direct);
             }
             details.Text = useWindowsThumbnail ? L.F("{0}\nWindows가 제공한 미리보기 그림", Path.GetFileName(key))
                 : direct.Summary;
+            MaybeStartPages();
             UpdatePdfNavigation();
             EnsureDockOrder();
             Arrange();
@@ -10196,11 +10956,14 @@ namespace KanKan
 
         private void UpdatePdfNavigation()
         {
+            if (SheetMode && !useWindowsThumbnail) { UpdateSheetNavigation(); return; }
+            if (direct != null && direct.PdfBytes == null && !useWindowsThumbnail && HwpPagesBusy) { UpdateHwpBusyNavigation(); return; }
             if (direct == null || direct.PdfBytes == null || useWindowsThumbnail)
             {
                 HidePdfButtons();
                 return;
             }
+            PagingTips(L.T("이전 쪽"), L.T("다음 쪽"));
             bool pages = direct.PdfPages != 0;
             pdfNavigation.Text = pages ? L.F("{0} / {1}쪽", pdfPage + 1, direct.PdfPages) : pdfBusy ? L.T("PDF 그림을 불러오는 중…") : L.T("PDF 그림 못 만듦");
             pdfNavigation.Size = new Size(TextRenderer.MeasureText(pdfNavigation.Text, pdfNavigation.Font).Width + 6, pdfPrevious.Height);
@@ -10229,8 +10992,9 @@ namespace KanKan
             details.Text = L.F("{0}\n{1}쪽을 불러오는 중…", Path.GetFileName(key), (page + 1));
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
-                uint total;
-                Image image = RenderPdfWithLimit(bytes, page, out total);
+                uint total; bool gaveUp;
+                // v1.9.8(PdfRetry 개선): 쪽 넘기기·다시 시도는 사람이 누른 일 → 2초 대신 25초까지 기다림
+                Image image = RenderPdfWithLimit(bytes, page, out total, out gaveUp, PdfPatientMs);
                 try
                 {
                     BeginInvoke((MethodInvoker)delegate
@@ -10250,7 +11014,8 @@ namespace KanKan
                         if (document == null || directMode)
                         {
                             ShowDirect(image != null);
-                            if (image == null) details.Text += L.T("\n쪽을 읽지 못했어요. 다시 시도할 수 있어요.");
+                            if (image == null) details.Text += gaveUp ? L.T("\n쪽 그림이 25초 안에 안 끝났어요(그림이 아주 많은 쪽). 다시 시도하거나 파일을 열어 보세요.")
+                                : L.T("\n쪽을 읽지 못했어요. PDF 안쪽 일부가 망가졌을 수 있어요. 다시 시도할 수 있어요.");
                         }
                     });
                 }
@@ -10262,13 +11027,17 @@ namespace KanKan
 
         private void ShowBlank()
         {
+            StopLoadingCard();
             blank = true;
+            RaiseFileChanged();
             details.Text = "";
             Arrange();
         }
 
         private void ClearMedia()
         {
+            StopLoadingCard();
+            mediaPane.StopAndUnload();
             picture.Image = null;
             if (direct != null && direct.Thumb != null) direct.Thumb.Dispose();
             if (windowsThumbnail != null) windowsThumbnail.Dispose();
@@ -10295,7 +11064,7 @@ namespace KanKan
         }
 
         // 설정이 바뀌면 다음 갱신 때 같은 파일도 다시 그린다.
-        public void Reload() { key = null; generation++; ClearMedia(); }
+        public void Reload() { key = null; generation++; ClearMedia(); RaiseFileChanged(); }
 
         public void ShowFiles(string[] paths)
         {
@@ -10311,6 +11080,7 @@ namespace KanKan
                 lock (deadRoots) deadRoots.Remove(SlowGuard.RootOf(path));
             }
             ClearMedia();
+            RaiseFileChanged();
             if (paths.Length != 1 || !IsFilePath(path))
             {
                 details.Text = paths.Length > 1 ? L.F("{0}개 선택됨 · 하나만 선택하면 미리 볼 수 있어요.", paths.Length)
@@ -10322,6 +11092,13 @@ namespace KanKan
             bool system = SlowGuard.IsSystemPath(path);
             // 12/8: 폴더는 아무것도 보여 주지 않음. C: 폴더는 바로 비우고(깜박임 없이), 그 밖은 뒤에서 읽고 비움.
             if (system && Directory.Exists(path)) { ShowBlank(); return; }
+            string extNow = Path.GetExtension(path).ToLowerInvariant();
+            bool immediateLoad = OfficeTypes.Contains(extNow) || PackageDocuments.Contains(extNow) || extNow == ".pdf";
+            if (!immediateLoad && system)
+            {
+                try { if (new FileInfo(path).Length > 1024 * 1024) immediateLoad = true; } catch { }
+            }
+            StartLoadingCard(path, "미리보기를 불러오는 중…", immediateLoad);
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
                 if (version != generation) return;   // 기다리는 사이 다른 파일로 바뀌었으면 읽지도 않음
@@ -10355,6 +11132,7 @@ namespace KanKan
                         if (wantOriginal && TooBigForOriginal(extension, data.Length)) { MarkBigSkip(data, extension); wantOriginal = false; }
                         if (wantOriginal) StartOriginal(path, version);
                         else ShowDirect();
+                        if (data.CloudOnly && AutoCloudFetch) StartCloudFetch(path, version);   // 826: 온라인 전용은 고른 이 파일만 저절로 내려받아 다시 읽음
                     });
                 }
                 catch (InvalidOperationException) { if (data.Thumb != null) data.Thumb.Dispose(); }
@@ -10778,7 +11556,7 @@ namespace KanKan
         }
 
         // 12/7: Unreadable = 문서인데 칸칸이 내용을 못 읽어 쉬운 안내만 보여 줌 · OriginalPossible = Windows 문서 화면(원래 보기)을 열어 볼 수 있음 · Sheet = 엑셀 표 그림(왼쪽 위 기준)
-        private sealed class PreviewData { public string Summary; public string Body; public Image Thumb; public bool Failed; public bool Hex; public uint PdfPages; public byte[] PdfBytes; public string PdfSummary; public bool Unreadable; public bool OriginalPossible; public bool Sheet; public bool NoteFirst; public bool BigSkip; public bool Folder; public long Length = -1; }
+        private sealed class PreviewData { public string Summary; public string Body; public Image Thumb; public bool Failed; public bool Hex; public uint PdfPages; public byte[] PdfBytes; public string PdfSummary; public bool Unreadable; public bool OriginalPossible; public bool Sheet; public bool NoteFirst; public bool BigSkip; public bool CloudOnly; public bool Folder; public long Length = -1; public string MediaPath; public bool IsVideo; public bool IsAudio; public string[] SheetNames; public int SheetIndex; public string SheetPath; public List<KeyValuePair<string, long>> ZipRows; public long ZipMore; }
 
         // 칸칸이 직접 읽은 내용(그림·글)이 있으면 그걸 먼저 보여 준다(휠 확대·끌기가 되는 쪽).
         // 큰 문서 기준: 엑셀은 Windows 처리기가 특히 무거워 8MB(칸칸이 직접 읽는 한도와 같음), PDF는 40MB(칸칸이 그리는 한도), 그 밖 문서는 20MB
@@ -10804,11 +11582,13 @@ namespace KanKan
 
         private static bool HasOwnContent(PreviewData d)
         {
-            return d != null && !d.Failed && !d.Hex && !d.Unreadable && (d.Thumb != null || d.Body != null);
+            return d != null && !d.Failed && !d.Hex && !d.Unreadable && (d.Thumb != null || d.Body != null || d.IsVideo || d.IsAudio);
         }
 
         private const int SlowReadLimitMs = 3000;          // USB·외장·네트워크 읽기 제한 시간(넘으면 스트림을 닫음)
+        private const int FarReadLimitMs = 12000;          // 870: 공유 폴더·G: 같은 네트워크/클라우드 드라이브(불러오기 카드 15초 안내보다 짧게)
         private const long SlowImageBytes = 4L * 1024 * 1024;
+        private const long SlowPdfBytes = 20L * 1024 * 1024;   // 870: 공유 폴더·G:의 PDF도 20MB까지는 그림으로
         private const long LocalImageBytes = 12L * 1024 * 1024;
 
         // Use this only on the preview read thread. Network and other external drives keep the smaller budget.
@@ -10913,11 +11693,19 @@ namespace KanKan
             reader.IsBackground = true;
             reader.Name = "preview-slow";
             reader.Start();
-            long deadline = Environment.TickCount + SlowReadLimitMs;
-            bool timedOut = false;
+            // 870: 공유 폴더(\\…)·G: 같은 네트워크/클라우드 드라이브는 받는 데 시간이 더 걸려 12초까지 기다림(USB는 그대로 3초)
+            bool farDrive = !IsRemovablePreviewPath(path);
+            long started = Environment.TickCount;
+            long deadline = started + (farDrive ? FarReadLimitMs : SlowReadLimitMs);
+            bool timedOut = false, staged = false;
             while (!reader.Join(50))
             {
                 if (Environment.TickCount - deadline >= 0) { timedOut = true; break; }
+                if (farDrive && !staged && Environment.TickCount - started > 1500)
+                {
+                    staged = true;
+                    PostStage(version, root.StartsWith(@"\\", StringComparison.Ordinal) ? L.T("공유 폴더에서 받는 중…") : L.T("클라우드·외장 드라이브에서 받는 중…"));
+                }
                 if (version != generation) break;   // 다른 파일로 바뀜: 바로 스트림 닫기
             }
             lock (job)
@@ -10929,6 +11717,12 @@ namespace KanKan
             if (!timedOut) return null;   // 선택이 바뀌어 그만둠
             lock (deadRoots) { deadRoots[root] = Environment.TickCount; }
             return new PreviewData { Summary = L.F("{0}\n못 읽었어요 · 시간이 너무 오래 걸려요 (다시 고르면 다시 시도)", name), Failed = true };
+        }
+
+        private void PostStage(int version, string stage)
+        {
+            try { BeginInvoke((MethodInvoker)delegate { if (version == generation && !IsDisposed) { loadingPendingStage = stage; loadingOverlay.SetStage(stage); } }); }
+            catch (InvalidOperationException) { }
         }
 
         private void PostStatus(int version, string message)
@@ -10996,6 +11790,8 @@ namespace KanKan
         private const int ArchiveLimit = 8 * 1024 * 1024;
         private const int PdfLimit = 40 * 1024 * 1024;   // 12/7: 스캔한 PDF는 금방 8MB를 넘음 → 이 PC 디스크의 PDF는 40MB까지 그림으로
         private const int XmlLimit = 96 * 1024;
+        private const int HwpLimit = 40 * 1024 * 1024;   // 12/16: 사진이 든 한글 문서는 금방 8MB를 넘음 → 이 PC 디스크의 hwp·hwpx는 40MB까지 읽음
+        private static bool IsHangul(string extension) { return extension == ".hwp" || extension == ".hwpx"; }
 
         // Check the actual central directory before allowing ZipArchive to allocate entries.
         private static bool IsBoundedZip(byte[] bytes)
@@ -11085,9 +11881,9 @@ namespace KanKan
         }
 
         // byContent = 확장자는 문서(.hwp 등)인데 앞 바이트가 zip이라 내용으로 판단하는 경우(12/7)
-        private static bool TryPackage(string path, FileInfo file, string extension, SlowRead job, PreviewData result, bool byContent = false)
+        private static bool TryPackage(string path, FileInfo file, string extension, SlowRead job, PreviewData result, bool byContent = false, int sheet = -1)
         {
-            long limit = job == null ? ArchiveLimit : SlowImageBytes;
+            long limit = job != null ? SlowImageBytes : IsHangul(extension) ? HwpLimit : ArchiveLimit;
             if (file.Length > limit) return false;
             bool more;
             byte[] bytes = ReadHead(path, limit, job, out more);
@@ -11108,7 +11904,7 @@ namespace KanKan
                         : zip.GetEntry("ppt/presentation.xml") != null ? L.T("pptx(파워포인트)") : null;
                 }
                 // 12/7: 엑셀은 첫 시트를 표 그림으로(왼쪽 위부터 · 휠 확대·끌기 됨)
-                if (document && zip.GetEntry("xl/workbook.xml") != null && TrySheetPicture(zip, result))
+                if (document && zip.GetEntry("xl/workbook.xml") != null && TrySheetPicture(zip, result, sheet))
                 {
                     if (byContent) result.Summary += L.F("\n※ 이름은 {0}지만 실제로는 xlsx(엑셀) 방식이에요.", extension);
                     return true;
@@ -11139,7 +11935,11 @@ namespace KanKan
                     if (examined < 6 && body.Length < PreviewCharacters && IsDocumentPart(entry.FullName))
                     {
                         examined++;
-                        try { AppendDocumentText(ReadZipPart(entry, XmlLimit), body, entry.FullName.StartsWith("xl/worksheets/", StringComparison.Ordinal)); }
+                        try
+                        {
+                            if (ParagraphPart(entry.FullName)) AppendParagraphText(ReadZipPart(entry, XmlLimit), body);
+                            else AppendDocumentText(ReadZipPart(entry, XmlLimit), body, entry.FullName.StartsWith("xl/worksheets/", StringComparison.Ordinal));
+                        }
                         catch (System.Xml.XmlException) { }
                         catch (IOException) { }
                     }
@@ -11173,7 +11973,7 @@ namespace KanKan
             return true;
         }
 
-        // ── 12/7 엑셀 첫 시트를 표 그림으로(사용자: 표의 일부 열만 크게 잘려 보임) ──
+        // ── 12/7 엑셀 첫 시트를 표 그림으로(표 문서가 D·E·F 열만 크게 잘려 보임) ──
         // 첫 번째 보이는 시트의 A1부터 최대 SheetRows행 · SheetCols열을 엑셀처럼 칸·줄 번호와 함께 그린다. 값만(수식·서식·날짜 형식은 생략).
         private const int SheetRows = 60, SheetCols = 16, SheetMaxWidth = 2400, SheetPartLimit = 4 * 1024 * 1024;
 
@@ -11207,7 +12007,7 @@ namespace KanKan
             return Math.Abs(value) >= 10000 ? value.ToString("#,##0.######") : value.ToString("0.######");
         }
 
-        private static bool TrySheetPicture(System.IO.Compression.ZipArchive zip, PreviewData result)
+        private static bool TrySheetPicture(System.IO.Compression.ZipArchive zip, PreviewData result, int want = -1)
         {
             try
             {
@@ -11227,6 +12027,7 @@ namespace KanKan
                                 targets[xml.GetAttribute("Id")] = xml.GetAttribute("Target") ?? "";
                 int pick = sheets.FindIndex(s => s[2] != "hidden" && s[2] != "veryHidden");
                 if (pick < 0) pick = 0;
+                if (want >= 0 && want < sheets.Count) pick = want;   // v1.9.8: 미리보기 위 [◀ 시트 ▶]로 고른 시트
                 string target;
                 if (!targets.TryGetValue(sheets[pick][1], out target)) target = "worksheets/sheet" + (pick + 1) + ".xml";
                 target = target.StartsWith("/", StringComparison.Ordinal) ? target.Substring(1) : "xl/" + target;
@@ -11413,7 +12214,9 @@ namespace KanKan
                         for (int c = merge.X; c < merge.Right && c <= lastCol; c++)
                             if (r != merge.Y || c != merge.X) covered.Add((long)r << 16 | (uint)c);
 
-                var bitmap = new Bitmap(imageWidth, imageHeight);
+                // 12/18 항목 747: 800%까지 확대해도 안 깨지게 표 그림을 2~3배 촘촘하게 그림(보이는 모양·맞춤 크기는 그대로)
+                int sharp = Math.Max(imageWidth, imageHeight) <= 1600 ? 3 : (Math.Max(imageWidth, imageHeight) <= 2400 ? 2 : 1);
+                var bitmap = new Bitmap(imageWidth * sharp, imageHeight * sharp);
                 using (Graphics g = Graphics.FromImage(bitmap))
                 using (var font = new Font("Malgun Gothic", 9f, GraphicsUnit.Point))
                 using (var grid = new Pen(Color.FromArgb(218, 220, 224)))
@@ -11421,7 +12224,8 @@ namespace KanKan
                 using (var headerText = new SolidBrush(Color.FromArgb(96, 100, 108)))
                 {
                     g.Clear(Color.White);
-                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                    g.ScaleTransform(sharp, sharp);
+                    g.TextRenderingHint = sharp > 1 ? System.Drawing.Text.TextRenderingHint.AntiAlias : System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
                     g.FillRectangle(headerBrush, 0, 0, imageWidth, headerHeight);
                     g.FillRectangle(headerBrush, 0, 0, headerWidth, imageHeight);
                     var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.None, FormatFlags = StringFormatFlags.NoWrap };
@@ -11459,6 +12263,8 @@ namespace KanKan
                 }
                 result.Thumb = bitmap;
                 result.Sheet = true;
+                result.SheetNames = sheets.Select(x => x[0]).ToArray();
+                result.SheetIndex = pick;
                 result.Summary += L.F("\n엑셀 표 그림 · 시트 '{0}' ({1}/{2}번째 시트)\nA1부터 {3}{4}까지{5} · 값만(수식·서식 생략)", sheets[pick][0], (pick + 1), sheets.Count, ColumnName(lastCol), maxRow, (moreRows || moreCols ? L.T(" · 나머지는 엑셀에서") : ""));
                 return true;
             }
@@ -11662,7 +12468,7 @@ namespace KanKan
                         string body = Encoding.Unicode.GetString(textBytes, 0, textBytes.Length & ~1).Trim('\0', '\ufeff', '\r', '\n', ' ');
                         if (body.Length > 0 && body.IndexOf('\0') < 0)
                         {
-                            result.Body = BreakLongLines(body);
+                            result.Body = BreakLongLines(Merge10.HwpRows(body));
                             result.Summary += L.F("\n한글 문서에 저장된 미리보기 글(앞부분) · 서식은 생략{0}", misnamed);
                             return true;
                         }
@@ -11684,6 +12490,17 @@ namespace KanKan
                     byte[] header = ReadStoredPart(storage, "FileHeader", 256);
                     if (header == null || header.Length < 40 || Encoding.ASCII.GetString(header, 0, 17) != "HWP Document File") return false;
                     bool locked = (header[36] & 0x02) != 0;
+                    // 12/16: 미리보기 글·그림이 없어도 본문 글은 읽을 수 있음(문서 안 글 찾기와 같은 함수)
+                    var whole = new StringBuilder();
+                    if (!locked) HwpText(bytes, whole, () => false);
+                    if (whole.ToString().Trim().Length > 0)
+                    {
+                        int shown = Math.Min(whole.Length, PreviewCharacters);
+                        if (Char.IsHighSurrogate(whole[shown - 1])) shown--;
+                        result.Body = BreakLongLines(whole.ToString(0, shown));
+                        result.Summary += L.T("\n문서 안의 글 일부 · 서식과 배치는 생략") + misnamed;
+                        return true;
+                    }
                     result.Unreadable = true;
                     result.Summary += L.F("\n한글 문서(hwp 5.0) · {0}{1}", (locked ? L.T("암호가 걸려 있어요") : L.T("저장된 미리보기가 없어요")), misnamed);
                     result.Body = L.F("한글 문서(hwp 5.0)는 맞지만 칸칸이 보여 줄 미리보기 글·그림이 들어 있지 않아요.\r\n\r\n{0}파일을 두 번 누르면 한글에서 열어 볼 수 있어요.", (locked ? L.T("이 문서에는 암호가 걸려 있어요. 한글에서 암호를 넣어야 열려요.\r\n") : L.T("한글에서 '미리 보기 이미지 저장'을 끄고 저장한 문서일 수 있어요.\r\n")));
@@ -11751,7 +12568,7 @@ namespace KanKan
                         double width = Convert.ToDouble(size.GetType().GetProperty("Width").GetValue(size, null));
                         double height = Convert.ToDouble(size.GetType().GetProperty("Height").GetValue(size, null));
                         if (!(width > 0 && height > 0) || Double.IsInfinity(width) || Double.IsInfinity(height)) return null;
-                        double scale = 1280 / Math.Max(width, height);
+                        double scale = 1920 / Math.Max(width, height);   // 12/18 항목 747: 800%까지 확대해도 덜 흐리게(그림 줄이는 한계 960→1920)
                         object options = Activator.CreateInstance(optionsType);
                         optionsType.GetProperty("DestinationWidth").SetValue(options, (uint)Math.Max(1, width * scale), null);
                         optionsType.GetProperty("DestinationHeight").SetValue(options, (uint)Math.Max(1, height * scale), null);
@@ -11760,7 +12577,7 @@ namespace KanKan
                         var convertRender = tasks.First(method => !method.IsGenericMethod && method.GetParameters()[0].ParameterType.Name == "IAsyncAction");
                         var renderTask = (System.Threading.Tasks.Task)convertRender.Invoke(null, new[] { rendering, (object)cancel });
                         renderTask.GetAwaiter().GetResult();
-                        return output.Length <= ArchiveLimit ? DecodePicture(output.ToArray(), 2000000L) : null;
+                        return output.Length <= ArchiveLimit ? DecodePicture(output.ToArray(), 4000000L, 1920) : null;
                     }
                 }
             }
@@ -11791,7 +12608,7 @@ namespace KanKan
         // gaveUp = 다른 PDF를 그리는 중이었거나 2초가 지나 기다림을 멈춤(다시 하면 될 수 있음)
         private static Image RenderPdfWithLimit(byte[] bytes, uint index, out uint pages) { bool gaveUp; return RenderPdfWithLimit(bytes, index, out pages, out gaveUp); }
 
-        private static Image RenderPdfWithLimit(byte[] bytes, uint index, out uint pages, out bool gaveUp)
+        private static Image RenderPdfWithLimit(byte[] bytes, uint index, out uint pages, out bool gaveUp, int waitMs = 2000)
         {
             pages = 0; gaveUp = true;
             if (System.Threading.Volatile.Read(ref pdfAbandoned) >= MaxAbandonedPdf) return null;   // 멎은 그리기가 이미 쌓임
@@ -11821,7 +12638,7 @@ namespace KanKan
                 throw;
             }
 
-            if (!attempt.Wait(2000))
+            if (!attempt.Wait(waitMs))
             {
                 try { cancel.Cancel(); } catch (AggregateException) { }   // 취소를 요청하고
                 if (System.Threading.Interlocked.CompareExchange(ref turn.State, 1, 0) == 0) System.Threading.Interlocked.Increment(ref pdfAbandoned);
@@ -11937,14 +12754,26 @@ namespace KanKan
             try
             {
                 FileAttributes attrs = File.GetAttributes(path);
+#if KANKAN_TESTS
+                if (TestCloud.Contains(path)) attrs |= (FileAttributes)0x400000;   // 점검용: 온라인 전용 파일 흉내
+#endif
                 if ((attrs & FileAttributes.Directory) != 0) { result.Folder = true; return result; }   // 폴더는 빈 칸(안을 읽지 않음)
                 // 12/7: 원드라이브 '온라인 전용'(이 PC에 내용 없음) → 미리보기 때문에 내려받지 않고 쉬운 설명만
                 if (((int)attrs & (0x400000 | 0x40000 | 0x1000)) != 0)
                 {
-                    result.Summary += L.T("\n원드라이브 '온라인 전용' 파일 · 내려받지 않음");
                     result.Unreadable = true;
                     result.NoteFirst = true;
-                    result.Body = L.T("이 파일은 원드라이브 '온라인 전용'이라 이 PC에 내용이 아직 없어요.\r\n\r\n미리보기 때문에 인터넷에서 내려받지는 않아요.\r\n파일을 두 번 누르면 내려받은 뒤 열려요.\r\n(원드라이브에서 '이 디바이스에 항상 유지'를 고르면 다음부터 미리보기가 돼요.)");
+                    result.CloudOnly = true;
+                    if (AutoCloudFetch)
+                    {   // 826: 고르면 이 파일 하나만 저절로 내려받아 미리보기를 띄움(받지 못하면 이 안내가 그대로 남음)
+                        result.Summary += L.T("\n원드라이브 '온라인 전용' 파일 · 이 PC에 내용 없음");
+                        result.Body = L.T("이 파일은 원드라이브 '온라인 전용'이라 이 PC에 내용이 아직 없어요.\r\n\r\n미리보기를 위해 고른 이 파일 하나만 저절로 내려받아요.\r\n(설정 > 미리보기에서 끌 수 있어요. 끄면 두 번 눌러 열 때 내려받아요.)");
+                    }
+                    else
+                    {
+                        result.Summary += L.T("\n원드라이브 '온라인 전용' 파일 · 내려받지 않음");
+                        result.Body = L.T("이 파일은 원드라이브 '온라인 전용'이라 이 PC에 내용이 아직 없어요.\r\n\r\n미리보기 때문에 인터넷에서 내려받지는 않아요.\r\n파일을 두 번 누르면 내려받은 뒤 열려요.\r\n(원드라이브에서 '이 디바이스에 항상 유지'를 고르면 다음부터 미리보기가 돼요.)");
+                    }
                     return result;
                 }
                 if ((attrs & (FileAttributes.ReparsePoint | FileAttributes.Offline)) != 0)
@@ -11965,7 +12794,7 @@ namespace KanKan
                     // 12/7: 확장자보다 파일 앞 바이트를 믿는다(.hwp인데 실제로는 zip(hwpx·압축)인 파일 등).
                     string kindLabel;
                     string kind = DocumentKind(ReadHead(path, 32, job, out more), out kindLabel);
-                    long documentLimit = slow ? SlowImageBytes : ArchiveLimit;
+                    long documentLimit = slow ? SlowImageBytes : IsHangul(extension) ? HwpLimit : ArchiveLimit;
                     if (kind == "ole" && (extension == ".hwp" || extension == ".hwpx") && file.Length <= documentLimit)
                     {
                         byte[] document = ReadHead(path, documentLimit, job, out more);
@@ -11996,6 +12825,10 @@ namespace KanKan
                         catch (System.Runtime.InteropServices.ExternalException) { }
                         catch (OutOfMemoryException) { } // GDI+ also uses this for invalid images.
                     }
+                    if (result.Thumb == null && !slow && (extension == ".webp" || extension == ".heic" || extension == ".heif" || extension == ".avif"))
+                    {
+                        try { result.Thumb = ShellThumbs.LoadSync(path, 512); } catch { }
+                    }
                     if (result.Thumb != null)
                     {
                         Size original = result.Thumb.Tag is Size ? (Size)result.Thumb.Tag : result.Thumb.Size;
@@ -12011,7 +12844,9 @@ namespace KanKan
                 }
 
                 string pdfProblem = null;   // 12/7: PDF를 못 그렸을 때 쉬운 말 이유(16진수 대신)
-                if (extension == ".pdf" && !slow && DocumentPreview && file.Length <= PdfLimit)
+                // 870: 공유 폴더(\\…)·G: 같은 먼 드라이브의 PDF도 20MB까지는 그림으로(전에는 느린 곳이면 글 안내만 → 'PDF를 그리지 못했어요')
+                bool farPdf = slow && file.Length <= SlowPdfBytes && !IsRemovablePreviewPath(path);
+                if (extension == ".pdf" && (!slow || farPdf) && DocumentPreview && file.Length <= PdfLimit)
                 {
                     byte[] pdfBytes = ReadHead(path, PdfLimit, job, out more);
                     if (!more && PdfStart(pdfBytes) >= 0)
@@ -12048,7 +12883,9 @@ namespace KanKan
                     }
                 }
 
-                bool mediaFile = MediaTypes.Contains(extension);
+                bool isVideo = VideoTypes.Contains(extension);
+                bool isAudio = AudioTypes.Contains(extension);
+                bool mediaFile = isVideo || isAudio || MediaTypes.Contains(extension);
                 byte[] head = ReadHead(path, mediaFile || extension == ".tar" ? 256 * 1024 : 48000, job, out more);
                 if (extension == ".tar")
                 {
@@ -12058,6 +12895,18 @@ namespace KanKan
                         result.Summary += L.T("\nTAR 앞부분의 이름 · 파일을 풀지 않았어요");
                         return result;
                     }
+                }
+                if (isVideo || isAudio)
+                {
+                    if (isVideo && !slow)
+                    {
+                        try { result.Thumb = ShellThumbs.LoadSync(path, 512); } catch { }
+                    }
+                    result.MediaPath = path;
+                    result.IsVideo = isVideo;
+                    result.IsAudio = isAudio;
+                    result.Summary += isVideo ? "\n동영상 미리보기 · [▶ 재생]으로 재생/멈춤" : "\n소리 파일 미리보기 · [▶ 재생]으로 듣기";
+                    return result;
                 }
                 if (mediaFile && head.Length != 0)
                 {
@@ -12084,7 +12933,8 @@ namespace KanKan
                     result.Summary += "\n" + (result.PdfBytes != null ? L.T("PDF 그림을 아직 못 만들었어요") : L.T("PDF를 그리지 못했어요"));
                     result.Body = UnreadableNote(file, kindLabel, pdfProblem
                         ?? (!DocumentPreview ? L.T("설정의 'Windows 문서 화면과 칸칸 문서 미리보기'가 꺼져 있어요.")
-                        : slow ? L.T("USB·외장·네트워크 같은 느린 곳의 PDF는 그림으로 그리지 않아요.")
+                        : slow && !farPdf && !IsRemovablePreviewPath(path) ? L.F("공유 폴더·클라우드의 PDF는 {0}까지만 그림으로 그려요. 두 번 눌러 열어 주세요.", FormatSize(SlowPdfBytes))
+                        : slow && !farPdf ? L.T("USB 같은 바꿔 끼우는 드라이브의 PDF는 그림으로 그리지 않아요.")
                         : file.Length > PdfLimit ? L.F("파일이 커서({0} 넘음) 미리보기에서 그리지 않아요.", FormatSize(PdfLimit))
                         : L.T("PDF를 읽지 못했어요. 망가졌거나 암호가 걸렸을 수 있어요.")));
                     return result;
@@ -12100,7 +12950,7 @@ namespace KanKan
 
                 if (head.Length > 0 && officeDocument)
                 {
-                    // 12/7: 문서는 16진수 대신 쉬운 말 + 파일 정보(사용자: 한글 파일이 0000 50 4B … 로 보임)
+                    // 12/7: 문서는 16진수 대신 쉬운 말 + 파일 정보(한글 파일이 0000 50 4B … 로 보임)
                     string kindLabel;
                     DocumentKind(head, out kindLabel);
                     result.Unreadable = true;
@@ -12111,11 +12961,25 @@ namespace KanKan
                         : L.T("칸칸이 읽는 방법을 모르는 형식이거나, 암호가 걸렸거나, 파일이 손상됐을 수 있어요."));
                     return result;
                 }
+                string unsupportedWhy;
+                if (head.Length > 0 && UnsupportedReasons.TryGetValue(extension, out unsupportedWhy))
+                {
+                    result.Unreadable = true;
+                    result.Summary += "\n미리보기 안 됨 · " + unsupportedWhy;
+                    result.Body = "미리보기 안 됨\r\n\r\n" + unsupportedWhy + "\r\n파일을 두 번 눌러 기본 프로그램으로 열어 보세요.";
+                    return result;
+                }
                 string reason = L.T("글로 읽을 수 없어 파일 앞부분을 16진수로 표시해요.");
                 if (imageFile) reason = L.T("그림이 크거나 읽기 어려워 앞부분을 16진수로 표시해요.");
                 else if (extension == ".zip" || PackageDocuments.Contains(extension))
                     reason = L.T("압축이나 문서의 내용을 읽을 수 없어 앞부분을 16진수로 표시해요.");
                 else if (OfficeTypes.Contains(extension)) reason = L.T("이 문서는 앞부분만 16진수로 확인할 수 있어요.");
+                if (head.Length > 0 && Merge10.HideHex(extension))
+                {
+                    result.Summary += "\n" + L.T("미리보기 없음 · 글자로 볼 수 없는 형식이에요.");
+                    result.Body = L.T("미리보기 없음\n\n이 형식은 글자로 볼 수 없어 16진수를 숨겼어요. 두 번 눌러 열어 보세요.\n(설정 > 미리보기에서 바꿀 수 있어요)");
+                    return result;
+                }
                 result.Summary += "\n" + (head.Length == 0 ? L.T("빈 파일이에요.") : reason);
                 result.Hex = head.Length > 0;
                 result.Body = HexPreview(head);
@@ -12141,6 +13005,10 @@ namespace KanKan
                 cleanedUp = true;
                 generation++;
                 ClearMedia();
+                loadingDelay.Dispose();
+                loadingWatch.Dispose();
+                loadingOverlay.Dispose();
+                mediaPane.Dispose();
                 tips.Dispose();
             }
             base.Dispose(disposing);
@@ -12150,7 +13018,18 @@ namespace KanKan
     {
         public int Preset, Font, Background, Banner, Tab;
         public string FontFamilyName;
-        public static readonly string[] Presets = { L.T("기본 · 맑은 화면"), L.T("회사 · 서류함"), L.T("카페 · 라테"), L.T("게임 · 네온"), L.T("숲 · 산책"), L.T("야간 · 흑연"), L.T("바다 · 심해"), L.T("공방 · 테라코타"), L.T("벚꽃 · 봄날"), L.T("도서관 · 종이") };
+        public static readonly string[] Presets = {
+            L.T("기본 · 맑은 화면"), L.T("회사 · 서류함"), L.T("카페 · 라테"), L.T("게임 · 네온"), L.T("숲 · 산책"),
+            L.T("야간 · 흑연"), L.T("바다 · 심해"), L.T("공방 · 테라코타"), L.T("벚꽃 · 봄날"), L.T("도서관 · 종이"),
+            L.T("라벤더 · 새벽"), L.T("레몬 · 햇살"), L.T("민트 · 소다"), L.T("와인 · 저녁"), L.T("이끼 · 밤숲"),
+            L.T("귤 · 겨울방"), L.T("하늘 · 맑은 날"), L.T("체리 · 소다"), L.T("모래 · 사막"), L.T("올리브 · 지중해"),
+            L.T("무지개 · 일곱빛"), L.T("무지개 · 비 갠 오후"), L.T("오로라 · 밤하늘"), L.T("황동 · 시계방"), L.T("고대비 · 또렷"),
+            L.T("코발트 · 한밤 수영장"), L.T("용암 · 화산"), L.T("반딧불 · 여름밤"), L.T("자두 · 늦여름"), L.T("강철 · 공장"),
+            L.T("북유럽 빙하"), L.T("딸기 우유"), L.T("레몬 민트"), L.T("라일락 가든"), L.T("산토리니"),
+            L.T("서울 노을"), L.T("블랙 다이아"), L.T("은하수"), L.T("로즈골드"), L.T("차콜 모노"),
+            L.T("4칸 · 먹"), L.T("4칸 · 흙"), L.T("4칸 · 이끼"),                       // v1.9.8 A안 4칸 스킨(40~42 · 밝은 청록은 0번 기본 스킨과 같은 색이라 그대로 씀)
+            L.T("4칸 · 청록 어둠"), L.T("4칸 · 먹 어둠"), L.T("4칸 · 흙 어둠"), L.T("4칸 · 이끼 어둠")     // 같은 색의 어두운 화면(43~46)
+        };
         public static readonly string[] FontLabels = { L.T("스킨 기본"), L.T("또렷한 고딕 · Noto Sans KR"), L.T("윈도우 고딕 · 맑은 고딕"), L.T("부드러운 명조 · Noto Serif KR") };
         public static readonly string[] BackgroundLabels = { L.T("스킨 기본"), L.T("맑은 흰색"), L.T("청회색"), L.T("따뜻한 크림"), L.T("어두운 남색"), L.T("차분한 녹색"), L.T("흑연"), L.T("깊은 청록"), L.T("따뜻한 살구"), L.T("연한 장밋빛"), L.T("종이색") };
         public static readonly string[] ColorLabels = { L.T("스킨 기본"), L.T("파랑"), L.T("청록"), L.T("커피"), L.T("보라"), L.T("초록"), L.T("분홍"), L.T("깊은 파랑"), L.T("테라코타") };
@@ -12240,13 +13119,49 @@ namespace KanKan
         // 12/1 색 정리(DESIGN.md): 강조는 스킨마다 하나. 12/8: 게임·야간·바다가 똑같이 보여서 어두운 바탕마다 색 한 벌씩.
         internal static readonly Color Accent0 = Color.FromArgb(0x0E, 0x7C, 0x86);
         internal static readonly Color Ok = Color.FromArgb(0x3F, 0xB6, 0x8B), Warn = Color.FromArgb(0xE0, 0xA1, 0x00), Bad = Color.FromArgb(0xE5, 0x53, 0x4B);
-        private static readonly int[] Surfaces = { 0xF3F4F6, 0xEBF1F7, 0xF7ECDD, 0x171433, 0xEFF5EB, 0x1B1B1D, 0x0A2027, 0xF9E5DC, 0xF9ECF2, 0xF2EFE4 };
-        private static readonly int[] AccentColors = { 0x205D91, 0x167875, 0x885637, 0x7235BA, 0x3D6D40, 0xAC426F, 0x166C95, 0xA8402C, 0x0E7C86, 0x3F4691 };
-        private static readonly int[] PresetAccents = { 8, 0, 2, 8, 4, 8, 8, 7, 5, 9 };
+        private static readonly int[] Surfaces = {
+            0xF3F4F6, 0xEBF1F7, 0xF7ECDD, 0x171433, 0xEFF5EB, 0x1B1B1D, 0x0A2027, 0xF9E5DC, 0xF9ECF2, 0xF2EFE4, 0xEFEBF9, 0xFFF4B8, 0xD3F5E6, 0x2A1019, 0x101F14,
+            0xFFDDB5, 0xCFE6FF, 0xFFD3DA, 0xC8AE7C, 0xDADCA0, 0xFFFFFF, 0xD5DBE5, 0x07091A, 0x2A1E12, 0x000000, 0x0B2A5B, 0x230A05, 0x1E2108, 0x3B0F3F, 0x37414F,
+            0xCBEBF5, 0xFADAE6, 0xECF7C9, 0xEAD8F4, 0xEFF6FF, 0x22162A, 0x0B0E14, 0x101733, 0x281C1D, 0x121212,
+            0xF3F4F6, 0xF3F4F6, 0xF3F4F6, 0x16191E, 0x16191E, 0x16191E, 0x16191E
+        };
+        private static readonly int[] AccentColors = {
+            0x205D91, 0x167875, 0x885637, 0x7235BA, 0x3D6D40, 0xAC426F, 0x166C95, 0xA8402C, 0x0E7C86, 0x3F4691, 0x7A5A00, 0x08704E, 0x9B2C52, 0x2F6B3A,
+            0xC2510A, 0x0A6FE0, 0xC8102E, 0x6E2A0C, 0x2F5D8A, 0x2E86DE, 0xD9480F,
+            0x0B7A58, 0x8A5E08, 0x111111, 0x1658B8, 0xC0360A, 0x4D6B08, 0x9C2286, 0xB85A00,
+            0x0F4C6C, 0xCC296C, 0x147A5E, 0x8E2E8E, 0x0E44B3, 0xC43E32, 0x0277BD, 0x3B4FC4, 0xA64B58, 0x52525B,
+            0x3B5B8C, 0xB0603A, 0x4F7A3A   // 39~41: 4칸 먹·흙·이끼
+        };
+        private static readonly int[] PresetAccents = {
+            8, 0, 2, 8, 4, 8, 8, 7, 5, 9, 3, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28,
+            29, 30, 31, 32, 33, 34, 35, 36, 37, 38,
+            39, 40, 41, 8, 39, 40, 41
+        };
         // 어두운 바탕 색 한 벌: 바탕, 위 띠, 입력칸, 선, 고른 탭, 강조(단추 바탕), 표시선(테두리·아이콘)
         private static readonly int[] GameDark = { 0x171433, 0x211D45, 0x292455, 0x433C74, 0x32275E, 0x7A45C8, 0xBC9BFF };
         private static readonly int[] NightDark = { 0x1B1B1D, 0x262629, 0x2E2E32, 0x47474D, 0x2A3447, 0x3A67AE, 0x8FB8FA };
         private static readonly int[] SeaDark = { 0x0A2027, 0x112C35, 0x173640, 0x2D525C, 0x12424C, 0x0E7C86, 0x4FC9D2 };
+        private static readonly int[] WineDark = { 0x2A1019, 0x371722, 0x411D2A, 0x67354A, 0x501E33, 0xA8325A, 0xFF9DBB };
+        private static readonly int[] MossDark = { 0x101F14, 0x17291B, 0x1E3423, 0x37563E, 0x1F4029, 0x2F7D46, 0x86DB9B };
+        private static readonly int[] AuroraDark = { 0x07091A, 0x0E122B, 0x151B38, 0x2B3459, 0x162E3E, 0x5EE0B0, 0x5EE0B0 };
+        private static readonly int[] BrassDark = { 0x2A1E12, 0x362718, 0x41301E, 0x634B32, 0x4D381B, 0xE0A93A, 0xF2C25E };
+        private static readonly int[] HighContrastDark = { 0x000000, 0x101010, 0x161616, 0x555555, 0x2E2800, 0xFFD400, 0xFFD400 };
+        private static readonly int[] CobaltDark = { 0x0B2A5B, 0x113670, 0x174082, 0x2E5D9F, 0x16478E, 0x56A8FF, 0x7CC0FF };
+        private static readonly int[] LavaDark = { 0x230A05, 0x31110A, 0x3D170E, 0x662B1C, 0x4E1B0E, 0xFF5A1F, 0xFF814E };
+        private static readonly int[] FireflyDark = { 0x1E2108, 0x292D0E, 0x333814, 0x545C27, 0x3B4212, 0xD8F26A, 0xD8F26A };
+        private static readonly int[] PlumDark = { 0x3B0F3F, 0x49164E, 0x551D5B, 0x7A3682, 0x5E1F64, 0xF06BD8, 0xF794E6 };
+        private static readonly int[] SteelDark = { 0x37414F, 0x2D3642, 0x27303B, 0x5B687A, 0x484034, 0xFF9A2E, 0xFFB35C };
+        private static readonly int[] SeoulSunsetDark = { 0x22162A, 0x2E1E38, 0x382644, 0x594068, 0x4B263B, 0xFF7A59, 0xFF9675 };
+        private static readonly int[] BlackDiamondDark = { 0x0B0E14, 0x131924, 0x1A2230, 0x344259, 0x153047, 0x5CE1FF, 0x80EAFF };
+        private static readonly int[] MilkyWayDark = { 0x101733, 0x182247, 0x202C59, 0x3E4D85, 0x28366B, 0xB8C7FF, 0xCFD9FF };
+        private static readonly int[] RoseGoldDark = { 0x281C1D, 0x362628, 0x422F31, 0x694C4F, 0x4F3230, 0xE8A890, 0xF5C4AE };
+        private static readonly int[] CharcoalMonoDark = { 0x121212, 0x1B1B1E, 0x222226, 0x3F3F46, 0x242429, 0x71717A, 0x8A8A94 };
+        // v1.9.8 4칸 어두운 화면(.dark: 바탕 16191E · 카드 21252C · 입력 282D35 · 선 3A414C · 고른 탭 = 강조 22%)
+        private static readonly int[] TealDark4 = { 0x16191E, 0x21252C, 0x282D35, 0x3A414C, 0x1D3840, 0x0E7C86, 0x3FB8C4 };   // 표시선은 바다·심해와 겹치지 않게 살짝 짙게
+        private static readonly int[] InkDark4 = { 0x16191E, 0x21252C, 0x282D35, 0x3A414C, 0x273141, 0x4A6FA8, 0x7FA2E0 };   // 야간·흑연과 겹치지 않게
+        private static readonly int[] ClayDark4 = { 0x16191E, 0x21252C, 0x282D35, 0x3A414C, 0x40322F, 0xB0603A, 0xE89A74 };
+        private static readonly int[] MossDark4 = { 0x16191E, 0x21252C, 0x282D35, 0x3A414C, 0x2B382F, 0x4F7A3A, 0x9BCB80 };
+        public readonly int Preset;
         public readonly Color Surface, Toolbar, Text, Muted, Divider, Hover, Banner, Tab, Accent, AccentText, Field, Mark;
         public readonly string FontName;
 
@@ -12255,32 +13170,84 @@ namespace KanKan
             return Color.FromArgb((int)(a.R + (b.R - a.R) * level), (int)(a.G + (b.G - a.G) * level), (int)(a.B + (b.B - a.B) * level));
         }
 
+        internal static Color EnsureContrast(Color ink, Color back, Color towards, double minRatio)
+        {
+            if (ExplorerTheme.Contrast(ink, back) >= minRatio) return ink;
+            for (int i = 1; i <= 20; i++)
+            {
+                Color candidate = Mix(ink, towards, i * 0.05);
+                if (ExplorerTheme.Contrast(candidate, back) >= minRatio) return candidate;
+            }
+            return towards;
+        }
+
         private static Color RGB(int rgb) { return Color.FromArgb(unchecked((int)0xff000000) | rgb); }
+
+        private static int[] DarkSet(int shade)
+        {
+            switch (shade)
+            {
+                case 3: return GameDark;
+                case 6: return SeaDark;
+                case 13: return WineDark;
+                case 14: return MossDark;
+                case 22: return AuroraDark;
+                case 23: return BrassDark;
+                case 24: return HighContrastDark;
+                case 25: return CobaltDark;
+                case 26: return LavaDark;
+                case 27: return FireflyDark;
+                case 28: return PlumDark;
+                case 29: return SteelDark;
+                case 35: return SeoulSunsetDark;
+                case 36: return BlackDiamondDark;
+                case 37: return MilkyWayDark;
+                case 38: return RoseGoldDark;
+                case 39: return CharcoalMonoDark;
+                case 43: return TealDark4;
+                case 44: return InkDark4;
+                case 45: return ClayDark4;
+                case 46: return MossDark4;
+                default: return NightDark;
+            }
+        }
 
         public SkinPalette(SkinSettings settings)
         {
             int preset = settings.Preset;
+            Preset = preset;
             int shade = settings.Background == 0 ? preset : settings.Background - 1;
             Surface = RGB(Surfaces[shade]);
             bool dark = Surface.GetBrightness() < .45;
             bool plain = Surface.ToArgb() == RGB(0xF3F4F6).ToArgb();                          // 기본 밝은 화면 = C안 밝은 색(CARD 흰색)
-            int[] night = shade == 3 ? GameDark : shade == 6 ? SeaDark : NightDark;           // 어두울 때만 씀
+            int[] night = DarkSet(shade);                                                     // 어두울 때만 씀
             Toolbar = dark ? RGB(night[1]) : plain ? Color.White : Mix(Surface, Color.Black, .035);   // 어두움: CARD
             Divider = dark ? RGB(night[3]) : RGB(0xD3D8DF);                                   // LINE
             Text = dark ? RGB(0xEAEEF3) : RGB(0x1D2430);                                      // INK
-            Muted = dark ? RGB(0xA3ADB9) : plain ? RGB(0x5D6876) : RGB(0x586270);             // SUB(색 바탕 스킨은 4.5:1 맞추려 조금 진하게)
+            Field = dark ? RGB(night[2]) : plain ? Color.White : Mix(Surface, Color.White, .50);   // FIELD
+            Color muted = dark ? RGB(0xA3ADB9) : plain ? RGB(0x5D6876) : RGB(0x586270);       // SUB(색 바탕 스킨은 4.5:1 맞추려 조금 진하게)
+            muted = EnsureContrast(muted, Surface, Text, 4.55);
+            muted = EnsureContrast(muted, Field, Text, 4.55);
+            Muted = EnsureContrast(muted, Toolbar, Text, 4.55);                                // 위쪽 막대 위의 안내 글도 4.5:1
             int scheme = PresetAccents[preset];
             Color tone = RGB(dark ? night[5] : AccentColors[scheme]);                         // 어두운 바탕은 바탕에 맞는 색 하나
             Accent = tone;
-            Mark = dark ? RGB(night[6]) : tone;
-            AccentText = dark ? Mix(tone, Color.White, .38) : tone;                           // 어두운 바탕 위 글자용(읽히게 조금 밝게)
             Color banner = settings.Banner == 0 ? tone : RGB(AccentColors[settings.Banner - 1]);
             Color tab = settings.Tab == 0 ? tone : RGB(AccentColors[settings.Tab - 1]);
             Banner = Mix(Surface, banner, dark ? .20 : .14);
             Tab = Mix(Surface, !dark ? tab : Mix(tab, Color.White, .4), dark ? .14 : .20);
             if (settings.Tab == 0 && dark) Tab = RGB(night[4]);                               // TINT
             else if (settings.Tab == 0 && scheme == 8 && plain) Tab = RGB(0xE3F1F2);
-            Field = dark ? RGB(night[2]) : plain ? Color.White : Mix(Surface, Color.White, .50);   // FIELD
+            if (settings.Tab == 0 && settings.Background == 0 && preset >= 40 && preset <= 42) Tab = RGB(new[] { 0xE4EAF3, 0xF6E9E2, 0xE8F0E2 }[preset - 40]);   // 4칸 시안 옅은 강조색
+            Color mark = dark ? RGB(night[6]) : tone;
+            if (!dark)
+            {
+                mark = EnsureContrast(mark, Surface, Color.Black, 3.1);
+                mark = EnsureContrast(mark, Tab, Color.Black, 3.1);
+            }
+            Mark = mark;
+            Color accentText = dark ? Mix(tone, Color.White, .38) : tone;                     // 어두운 바탕 위 글자용(읽히게 조금 밝게)
+            AccentText = EnsureContrast(accentText, Surface, Text, 3.6);
             Hover = Mix(Surface, Accent, dark ? .30 : .13);
             string[] fonts = { "Malgun Gothic", "Noto Sans KR", "Malgun Gothic", "Noto Serif KR" };
             string preferred = fonts[settings.Font];   // '스킨 기본'(0) = 맑은 고딕 하나로(12/7 C안) · 직접 고른 글꼴은 그대로
@@ -12291,11 +13258,24 @@ namespace KanKan
 
     internal sealed class SkinDialog : Form
     {
-        private readonly ComboBox preset, font, background, banner, tab;
-        private readonly Panel preview = new Panel();
+        private readonly ComboBox font, background, banner, tab;
+        private sealed class SkinPreviewPanel : Panel
+        {
+            internal SkinPreviewPanel() { DoubleBuffered = true; }
+        }
+
+        private readonly Panel preview = new SkinPreviewPanel();
+        internal readonly SkinPicker Picker;                 // 왼쪽 카드 목록
+        private readonly Panel side = new Panel { AutoScroll = true };   // 오른쪽 '대표 색'·글꼴·미리보기
+        private readonly ToolTip tip = new ToolTip { AutoPopDelay = 20000, InitialDelay = 400 };
+        private readonly float scale;
+        private readonly Label warn;                          // '카드를 바꾸면 기본으로' 경고(색·글꼴을 직접 바꿨을 때만 보임)
+        private int warnShift;
+        private bool warnShown = true;
+        private int rowY;
         public SkinSettings Selection
         {
-            get { return new SkinSettings { Preset = preset.SelectedIndex,
+            get { return new SkinSettings { Preset = Picker.SelectedIndex,
                 Font = font.SelectedIndex < SkinSettings.FontLabels.Length ? font.SelectedIndex : 0,
                 FontFamilyName = font.SelectedIndex < SkinSettings.FontLabels.Length ? null : (string)font.SelectedItem,
                 Background = background.SelectedIndex, Banner = banner.SelectedIndex, Tab = tab.SelectedIndex }; }
@@ -12304,58 +13284,131 @@ namespace KanKan
         public SkinDialog(SkinSettings settings)
         {
             Text = L.T("칸칸 탐색기 · 스킨");
-            ClientSize = new Size(506, 394);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             ShowInTaskbar = false; MaximizeBox = false; MinimizeBox = false;
             BackColor = ExplorerTheme.Surface; ForeColor = ExplorerTheme.Text;
             Font = ExplorerTheme.UiFont(9.5f);
-            preset = Choice(L.T("스킨"), SkinSettings.Presets, settings.Preset, 14);
+            scale = Math.Max(1f, Font.Height / 17f);         // 화면 배율·글자 크기에 맞춰 같이 커짐
+            Rectangle screen = Screen.PrimaryScreen.WorkingArea;
+            int cardW = Px(230), rightW = Px(300), bar = SystemInformation.VerticalScrollBarWidth;
+            int columns = 12 + cardW * 2 + 8 + bar + 2 + 14 + rightW + 12 <= screen.Width - 20 ? 2 : 1;
+            int listW = cardW * columns + 8 * (columns - 1) + bar + 2;
+            ClientSize = new Size(12 + listW + 14 + rightW + 12, Math.Max(360, Math.Min(Px(588), screen.Height - 60)));
+
+            Picker = new SkinPicker(settings.Preset, columns, cardW, scale, Font) { TabIndex = 0 };
+            Picker.SetBounds(12, 12, listW, ClientSize.Height - 24);
+            side.SetBounds(12 + listW + 14, 12, rightW, ClientSize.Height - 24 - 46);
+            side.TabIndex = 1;
+            Controls.Add(Picker); Controls.Add(side);
+
+            int inner = rightW - bar - 2;
+            Color note = ExplorerTheme.SubInk(ExplorerTheme.Surface);   // 설명 글은 진회색(바탕 대비 4.5 이상) · 강조색은 고른 카드에만
+            Say(L.T("✨ 새로 생겼어요: 스킨을 작은 미리보기 카드로 보고 골라요."), inner, note, false);
+            Say(L.T("대표 색"), inner, ExplorerTheme.Text, true);
+            int warnTop = rowY;
+            warn = Say(L.T("⚠ 카드를 바꾸면 색·글꼴은 그 스킨 기본으로 돌아가요."), inner, ExplorerTheme.Text, false);
+            warnShift = rowY - warnTop;
+            background = Choice(L.T("배경"), SkinSettings.BackgroundLabels, settings.Background, inner, L.T("창 바탕색이에요. '스킨 기본'은 고른 카드의 색 그대로예요."));
+            banner = Choice(L.T("안내 배너"), SkinSettings.ColorLabels, settings.Banner, inner, L.T("알림·안내 띠에 칠하는 색이에요."));
+            tab = Choice(L.T("선택한 탭"), SkinSettings.ColorLabels, settings.Tab, inner, L.T("지금 보고 있는 탭의 바탕색이에요."));
+            rowY += 6;
             string[] fontChoices = SkinSettings.FontLabels.Concat(InstalledSkinFonts.Names).ToArray();
             int familyIndex = Array.IndexOf(InstalledSkinFonts.Names, settings.FontFamilyName);
             int selectedFont = familyIndex >= 0 ? SkinSettings.FontLabels.Length + familyIndex : settings.Font;
-            font = Choice(L.T("글꼴"), fontChoices, selectedFont, 52);
+            font = Choice(L.T("글꼴"), fontChoices, selectedFont, inner, L.T("목록·메뉴에 쓰는 글꼴이에요."));
             font.MaxDropDownItems = 12;
             font.AutoCompleteSource = AutoCompleteSource.ListItems;
             font.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            background = Choice(L.T("배경"), SkinSettings.BackgroundLabels, settings.Background, 90);
-            banner = Choice(L.T("안내 배너"), SkinSettings.ColorLabels, settings.Banner, 128);
-            tab = Choice(L.T("선택한 탭"), SkinSettings.ColorLabels, settings.Tab, 166);
-            preview.SetBounds(16, 210, 474, 120);
+            rowY += 6;
+            preview.SetBounds(0, rowY, inner, Px(120));
             preview.Paint += (s, e) => SafePaint.Guard("미리보기", delegate { DrawPreview(s, e); });
-            Controls.Add(preview);
+            side.Controls.Add(preview);
+            rowY = preview.Bottom + 8;
+            Say(L.T("카드를 고르면 위 미리보기가 바뀌어요. [저장]해야 적용돼요. 방향키로도 골라요."), inner, note, false);
 
-            preset.SelectedIndexChanged += delegate
+            Picker.SelectedIndexChanged += delegate
             {
                 font.SelectedIndex = background.SelectedIndex = banner.SelectedIndex = tab.SelectedIndex = 0;
+                SkinMotion.Sync();
                 preview.Invalidate();
+                ShowWarn();
             };
             foreach (ComboBox combo in new[] { font, background, banner, tab })
-                combo.SelectedIndexChanged += delegate { preview.Invalidate(); };
+                combo.SelectedIndexChanged += delegate { preview.Invalidate(); ShowWarn(); };
+            ShowWarn();
 
-            var cancel = new RoundedButton { Text = L.T("취소"), DialogResult = DialogResult.Cancel };
-            cancel.SetBounds(16, 344, 150, 36);
-            var ok = new RoundedButton { Text = L.T("저장"), DialogResult = DialogResult.OK };
-            ok.SetBounds(174, 344, 316, 36);
+            var cancel = new RoundedButton { Text = L.T("취소"), DialogResult = DialogResult.Cancel, TabIndex = 2 };
+            cancel.SetBounds(side.Left, ClientSize.Height - 48, Px(100), 36);
+            var ok = new RoundedButton { Text = L.T("저장"), DialogResult = DialogResult.OK, TabIndex = 3 };
+            ok.SetBounds(cancel.Right + 8, cancel.Top, rightW - cancel.Width - 8, 36);
             Controls.AddRange(new Control[] { cancel, ok });
             AcceptButton = ok;
-            Func<string> now = () => preset.SelectedIndex + "/" + font.SelectedIndex + "/" + background.SelectedIndex + "/" + banner.SelectedIndex + "/" + tab.SelectedIndex;
+            Func<string> now = () => Picker.SelectedIndex + "/" + font.SelectedIndex + "/" + background.SelectedIndex + "/" + banner.SelectedIndex + "/" + tab.SelectedIndex;
             string opened = now();
             SaveAsk.Attach(this, cancel, () => now() != opened);
+            ActiveControl = Picker.Cards[Picker.SelectedIndex];
+            Load += delegate { Picker.Reveal(); SkinMotion.Attach(preview, () => Picker.SelectedIndex); };
         }
 
-        private ComboBox Choice(string title, string[] items, int value, int y)
+        private int Px(int value) { return (int)(value * scale); }
+
+        // 색·글꼴을 하나라도 직접 바꿨을 때만 경고를 보이고, 아래 칸들을 그만큼 내리거나 올림
+        private void ShowWarn()
         {
-            var label = new Label { Text = title, AutoSize = true };
-            label.Location = new Point(16, y + 4);
-            var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = title };
-            combo.SetBounds(115, y, 375, 28);
+            bool on = font.SelectedIndex != 0 || background.SelectedIndex != 0 || banner.SelectedIndex != 0 || tab.SelectedIndex != 0;
+            if (on == warnShown) return;
+            warnShown = on;
+            warn.Visible = on;
+            foreach (Control c in side.Controls)
+                if (c != warn && c.Top >= warn.Top) c.Top += on ? warnShift : -warnShift;
+        }
+
+        internal bool WarnShown { get { return warnShown; } }
+
+        // 한국어도 낱말(띄어쓰기) 단위로만 줄을 바꿈 — 기본 줄바꿈은 "미리보/기가"처럼 낱말 중간에서 끊겨요
+        internal static string WrapWords(string text, Font font, int width)
+        {
+            var lines = new List<string>();
+            foreach (string para in text.Split('\n'))
+            {
+                string line = "";
+                foreach (string word in para.Split(' '))
+                {
+                    string next = line.Length == 0 ? word : line + " " + word;
+                    if (line.Length > 0 && TextRenderer.MeasureText(next, font).Width > width) { lines.Add(line); line = word; }
+                    else line = next;
+                }
+                lines.Add(line);
+            }
+            return String.Join("\n", lines.ToArray());
+        }
+
+        private Label Say(string text, int width, Color color, bool bold)
+        {
+            var label = new Label { AutoSize = true, MaximumSize = new Size(width, 0), ForeColor = color, Location = new Point(0, rowY) };
+            if (bold) label.Font = ExplorerTheme.UiFont(10.5f, FontStyle.Bold);
+            side.Controls.Add(label);                          // 붙인 뒤에야 창 글꼴을 물려받음
+            label.Text = WrapWords(text, label.Font, width - 6);
+            rowY += label.GetPreferredSize(new Size(width, 0)).Height + 8;
+            return label;
+        }
+
+        private ComboBox Choice(string title, string[] items, int value, int width, string help)
+        {
+            var label = new Label { Text = title, AutoSize = true, Location = new Point(0, rowY + 4) };
+            var combo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = title, AccessibleDescription = help };
+            combo.SetBounds(Px(92), rowY, width - Px(92), 28);
             combo.BackColor = ExplorerTheme.Field; combo.ForeColor = ExplorerTheme.Text;
             combo.Items.AddRange(items);
             combo.SelectedIndex = value;
-            Controls.Add(label); Controls.Add(combo);
+            tip.SetToolTip(label, help); tip.SetToolTip(combo, help);
+            side.Controls.Add(label); side.Controls.Add(combo);
+            rowY += combo.Height + 8;
             return combo;
         }
+
+        protected override void Dispose(bool disposing) { if (disposing) { SkinMotion.Detach(preview); tip.Dispose(); } base.Dispose(disposing); }
 
         private void DrawPreview(object sender, PaintEventArgs e)
         {
@@ -12363,6 +13416,10 @@ namespace KanKan
             Color surface = SystemInformation.HighContrast ? SystemColors.Window : palette.Surface;
             Color foreground = SystemInformation.HighContrast ? SystemColors.WindowText : palette.Text;
             e.Graphics.Clear(surface);
+            if (SkinBackgroundMotion.ActiveFor(palette.Preset))
+                SkinMotion.PaintBackground(e.Graphics, preview, palette, surface, foreground);
+            else
+                SkinMotion.PaintPreview(e.Graphics, preview.ClientRectangle, Picker.SelectedIndex, SkinMotion.ActiveFor(Picker.SelectedIndex));
             using (var labelFont = InstalledSkinFonts.Create(palette.FontName, 10f, FontStyle.Regular))
             using (var line = new Pen(SystemInformation.HighContrast ? SystemColors.WindowFrame : palette.Divider))
             using (var tabFill = new SolidBrush(SystemInformation.HighContrast ? SystemColors.Window : palette.Tab))
@@ -12500,7 +13557,13 @@ namespace KanKan
         public static Color Text { get { return High ? SystemColors.WindowText : Palette.Text; } }
         public static Color MutedText { get { return High ? SystemColors.WindowText : Palette.Muted; } }
         // 회색 글이 그 바탕에서 4.5:1에 못 미치면 한 단계 진한 회색(밝은 스킨의 색 바탕에서만 해당)
-        public static Color SubInk(Color back) { return High || Contrast(MutedText, back) >= 4.5 ? MutedText : Color.FromArgb(0x4A, 0x54, 0x62); }
+        public static Color SubInk(Color back)
+        {
+            if (High || Contrast(MutedText, back) >= 4.5) return MutedText;
+            Color fallback = Color.FromArgb(0x4A, 0x54, 0x62);
+            if (Contrast(fallback, back) >= 4.5) return fallback;
+            return SkinPalette.EnsureContrast(MutedText, back, Text, 4.6);
+        }
         internal static double Contrast(Color a, Color b)
         {
             double x = Luminance(a), y = Luminance(b);
@@ -12576,7 +13639,22 @@ namespace KanKan
 
         protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
         {
-            PaintRoundedItem(e.Graphics, e.Item, delegate { base.OnRenderButtonBackground(e); });
+            PaintRoundedItem(e.Graphics, e.Item, delegate
+            {
+                base.OnRenderButtonBackground(e);
+                var button = e.Item as HoverToolButton;
+                if (button != null)
+                    ButtonHover.Paint(e.Graphics, new Rectangle(Point.Empty, e.Item.Size), button.HoverProgress, ExplorerTheme.Text);
+            });
+        }
+
+        protected override void OnRenderItemImage(ToolStripItemImageRenderEventArgs e)
+        {
+            var button = e.Item as HoverToolButton;
+            if (button == null || button.HoverProgress < 0) { base.OnRenderItemImage(e); return; }
+            Rectangle bounds = e.ImageRectangle;
+            bounds.Offset(0, -ButtonHover.Lift(button.HoverProgress) - ButtonHover.Bounce(button.HoverProgress));
+            base.OnRenderItemImage(new ToolStripItemImageRenderEventArgs(e.Graphics, e.Item, e.Image, bounds));
         }
 
         protected override void OnRenderDropDownButtonBackground(ToolStripItemRenderEventArgs e)
@@ -12606,7 +13684,15 @@ namespace KanKan
 
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
         {
-            if (!(e.ToolStrip is ToolStripDropDown)) { base.OnRenderToolStripBackground(e); return; }
+            if (!(e.ToolStrip is ToolStripDropDown))
+            {
+                base.OnRenderToolStripBackground(e);
+                bool background = SkinMotion.PaintBackground(e.Graphics, e.ToolStrip, ExplorerTheme.Palette,
+                    ExplorerTheme.Toolbar, ExplorerTheme.MutedText);
+                if (!background && !SystemInformation.HighContrast && !(e.ToolStrip is MenuStrip) && SkinMotion.ActiveFor(ExplorerTheme.Palette.Preset))
+                    SkinMotion.PaintBar(e.Graphics, new Rectangle(Point.Empty, e.ToolStrip.Size), ExplorerTheme.Palette.Preset, e.ToolStrip is StatusStrip, true);
+                return;
+            }
             using (var corner = new SolidBrush(ExplorerTheme.Surface)) e.Graphics.FillRectangle(corner, e.AffectedBounds);
             using (var fill = new SolidBrush(ExplorerTheme.Toolbar))
                 RoundedChrome.Fill(e.Graphics, fill, e.ToolStrip.ClientRectangle, 5);
@@ -12628,6 +13714,13 @@ namespace KanKan
         {
             // Drop-downs may rebuild items when opened; choose the current skin on every paint.
             e.TextColor = ItemTextColor(e.Item.Enabled);
+            var button = e.Item as HoverToolButton;
+            if (button != null && button.HoverProgress >= 0)
+            {
+                Rectangle bounds = e.TextRectangle;
+                bounds.Offset(0, -ButtonHover.Lift(button.HoverProgress));
+                e.TextRectangle = bounds;
+            }
             if (e.Item is ToolStripStatusLabel) e.TextFormat |= TextFormatFlags.NoPrefix;   // 상태줄 폴더 이름의 '&'가 사라지지 않게
             if (!e.Item.Enabled)   // 기본 그리기는 e.TextColor를 버리고 Windows 회색을 씀
             {
@@ -12888,7 +13981,8 @@ namespace KanKan
                     slideOffsets = null;
                 }
                 if (rubberOn && (!animate || rubberClock.ElapsedMilliseconds >= RubberBackMs)) { RubberStop(); RememberSelection(); }
-                if (!cueClock.IsRunning && !landingClock.IsRunning && !rubberOn) cueTimer.Stop();
+                if (closeClock.IsRunning && (!animate || closeClock.ElapsedMilliseconds >= CloseMs)) CloseStop();
+                if (!cueClock.IsRunning && !landingClock.IsRunning && !rubberOn && !closeClock.IsRunning) cueTimer.Stop();
                 InvalidateHeaders();
             };
         }
@@ -12930,6 +14024,108 @@ namespace KanKan
             landingClock.Restart();
             cueTimer.Start();
             InvalidateHeaders();
+        }
+
+        // ── 탭 닫기(12/19 안건 5): 탭은 바로 지워지고(선택도 바로 옮겨짐), 화면에서만 폭이 0.15초 ease-out 으로 줄고 오른쪽 탭이 밀려 들어옴.
+        //    글자·아이콘은 처음 0.05초에 흐려져 사라짐. '움직임 줄이기'·Windows 애니메이션 끔이면 CanAnimate 가 꺼져 즉시 닫힘 ──
+        internal const int CloseMs = 150, CloseFadeMs = 50;
+        private readonly System.Diagnostics.Stopwatch closeClock = new System.Diagnostics.Stopwatch();
+        private Dictionary<TabPage, int> closeOffsets;
+        private Rectangle ghostRect; private string ghostText; private Bitmap ghostIcon; private Color ghostBack;
+        internal bool TestClosing { get { return closeClock.IsRunning; } }
+        internal Rectangle TestGhostRect(long ms) { return GhostNow(ms); }
+
+        internal sealed class CloseCapture
+        {
+            internal Dictionary<TabPage, int> Lefts; internal Dictionary<TabPage, int> Tops;
+            internal Rectangle Rect; internal string Text; internal Bitmap Icon; internal Color Back;
+        }
+
+        // 지우기 직전에 부른다(애니메이션을 못 쓰면 null)
+        internal CloseCapture CaptureClosing(int index)
+        {
+            if (index < 0 || index >= TabCount || !IsHandleCreated || !Visible || !CanAnimate || Fx.Hidden(this)
+                || !GetStyle(ControlStyles.UserPaint)) return null;
+            var cap = new CloseCapture { Lefts = new Dictionary<TabPage, int>(), Tops = new Dictionary<TabPage, int>() };
+            for (int i = 0; i < TabCount; i++) { Rectangle r = GetTabRect(i); cap.Lefts[TabPages[i]] = r.Left; cap.Tops[TabPages[i]] = r.Top; }
+            cap.Rect = GetTabRect(index);
+            cap.Text = TabPages[index].Text;
+            var host = TabPages[index].Controls.Count > 0 ? TabPages[index].Controls[0] as BrowserHost : null;
+            cap.Icon = SystemInformation.HighContrast ? null : FolderIcons.For(host == null ? null : host.ParsingName);
+            int color = ColorIndex(TabPages[index]);
+            Color back = index == SelectedIndex ? ExplorerTheme.Tab : ExplorerTheme.Toolbar;
+            if (color > 0 && !SystemInformation.HighContrast) back = SkinPalette.Mix(back, TabColors[color], index == SelectedIndex ? .28 : .19);
+            cap.Back = back;
+            return cap;
+        }
+
+        // 지운 직후에 부른다
+        internal void MarkClosed(CloseCapture cap)
+        {
+            if (cap == null || !CanAnimate) return;
+            closeOffsets = new Dictionary<TabPage, int>();
+            for (int i = 0; i < TabCount; i++)
+            {
+                int left, top; Rectangle now = GetTabRect(i);
+                if (!cap.Lefts.TryGetValue(TabPages[i], out left) || !cap.Tops.TryGetValue(TabPages[i], out top) || Math.Abs(top - now.Top) > 2) continue;
+                if (left != now.Left) closeOffsets[TabPages[i]] = left - now.Left;
+            }
+            ghostRect = cap.Rect; ghostText = cap.Text; ghostIcon = cap.Icon; ghostBack = cap.Back;
+            RubberStop();
+            closeClock.Restart();
+            cueTimer.Start();
+            InvalidateHeaders();
+        }
+
+        private void CloseStop() { closeClock.Reset(); closeOffsets = null; ghostIcon = null; }
+
+        private Rectangle GhostNow(long ms)
+        {
+            int w = (int)Math.Round(ghostRect.Width * (1 - Fx.Ease(ms / (double)CloseMs)));
+            return new Rectangle(ghostRect.Left, ghostRect.Top, Math.Max(0, w), ghostRect.Height);
+        }
+
+        private Rectangle ClosingTabRect(int index)
+        {
+            Rectangle rect = GetTabRect(index);
+            int offset;
+            if (closeClock.IsRunning && closeOffsets != null && closeOffsets.TryGetValue(TabPages[index], out offset))
+                rect.Offset((int)Math.Round(offset * (1 - Fx.Ease(closeClock.ElapsedMilliseconds / (double)CloseMs))), 0);
+            return rect;
+        }
+
+        private void PaintGhost(Graphics graphics)
+        {
+            if (!closeClock.IsRunning) return;
+            long ms = closeClock.ElapsedMilliseconds;
+            Rectangle rect = GhostNow(ms);
+            if (rect.Width <= 1) return;
+            var state = graphics.Save();
+            try
+            {
+                graphics.SetClip(rect, System.Drawing.Drawing2D.CombineMode.Intersect);
+                using (var fill = new SolidBrush(ghostBack)) RoundedChrome.Fill(graphics, fill, rect, 6, true);
+                using (var divider = new Pen(ExplorerTheme.Divider))
+                    RoundedChrome.Stroke(graphics, divider, new Rectangle(rect.X, rect.Y, rect.Width - 1, rect.Height - 1), 6, true);
+                if (ms >= CloseFadeMs) return;
+                double keep = 1 - ms / (double)CloseFadeMs;
+                Rectangle text = Rectangle.Inflate(ghostRect, -5, -1);
+                if (ghostIcon != null)
+                {
+                    int size = Math.Min(ghostIcon.Width, Math.Max(8, text.Height - 2));
+                    var matrix = new System.Drawing.Imaging.ColorMatrix { Matrix33 = (float)keep };
+                    using (var attrs = new System.Drawing.Imaging.ImageAttributes())
+                    {
+                        attrs.SetColorMatrix(matrix);
+                        graphics.DrawImage(ghostIcon, new Rectangle(text.X, text.Y + (text.Height - size) / 2, size, size), 0, 0, ghostIcon.Width, ghostIcon.Height, GraphicsUnit.Pixel, attrs);
+                    }
+                    text.X += size + 4; text.Width -= size + 4;
+                }
+                if (text.Width > 0)
+                    TextRenderer.DrawText(graphics, ghostText, Font, text, Fx.Blend(ghostBack, ExplorerTheme.Text, keep),
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            }
+            finally { graphics.Restore(state); }
         }
 
         private Rectangle AnimatedTabRect(int index, double elapsed)
@@ -13021,7 +14217,8 @@ namespace KanKan
                 int landingIndex = landed != null ? TabPages.IndexOf(landed) : -1;
                 if (landingIndex < 0 || !CanAnimate)
                     for (int i = 0; i < TabCount; i++)
-                        PaintHeader(graphics, i, GetTabRect(i), Focused && ShowFocusCues && i == SelectedIndex);
+                        PaintHeader(graphics, i, ClosingTabRect(i), Focused && ShowFocusCues && i == SelectedIndex);
+                PaintGhost(graphics);
                 Rectangle page = DisplayRectangle;
                 page.Inflate(1, 1);
                 using (var edge = new Pen(ExplorerTheme.Divider))
@@ -13072,9 +14269,27 @@ namespace KanKan
         private TabPage dragTab, tipTab;
         private Rectangle dragThreshold;
         private readonly TextBox addr;
+        private sealed class AddressFieldPanel : Panel
+        {
+            internal AddressFieldPanel() { DoubleBuffered = true; ResizeRedraw = true; }
+        }
+
+        private readonly Panel addressField;
+        private bool addressSearch;
+        private string addressCount = "";
+        private BrowserHost addressResultHost;
+        private int addressResultStamp;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageW")]
+        private static extern IntPtr SendAddressCue(IntPtr window, int message, IntPtr showWhenFocused, string text);
         private readonly BreadcrumbBar crumbs;
+#if KANKAN_TESTS
+        internal BreadcrumbBar TestCrumbs { get { return crumbs; } }
+#endif
+        private BrowserHost crumbHost;   // 주소줄 조각을 마지막으로 그린 탭(탭을 바꿀 때는 슬라이드 없음)
         private readonly Label number;
         private readonly MainForm form;
+        private readonly KanKanTabs.Host tabPick;
         private bool active;
 
         public Pane(MainForm f, int index)
@@ -13122,7 +14337,7 @@ namespace KanKan
             Tabs.DragOver += Tabs_DragOver;
             Tabs.DragLeave += delegate { Tabs.MarkDrop(-1); };
             Tabs.DragDrop += Tabs_DragDrop;
-            Tabs.MouseDoubleClick += delegate (object s, MouseEventArgs e) { int i = TabAt(e.Location); if (i >= 0) DuplicateTab(i); };
+            Tabs.MouseDoubleClick += delegate (object s, MouseEventArgs e) { int i = TabAt(e.Location); if (i >= 0) TabDoubleClicked(i, e.Location); };
 
             Panel bar = new Panel();
             bar.Dock = DockStyle.Top;
@@ -13130,15 +14345,27 @@ namespace KanKan
             bar.Padding = new Padding(4, 4, 4, 4);
             bar.BackColor = ExplorerTheme.Toolbar;
 
+            addressField = new AddressFieldPanel { Dock = DockStyle.Fill, Padding = new Padding(23, 4, 4, 0) };
             addr = new TextBox();
             addr.Dock = DockStyle.Fill;
+            addressField.Controls.Add(addr);
+            addressField.Paint += PaintAddressField;
+            addressField.Resize += delegate { LayoutAddressField(); };
+            addr.TextChanged += delegate { ++addressRequest; RefreshAddressSearch(); };
+            addr.HandleCreated += delegate
+            {
+                SendAddressCue(addr.Handle, 0x1501, new IntPtr(1), L.T("이 폴더에서 찾기 · Esc 주소로"));
+            };
             addr.Font = ExplorerTheme.UiFont(10f);
             addr.ForeColor = ExplorerTheme.Text;
-            addr.BorderStyle = BorderStyle.FixedSingle;
+            addr.BorderStyle = BorderStyle.None;
             addr.AccessibleName = L.F("{0}번 칸 주소", (index + 1));
             addr.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
             addr.AutoCompleteSource = AutoCompleteSource.FileSystemDirectories;
             addr.KeyDown += Addr_KeyDown;
+            string addressHelp = L.T("이 폴더에서 이름을 찾으려면 주소줄에 이름을 쓰고 Enter를 누르세요.");
+            addr.AccessibleDescription = addressHelp;
+            form.Tip.SetToolTip(addr, addressHelp);
             addr.Enter += delegate { form.SetActive(this, false); addr.SelectAll(); };
 
             number = new RoundedChip();
@@ -13155,7 +14382,8 @@ namespace KanKan
             crumbs = new BreadcrumbBar(path =>
             {
                 if (OpenFolder(path, false) && Current != null) Current.FocusView();
-            }, FocusAddress);
+            }, FocusAddress, path => OpenFolder(path, false));
+            form.Tip.SetToolTip(crumbs, addressHelp);
             addr.Leave += delegate { UpdateAddressMode(false); };
             bar.MouseUp += delegate(object sender, MouseEventArgs e)
             {
@@ -13166,7 +14394,7 @@ namespace KanKan
                 if (e.Button == MouseButtons.Right) ShowPaneMenu(number, e.Location);
             };
             SetPaneName("");
-            bar.Controls.Add(addr);
+            bar.Controls.Add(addressField);
             bar.Controls.Add(crumbs);
             SortButton = MakeSortButton();
             bar.Controls.Add(SortButton);
@@ -13178,6 +14406,7 @@ namespace KanKan
             moreButton = (RoundedButton)MakeBtn("⋯", L.T("더보기: 정렬 · 즐겨찾기 · 새 탭"), delegate { ShowBarMenu(); }, DockStyle.Right);
             moreButton.Icon = "more"; moreButton.IconOnly = true; moreButton.Visible = false;
             bar.Controls.Add(moreButton);
+            bar.Controls.Add(MakeRefreshButton());
             bar.Controls.Add(MakeBtn("↑", L.T("위 폴더 (Alt+↑ / Backspace) · 드라이브 맨 위에서 누르면 내 PC"), delegate { if (Current != null) Current.Up(); }, DockStyle.Left));
             forwardButton = MakeBtn("→", L.T("앞으로 (Alt+→ · 마우스 옆 앞 버튼)"), delegate { if (Current != null) Current.Forward(); }, DockStyle.Left);
             bar.Controls.Add(forwardButton);
@@ -13186,11 +14415,17 @@ namespace KanKan
             bar.Controls.Add(number);
             paneBar = bar;
             bar.SizeChanged += delegate { FitBar(); };
+            bar.Layout += delegate { FitRefreshButton(); };
             SortButton.TextChanged += delegate { FitBar(); };
 
             Controls.Add(Tabs);
             Controls.Add(bar);
             SetActiveLook(false);
+            tabPick = KanKanTabs.TabPick.Attach(new KanKanTabs.Host {
+                Pane = this, Tabs = Tabs, Badge = number, Tip = form.Tip, Number = () => Index + 1,
+                IsPinned = TabIsPinned, CloseOthers = CloseOthers, MoveHere = MoveTabHere,
+                Status = form.ShowStatus, Ink = () => ExplorerTheme.Text, T = L.T
+            });
         }
 
         private Button MakeBtn(string text, string tip, EventHandler click, DockStyle dock)
@@ -13300,6 +14535,19 @@ namespace KanKan
             Tabs.TabPages.Add(page);
             if (select) { Tabs.SelectedTab = page; UpdateAddress(); }
             form.RefreshDuplicateTabs();
+        }
+
+        internal int SleepIdleTabs(DateTime utcNow)
+        {
+            int count = 0;
+            TabPage activeTab = Tabs.SelectedTab;
+            foreach (TabPage page in Tabs.TabPages)
+            {
+                if (page == activeTab || page.Controls.Count == 0) continue;
+                BrowserHost host = page.Controls[0] as BrowserHost;
+                if (host != null && host.SleepIdleRows(utcNow)) count++;
+            }
+            return count;
         }
 
         internal const int MinZoom = -2, MaxZoom = 12;
@@ -13455,9 +14703,11 @@ namespace KanKan
             if (Tabs.TabCount == 1 || TabIsPinned(i)) return;
             TabPage p = Tabs.TabPages[i];
             RememberClosed(p);
+            var cap = Tabs.CaptureClosing(i);
             if (Tabs.SelectedIndex == i) Tabs.SelectedIndex = i > 0 ? i - 1 : 1;
             Tabs.TabPages.Remove(p);
             p.Dispose();
+            Tabs.MarkClosed(cap);
             form.RefreshDuplicateTabs();
         }
 
@@ -13620,6 +14870,7 @@ namespace KanKan
             m.Items.Add(TabIsPinned(i) ? L.T("탭 고정 해제") : L.T("탭 고정"), null, delegate { SetTabPinned(i, !TabIsPinned(i)); });
             m.Items.Add(L.T("탭 닫기 (Ctrl+W, 가운데 클릭)"), null, delegate { CloseTab(i); }).Enabled = !TabIsPinned(i) && Tabs.TabCount > 1;
             m.Items.Add(L.T("다른 탭 닫기 (고정 탭 유지)"), null, delegate { CloseOthers(i); });
+            KanKanTabs.TabPick.AddTabItems(m, tabPick, i, m.Items.Count);
             var colors = new ToolStripMenuItem(L.T("탭 색"));
             AddColorChoices(colors.DropDownItems, i);
             m.Items.Add(colors);
@@ -13726,12 +14977,73 @@ namespace KanKan
             return false;
         }
 
+        private int addressRequest;
+
+        internal static bool IsNameQuery(string text, string target)
+        {
+            if (text.Length == 0 || !String.Equals(text, target, StringComparison.Ordinal)) return false;
+            string expanded = Environment.ExpandEnvironmentVariables(text.Trim('"'));
+            return expanded != "." && expanded != ".." && expanded.IndexOfAny(new[] { '\\', '/', ':' }) < 0
+                && String.Equals(text, expanded, StringComparison.Ordinal);
+        }
+
+        private void RefreshAddressSearch()
+        {
+            string query = addr.Text.Trim();
+            addressSearch = IsNameQuery(query, Places.FromWord(query));
+            if (!addressSearch) addressResultHost = null;
+            int? count = addressSearch && Current != null ? Current.AddressMatchCount(query) : null;
+            SetAddressCount(count);
+        }
+
+        private void SetAddressCount(int? count)
+        {
+            addressCount = count.HasValue ? L.Count(count.Value) : "";
+            LayoutAddressField();
+        }
+
+        private void LayoutAddressField()
+        {
+            int width = addressCount.Length == 0 ? 0 : TextRenderer.MeasureText(addressCount, addr.Font).Width + 4;
+            addressField.Padding = new Padding(23, Math.Max(2, (addressField.Height - addr.PreferredHeight) / 2), 4 + width, 0);
+            addressField.Invalidate();
+        }
+
+        private void PaintAddressField(object sender, PaintEventArgs e)
+        {
+            Rectangle box = addressField.ClientRectangle;
+            if (box.Width < 2 || box.Height < 2) return;
+            Color line = addressSearch ? TransferVisual.Accent : ExplorerTheme.Divider;
+            using (var pen = new Pen(line)) e.Graphics.DrawRectangle(pen, 0, 0, box.Width - 1, box.Height - 1);
+            Color sub = ExplorerTheme.SubInk(addressField.BackColor);
+            Icons.Draw(e.Graphics, addressSearch ? "search" : "folder", sub, 5, (box.Height - 14) / 2, 14);
+            if (addressCount.Length != 0)
+                TextRenderer.DrawText(e.Graphics, addressCount, addr.Font,
+                    new Rectangle(box.Right - addressField.Padding.Right, 0, addressField.Padding.Right - 4, box.Height),
+                    sub, TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+
         private void Addr_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Enter)
             {
                 e.SuppressKeyPress = true;
-                string target = Places.FromWord(addr.Text);
+                int request = ++addressRequest;
+                string text = addr.Text.Trim();
+                string target = Places.FromWord(text);
+                BrowserHost host = Current;
+                if (host != null && IsNameQuery(text, target))
+                {
+                    ++openSeq;
+                    addressResultHost = host;
+                    addressResultStamp = host.NavStamp;
+                    host.FindNameInFolder(text, () => request == addressRequest && Current == host && form.Active == this && !addr.Focused,
+                        count => SetAddressCount(count));
+                    if (host.RowsVisible) SetAddressCount(host.AddressMatchCount(text));
+                    host.FocusView();
+                    return;
+                }
+                crumbs.SkipSlide();   // 직접 쓴 주소는 슬라이드 없음
                 if (Current != null && !OpenFolder(target, e.Control))
                 {
                     MessageBox.Show(form, L.F("이 주소를 찾지 못했어요:\n{0}", addr.Text), L.T("칸칸 탐색기"), MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -13741,7 +15053,10 @@ namespace KanKan
             }
             else if (e.KeyCode == Keys.Escape)
             {
-                e.SuppressKeyPress = true; UpdateAddress();
+                e.SuppressKeyPress = true; ++addressRequest;
+                addressResultHost = null;
+                addr.Text = Current == null ? "" : Current.DisplayPath;
+                UpdateAddress();
                 if (Current != null) Current.FocusView();
             }
         }
@@ -13757,13 +15072,14 @@ namespace KanKan
         {
             var menu = MainForm.CreateSkinMenu();
             menu.Items.Add(L.T("칸 이름 바꾸기…"), null, delegate { form.BeginInvoke((MethodInvoker)delegate { RenamePane(form); }); });
+            menu.Items.Add(KanKanTabs.TabPick.CloseItem(tabPick));
             HelpTable.Tips(menu.Items);
             return menu;
         }
 
         public void FocusAddress()
         {
-            if (!addr.Focused && Current != null) addr.Text = Current.DisplayPath;
+            if (!addr.Focused && Current != null && addressResultHost != Current) addr.Text = Current.DisplayPath;
             UpdateAddressMode(true);
             addr.Focus();
             addr.SelectAll();
@@ -13772,8 +15088,9 @@ namespace KanKan
         private void UpdateAddressMode(bool editing)
         {
             if (crumbs == null) return;
-            crumbs.Visible = form.ShowBreadcrumbs && !editing;
-            addr.Visible = !form.ShowBreadcrumbs || editing;
+            bool showAddress = editing || !form.ShowBreadcrumbs || (addressResultHost != null && addressSearch);
+            crumbs.Visible = !showAddress;
+            addressField.Visible = showAddress;
         }
 
         public void UpdateAddress()
@@ -13781,8 +15098,9 @@ namespace KanKan
             BrowserHost browser = Current;
             if (browser != null)
             {
-                if (!addr.Focused) addr.Text = browser.DisplayPath;
-                if (form.ShowBreadcrumbs) crumbs.ShowPath(browser.ParsingName, browser.Title);
+                if (addressResultHost != browser || addressResultStamp != browser.NavStamp) addressResultHost = null;
+                if (!addr.Focused && addressResultHost == null) addr.Text = browser.DisplayPath;
+                if (form.ShowBreadcrumbs) { crumbs.ShowPath(browser.ParsingName, browser.Title, ReferenceEquals(browser, crumbHost)); crumbHost = browser; }
             }
             UpdateAddressMode(addr.Focused);
             RefreshSortButton();
@@ -13802,11 +15120,14 @@ namespace KanKan
                 ? ExplorerTheme.Tab
                 : ExplorerTheme.Surface;
             number.BackColor = on ? accent : ExplorerTheme.Toolbar;
+            Color darkBadgeInk = Color.FromArgb(25, 33, 43);
             number.ForeColor = on ? (SystemInformation.HighContrast ? SystemColors.HighlightText :
-                accent.GetBrightness() >= .58 ? Color.FromArgb(25, 33, 43) : Color.White) : ExplorerTheme.MutedText;
+                ExplorerTheme.Contrast(Color.White, accent) >= ExplorerTheme.Contrast(darkBadgeInk, accent) ? Color.White : darkBadgeInk) : ExplorerTheme.MutedText;
             crumbs.RefreshColors();
             addr.ForeColor = ExplorerTheme.Text;
             addr.BackColor = on ? ExplorerTheme.ActiveField : ExplorerTheme.Surface;
+            addressField.BackColor = addr.BackColor;
+            addressField.Invalidate();
             Invalidate();
         }
 
@@ -13953,9 +15274,101 @@ namespace KanKan
 
     internal sealed class BreadcrumbBar : ToolStrip
     {
-        protected override void OnPaint(PaintEventArgs e) { SafePaint.Run(this, e.Graphics, delegate { base.OnPaint(e); }); }
+        protected override void OnPaint(PaintEventArgs e) { SafePaint.Run(this, e.Graphics, delegate { base.OnPaint(e); PaintSlide(e.Graphics); }); }
+
+        // ── 12/19 새 조각 슬라이드 ──
+        // 들어올 때: 새 조각이 오른쪽 16px에서 제자리로 · 투명 0→100% · 0.18초 ease-out
+        // 나갈 때: 마지막 조각이 왼쪽 12px 가며 사라짐 · 0.15초 ease-in · 나머지 조각은 그대로
+        // 바운스 없음 · 빨리 이어서 이동하면 앞 동작은 바로 끝 · 주소를 직접 쓴 이동은 효과 없음 · 끄기·고대비·작게 줄임이면 효과 없음(Fx 공통)
+        internal const int EnterMs = 180, ExitMs = 150, EnterPx = 16, ExitPx = 12;
+        private readonly FxRun slideRun = new FxRun();
+        private int slideKind;            // 0 없음 · 1 들어옴 · 2 나감
+        private double slideT;            // 0~1 진행(곡선 적용 전)
+        private Bitmap slideBack, slideFront;   // 들어옴: 새 조각 없는 모습 · 있는 모습 / 나감: slideFront = 나가는 조각
+        private Rectangle slideRect;      // 효과가 그려지는 자리
+        private int skipUntil;
+        internal int SlideStarts;         // 점검용
+        internal int SlideKind { get { return slideKind; } }
+        internal bool SlideRunning { get { return slideKind != 0; } }
+        // 지금 조각이 밀려 있는 거리(px · 부호 있음: 들어옴 +, 나감 -)
+        internal int SlideOffset
+        {
+            get
+            {
+                if (slideKind == 1) return (int)Math.Round(EnterPx * (1 - Fx.Ease(slideT)));
+                if (slideKind == 2) { double q = slideT * slideT * slideT; return -(int)Math.Round(ExitPx * q); }
+                return 0;
+            }
+        }
+
+        // 주소를 직접 써서 이동할 때 부른다: 잠깐 동안 효과를 건너뛴다
+        internal void SkipSlide() { skipUntil = Environment.TickCount + 1500; }
+
+        private void StopSlide()
+        {
+            slideRun.Stop();
+            ClearSlide();
+        }
+
+        private void ClearSlide()
+        {
+            bool had = slideKind != 0;
+            slideKind = 0; slideT = 0;
+            if (slideBack != null) { slideBack.Dispose(); slideBack = null; }
+            if (slideFront != null) { slideFront.Dispose(); slideFront = null; }
+            if (had && IsHandleCreated) Invalidate();
+        }
+
+        private Bitmap Snap(Rectangle r)
+        {
+            r.Intersect(new Rectangle(0, 0, Width, Height));
+            if (r.Width <= 0 || r.Height <= 0) return null;
+            using (var all = new Bitmap(Width, Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb))
+            {
+                DrawToBitmap(all, new Rectangle(0, 0, Width, Height));
+                return all.Clone(r, all.PixelFormat);
+            }
+        }
+
+        private void BeginSlide(int kind, Rectangle rect, Bitmap back, Bitmap front)
+        {
+            if (back == null && front == null) return;
+            slideKind = kind; slideRect = rect; slideBack = back; slideFront = front; slideT = 0;
+            SlideStarts++;
+            slideRun.Start(this, kind == 1 ? EnterMs : ExitMs, t => { slideT = t; Invalidate(slideRect.Width > 0 ? Rectangle.Inflate(slideRect, EnterPx + 2, 0) : ClientRectangle); }, ClearSlide);
+        }
+
+        private void PaintSlide(Graphics g)
+        {
+            if (slideKind == 0 || slideFront == null) return;
+            double p = slideKind == 1 ? Fx.Ease(slideT) : slideT * slideT * slideT;
+            double alpha = slideKind == 1 ? p : 1 - p;
+            int dx = SlideOffset;
+            var oldClip = g.Clip;
+            try
+            {
+                if (slideKind == 1)
+                {
+                    g.SetClip(slideRect);
+                    if (slideBack != null) g.DrawImageUnscaled(slideBack, slideRect.Location);
+                }
+                else g.SetClip(Rectangle.Inflate(slideRect, ExitPx + 2, 0));
+                using (var attr = new System.Drawing.Imaging.ImageAttributes())
+                {
+                    var matrix = new System.Drawing.Imaging.ColorMatrix { Matrix33 = (float)Math.Max(0, Math.Min(1, alpha)) };
+                    attr.SetColorMatrix(matrix);
+                    var dest = new Rectangle(slideRect.Left + dx, slideRect.Top, slideFront.Width, slideFront.Height);
+                    g.DrawImage(slideFront, dest, 0, 0, slideFront.Width, slideFront.Height, GraphicsUnit.Pixel, attr);
+                }
+            }
+            finally { g.Clip = oldClip; }
+        }
 
         private readonly Action<string> navigate;
+        private readonly Action<string> hoverNavigate;
+        private readonly Timer hoverJump = new Timer { Interval = 280 };
+        private ToolStripItem hoverPart;
+        private Point hoverPoint = new Point(-1, -1);
         private readonly List<ToolStripButton> parts = new List<ToolStripButton>();
         private readonly List<int> naturalWidths = new List<int>();
         private int lastWidth = -1;
@@ -13963,9 +15376,10 @@ namespace KanKan
         private string path;
         private int partCount;
 
-        internal BreadcrumbBar(Action<string> navigate, Action edit)
+        internal BreadcrumbBar(Action<string> navigate, Action edit, Action<string> hoverNavigate = null)
         {
             this.navigate = navigate;
+            this.hoverNavigate = hoverNavigate;
             Dock = DockStyle.Fill;
             AutoSize = false;
             GripStyle = ToolStripGripStyle.Hidden;
@@ -13983,11 +15397,80 @@ namespace KanKan
             {
                 if (e.Button == MouseButtons.Left && GetItemAt(e.Location) == null) edit();
             };
+            hoverJump.Tick += delegate
+            {
+                var window = FindForm();
+                CompleteHoverJump(PointToClient(Control.MousePosition), Control.MouseButtons,
+                    window != null && window.ContainsFocus);
+            };
         }
 
-        internal void ShowPath(string target, string caption)
+        private void CompleteHoverJump(Point point, MouseButtons buttons, bool active)
+        {
+            var item = hoverPart;
+            CancelHoverJump();
+            if (item == null || !Visible || !active || buttons != MouseButtons.None || GetItemAt(point) != item) return;
+            hoverNavigate((string)item.Tag);
+        }
+
+        private void CancelHoverJump()
+        {
+            hoverJump.Stop();
+            hoverPart = null;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (hoverNavigate == null || e.Location == hoverPoint) return;
+            hoverPoint = e.Location;
+            var item = GetItemAt(e.Location);
+            if (item == hoverPart && e.Button == MouseButtons.None) return;
+            CancelHoverJump();
+            var target = item == null ? null : item.Tag as string;
+            if (e.Button != MouseButtons.None || target == null ||
+                String.Equals(target, path, StringComparison.OrdinalIgnoreCase)) return;
+            hoverPart = item;
+            hoverJump.Start();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            CancelHoverJump();
+            hoverPoint = new Point(-1, -1);
+            base.OnMouseLeave(e);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            CancelHoverJump();
+            base.OnMouseDown(e);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) { hoverJump.Dispose(); slideRun.Dispose(); ClearSlide(); }
+            base.Dispose(disposing);
+        }
+
+        internal void ShowPath(string target, string caption) { ShowPath(target, caption, false); }
+
+        internal void ShowPath(string target, string caption, bool animate)
         {
             if (String.Equals(target, path, StringComparison.OrdinalIgnoreCase)) return;
+            CancelHoverJump();
+            StopSlide();   // 빨리 이어서 이동하면 앞 동작은 바로 끝
+            if (unchecked(skipUntil - Environment.TickCount) > 0) { animate = false; skipUntil = 0; }
+            bool canSnap = animate && Fx.Allowed && IsHandleCreated && Visible && Width > 0 && Height > 0 && partCount > 0;
+            var oldTags = new List<string>();
+            for (int i = 0; i < partCount; i++) oldTags.Add((string)parts[i].Tag);
+            Bitmap oldTail = null; int oldTailWidth = 0;
+            if (canSnap && parts[partCount - 1].Available)
+            {
+                Rectangle b = parts[partCount - 1].Bounds;
+                oldTailWidth = b.Width;
+                oldTail = Snap(b);
+            }
             path = target;
             SuspendLayout();
             try
@@ -14010,6 +15493,45 @@ namespace KanKan
                 FitParts();
             }
             finally { ResumeLayout(true); }
+            if (canSnap) TrySlide(oldTags, oldTail);
+            else if (oldTail != null) oldTail.Dispose();
+        }
+
+        // 지난 조각들과 비교해 새 조각이 생겼으면 들어옴, 끝 조각이 사라졌으면 나감
+        private void TrySlide(List<string> oldTags, Bitmap oldTail)
+        {
+            try
+            {
+                int common = 0;
+                while (common < oldTags.Count && common < partCount && String.Equals(oldTags[common], (string)parts[common].Tag, StringComparison.OrdinalIgnoreCase)) common++;
+                if (common == 0) return;
+                if (partCount > common)
+                {   // 들어옴: 새 조각 중 보이는 것들
+                    int first = common;
+                    while (first < partCount && !parts[first].Available) first++;
+                    if (first >= partCount) return;
+                    var rect = new Rectangle(parts[first].Bounds.Left, 0, Math.Max(0, ClientSize.Width - parts[first].Bounds.Left), Height);
+                    if (rect.Width <= 0) return;
+                    var hide = new List<ToolStripButton>();
+                    for (int i = first; i < partCount; i++) if (parts[i].Available) { hide.Add(parts[i]); parts[i].Available = false; }
+                    PerformLayout();
+                    Bitmap back = Snap(rect);
+                    foreach (var h in hide) h.Available = true;
+                    PerformLayout();
+                    Bitmap front = Snap(rect);
+                    if (front == null) { if (back != null) back.Dispose(); return; }
+                    BeginSlide(1, rect, back, front);
+                }
+                else if (common == partCount && oldTags.Count > partCount && oldTail != null && parts[partCount - 1].Available)
+                {   // 나감: 지워진 끝 조각이 새 끝 조각 바로 옆에서 왼쪽으로 사라짐
+                    Rectangle last = parts[partCount - 1].Bounds;
+                    var rect = new Rectangle(last.Right, last.Top, oldTail.Width, oldTail.Height);
+                    Bitmap tail = oldTail; oldTail = null;
+                    BeginSlide(2, rect, null, tail);
+                }
+            }
+            catch (Exception ex) { Program.Log("주소줄 슬라이드: " + ex.Message); ClearSlide(); }
+            finally { if (oldTail != null) oldTail.Dispose(); }
         }
 
         private ToolStripButton NewPart()
@@ -14466,6 +15988,8 @@ namespace KanKan
         private bool showTree = true, showPreview = true, showRows = true, showWelcome = false;   // 12/7 사용자: 아래 '처음 시작하기' 띠는 기본으로 안 보임(설정에서 켤 수 있음)
         private readonly Panel welcome = new Panel();
         private ToolStripButton treeButton, previewButton, rowsButton;
+        private ToolStrip mainToolbar;
+        private StatusStrip mainStatus;
         public bool OpenFoldersInNewTabs { get { return newTabToggle.Checked; } }
         private readonly ToolStripDropDownButton lookButton = new ToolStripDropDownButton(L.T("보기 방식"));
         private static readonly string[] LookNames = { L.T("줄 구분 목록"), L.T("자세히 보기"), L.T("간단한 목록"), L.T("작은 아이콘"), L.T("보통 아이콘"), L.T("큰 아이콘"), L.T("아주 큰 아이콘"), L.T("타일"), L.T("콘텐츠"), L.T("줄 없는 목록"), L.T("Windows 기본 보기 (가상 폴더·시스템 연동)") };
@@ -14476,9 +16000,8 @@ namespace KanKan
         private readonly ToolStripMenuItem setMenu = new ToolStripMenuItem(L.T("작업 세트(&S)"));
         private readonly ToolStripMenuItem treeToggle = new ToolStripMenuItem(L.T("왼쪽 폴더 나무 보이기 (F9)"));
         private List<string[]> favorites;
-        private bool favoriteStyles = true, favoriteGroups = true, showDashboard = true, restoreTabViews = true;
+        private bool favoriteStyles = true, favoriteGroups = true, restoreTabViews = true;
         private string savedSplitSizes;
-        private StartDashboard dashboard;
         private List<string[]> recent;
         private int layoutMode = 4;
         private Pane activePane;
@@ -14620,7 +16143,9 @@ namespace KanKan
             {
                 if (WindowState != FormWindowState.Minimized) wasMaximized = WindowState == FormWindowState.Maximized;
                 ApplyLayoutColors();
+                SkinMotion.Sync();
             };
+            VisibleChanged += delegate { SkinMotion.Sync(); };
             Tip.Draw += DrawSkinnedTip;
             Font = ExplorerTheme.UiFont(9.5f);
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -14674,13 +16199,15 @@ namespace KanKan
             content.Dock = DockStyle.Fill;
             BuildTree();
 
-            StatusStrip ss = new StatusStrip();
+            StatusStrip ss = new SafeStatusStrip();
+            mainStatus = ss;
             ss.BackColor = ExplorerTheme.Toolbar;
             ss.ForeColor = ExplorerTheme.MutedText;
             status.Padding = new Padding(8, 3, 8, 3);
             status.Spring = true; status.TextAlign = ContentAlignment.MiddleLeft;
             ss.Items.Add(status);
             InitDownloadOrigin(ss);
+            InitSelectionInfo(ss);
 
             Controls.Add(content);
             // 파일 칸 가장자리에 붙인 미리보기(평소엔 숨김) · content보다 먼저 자리 잡고 나머지를 content가 채움
@@ -14701,7 +16228,20 @@ namespace KanKan
                 string spot = PreviewSpotAt(screen, out guide);
                 HidePreviewGuide();
                 if (spot == "float") previewFloatBounds = guide;
+                previewSpotExplicit = true;
                 PlacePreview(spot);
+                SyncPreviewSpotButton();
+            };
+            preview.SpotRequested += delegate
+            {
+                if (previewSpot == "left" || previewSpot == "right")
+                {
+                    previewSpotExplicit = true;
+                    PlacePreview(previewSpot == "left" ? "right" : "left");
+                    SyncPreviewSpotButton();
+                    SaveSession();
+                }
+                else ShowLayoutDialog();
             };
             preview.DockDragCancel += HidePreviewGuide;
             Controls.Add(treeSplit);
@@ -14723,11 +16263,15 @@ namespace KanKan
             sidebar.Controls.Add(preview);
             Controls.Add(sidebar);
             Controls.Add(compareBar);     // 두 폴더 비교 요약 줄(평소엔 숨김)
-            Controls.Add(BuildToolbar());
+            mainToolbar = BuildToolbar();
+            Controls.Add(mainToolbar);
             Controls.Add(BuildMenu());
             BuildWelcomeStrip();
             Controls.Add(welcome);
             Controls.Add(ss);
+            SkinMotion.Attach(mainToolbar, () => skin.Preset);
+            SkinMotion.Attach(mainStatus, () => skin.Preset);
+            Disposed += delegate { SkinMotion.Detach(mainToolbar); SkinMotion.Detach(mainStatus); };
 
             LoadSession();
             welcome.Visible = showWelcome;
@@ -14742,13 +16286,22 @@ namespace KanKan
                 // 파일을 빠르게 넘기는 중이면 건너뛰고, 한 박자 멈추면 그때 보여 준다.
                 string seen = String.Join("|", picked);
                 if (PreviewWaitStill && seen != previewSeen) { previewSeen = seen; return; }
-                preview.ShowFiles(picked);
+                preview.ShowFiles(Merge10.ResolveLinks(picked, null));
             };
             VisibleChanged += delegate { SyncPreviewTimer(); };
             Resize += delegate { SyncPreviewTimer(); };
             SyncPreviewTimer();
+            var tabSleepTimer = new Timer { Interval = 60000 };
+            tabSleepTimer.Tick += delegate
+            {
+                DateTime now = DateTime.UtcNow;
+                foreach (Pane p in panes) p.SleepIdleTabs(now);
+            };
+            tabSleepTimer.Start();
             FormClosed += delegate
             {
+                tabSleepTimer.Stop();
+                tabSleepTimer.Dispose();
                 if (pcIndex != null) pcIndex.Dispose();
                 previewTimer.Dispose();
                 Application.RemoveMessageFilter(this);
@@ -14900,10 +16453,18 @@ namespace KanKan
             file.DropDownItems.Add(reopen);
             file.DropDownOpening += delegate { reopen.Visible = ReopenTabs; reopen.Enabled = Pane.ClosedTabs.Count > 0; };
             file.DropDownItems.Add(ShortcutItem(L.T("폴더 경로 복사"), Shortcuts.CopyPath, delegate { CopyPath(); }));
+            var invertSel = ShortcutItem(L.T("선택 뒤집기"), Shortcuts.Invert, delegate { Active.Current.InvertSelection(); });
+            invertSel.ToolTipText = L.T("고른 파일은 풀고 안 고른 파일은 고르고 싶을 때 써요. 몇 개만 빼고 다 고를 때 편해요.");
+            file.DropDownOpening += delegate { invertSel.Enabled = Active.Current.HasFileRows; };
+            file.DropDownItems.Add(invertSel);
             var reopenFiles = ShortcutItem(L.T("방금 연 파일 다시 열기"), Shortcuts.Reopen, null);
             reopenFiles.DropDownItems.Add(L.T("(비어 있음)"));
             reopenFiles.DropDownOpening += delegate { FillReopenMenu(reopenFiles.DropDownItems); };
             file.DropDownItems.Add(reopenFiles);
+            var swapItem = ShortcutItem(L.T("이전 폴더로 돌아가기"), Shortcuts.Swap, delegate { SwapFolder(); });
+            swapItem.ToolTipText = L.T("방금 있던 폴더로 돌아가요. 한 번 더 누르면 다시 지금 폴더로 와요.");
+            file.DropDownOpening += delegate { swapItem.Enabled = Active.Current != null && !String.IsNullOrEmpty(Active.Current.PrevFolder); };
+            file.DropDownItems.Add(swapItem);
             var movedPlace = Item(L.T("→ 옮긴 곳 열기"), Keys.None, delegate { OpenMovedPlace(); });
             file.DropDownOpening += delegate { movedPlace.Enabled = LastMove.Value != null; };
             file.DropDownItems.Add(movedPlace);
@@ -14913,6 +16474,9 @@ namespace KanKan
             file.DropDownItems.Add(new ToolStripSeparator());
             file.DropDownItems.Add(ShortcutItem(L.T("PC 전체에서 파일 검색"), Shortcuts.Search, delegate { ShowPcSearch(); }));
             file.DropDownItems.Add(Item(L.T("문서 안의 글자로 찾기…"), Keys.None, delegate { ShowContentSearch(); }));
+            var changedToday = Item(L.T("오늘 바뀐 파일 모아보기"), Keys.None, delegate { ShowTodayChanged(); });
+            changedToday.ToolTipText = L.T("지금 폴더와 그 아래에서 오늘 고친 것만 새 창에 모아 보여 줘요");
+            file.DropDownItems.Add(changedToday);
             var folderConnection = Item(L.T("모든 폴더를 칸칸 탐색기로 열기"), Keys.None, delegate { ShowSettings(SettingsGroup.Panes); });
             file.DropDownItems.Add(folderConnection);
             file.DropDownOpening += delegate { RefreshFolderConnectionItem(folderConnection); };
@@ -14926,6 +16490,8 @@ namespace KanKan
             previewToggle.Click += delegate { ShowSettings(SettingsGroup.Preview); };
             view.DropDownItems.Add(rowsToggle);
             view.DropDownItems.Add(previewToggle);
+            view.DropDownItems.Add(BuildPreviewSpotMenu());
+            view.DropDownItems.Add(Item("화면 배치 바꾸기…", Keys.None, delegate { ShowLayoutDialog(); }));
             var todayItem = ShortcutItem(L.T("오늘 판"), Shortcuts.Today, delegate { ToggleToday(); });
             view.DropDownOpening += delegate { todayItem.Checked = TodayOpen; };
             view.DropDownItems.Add(todayItem);
@@ -15261,7 +16827,7 @@ namespace KanKan
         private readonly Dictionary<ToolStripButton, EventHandler> btnClick = new Dictionary<ToolStripButton, EventHandler>();
         private ToolStripButton Btn(string text, EventHandler click)
         {
-            ToolStripButton b = new ToolStripButton(text);
+            ToolStripButton b = new HoverToolButton(text);
             HelpTable.Tip(b);
             b.AccessibleName = b.ToolTipText;
             b.Padding = new Padding(5, 3, 5, 3);
@@ -15284,6 +16850,7 @@ namespace KanKan
             tree.ShowLines = false;
             tree.FullRowSelect = true;
             tree.Name = "folderTree";   // 스킨을 바꿔도 나무 글꼴(맑은 고딕·고른 크기)은 그대로
+            tree.AccessibleName = L.English ? "Folder tree" : "폴더 나무";   // 화면 읽기 프로그램이 'TreeView' 대신 이름을 읽도록
             tree.ShowNodeToolTips = true;
             treeIcons.ColorDepth = ColorDepth.Depth32Bit;
             treeIcons.ImageSize = new Size(16, 16);
@@ -15503,7 +17070,7 @@ namespace KanKan
             try
             {
                 string[] dirs = Directory.GetDirectories(path);
-                Array.Sort(dirs, StringComparer.CurrentCultureIgnoreCase);
+                Array.Sort(dirs, Merge10.Names);
                 foreach (string d in dirs)
                 {
                     try
@@ -15615,6 +17182,7 @@ namespace KanKan
             }
             finally { ResumeLayout(true); }
             SyncSidebar();
+            SyncPreviewSpotButton();
             preview.Reload();   // 새 자리 크기에 맞춰 다시 그림
         }
 
@@ -15677,6 +17245,7 @@ namespace KanKan
             previewToggle.Checked = showPreview;
             if (treeButton != null) treeButton.Checked = showTree;
             if (previewButton != null) previewButton.Checked = showPreview;
+            DashSyncSide();
         }
 
         // 저장해 둔 높이대로 · 창이 낮으면 나무가 100px은 남게 줄여서(저장값은 그대로)
@@ -15703,6 +17272,20 @@ namespace KanKan
         }
 
         internal void ShowStatus(string text) { try { status.Text = text; } catch { } }
+
+        // 12/19 이전 폴더로 돌아가기: 방금 있던 폴더 ↔ 지금 폴더. 폴더가 없어졌으면 조용히 무시하고 아래 줄에만 알림.
+        internal void SwapFolder()
+        {
+            BrowserHost b = Active == null ? null : Active.Current;
+            if (b == null) return;
+            string prev = b.PrevFolder;
+            if (String.IsNullOrEmpty(prev)) { ShowStatus(L.T("  돌아갈 이전 폴더가 아직 없어요.")); return; }
+            bool gone = false;
+            try { gone = prev.Length > 2 && Path.IsPathRooted(prev) && !prev.StartsWith("\\\\") && !Directory.Exists(prev); }
+            catch (Exception) { gone = false; }
+            if (gone) { b.PrevFolder = null; ShowStatus(L.T("  이전 폴더가 없어졌거나 지워졌어요.")); return; }
+            b.Go(prev);
+        }
 
         private void FocusFileFilter()
         {
@@ -15747,6 +17330,7 @@ namespace KanKan
                 entry.Key.Controls.Add(entry.Value);
             UpdateLayoutPicker();
             if (activePane == null || activePane.Index >= PaneCount) SetActive(panes[0], false);
+            DashActionsSync();
             RefreshDuplicateTabs();
         }
 
@@ -15833,22 +17417,9 @@ namespace KanKan
             if (recent.Count > 30) recent.RemoveRange(30, recent.Count - 30);
         }
 
-        // F5 옆 칸으로 복사 · F6 옆 칸으로 이동 (고른 파일이 없으면 F5는 원래대로 새로 고침)
-        internal bool SendWithF5F6 = true;
-        private bool SendToNextPane(bool move)
-        {
-            BrowserHost current = Active.Current;
-            string[] paths = current == null ? new string[0] : current.SelectedPaths();
-            if (paths.Length == 0 || PaneCount < 2) return false;
-            Pane next = panes[(Active.Index + 1) % PaneCount];
-            string target = next.CurrentPath;
-            if (String.IsNullOrEmpty(target) || !Directory.Exists(target)) return false;
-            string what = paths.Length == 1 ? "'" + Path.GetFileName(paths[0].TrimEnd('\\')) + "'" : L.F("{0}개", paths.Length);
-            if (MessageBox.Show(this, L.F("{0}을(를) 옆 칸({1}번 · {2})으로 {3}", what, (next.Index + 1), Places.ShortName(target), (move ? L.T("옮길까요?") : L.T("복사할까요?"))), move ? L.T("옆 칸으로 이동 (F6)") : L.T("옆 칸으로 복사 (F5)"),
-                MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return true;
-            FileOps.Run(this, move ? FileOps.Move : FileOps.Copy, paths, target);
-            return true;
-        }
+        // F5/F6 옆 칸 복사·이동 기능 제거(v1.9.7)
+        internal bool SendWithF5F6 = false;
+        private bool SendToNextPane(bool move) { return false; }
 
         private void MirrorToNext()
         {
@@ -16561,7 +18132,6 @@ namespace KanKan
                 l.Add("quickImageEdit=" + (QuickImageEdit ? "1" : "0"));
                 l.Add("favoriteStyles=" + (favoriteStyles ? "1" : "0"));
                 l.Add("favoriteGroups=" + (favoriteGroups ? "1" : "0"));
-                l.Add("dashboard=" + (showDashboard ? "1" : "0"));
                 l.Add("toolbarPins=" + toolbarPins);
                 l.Add("toolbarDedup1=1");
                 l.Add("trashPin1=1");
@@ -16582,18 +18152,35 @@ namespace KanKan
             l.AddRange(Shortcuts.Lines());
             l.Add("todayFxOff=" + (TodayEffectsOff ? "1" : "0"));
             l.Add("motionFxOff=" + (Fx.Off ? "1" : "0"));
+            l.Add("smoothScroll=" + (SkinFileList.SmoothScrollOn ? "1" : "0"));
+            l.Add("sortCascade=" + (FileRows.SortCascadeOn ? "1" : "0"));
+            l.Add("skinMotionOff=" + (SkinMotion.Off ? "1" : "0"));
+            l.Add("skinBackgroundOn=" + (SkinMotion.BackgroundOn ? "1" : "0"));
             l.Add("fxIntro=" + (Fx.IntroSeen ? "1" : "0"));
+            FxBd.Save(l);
             l.Add("recentOpen=" + (RecentOpened.Enabled ? "1" : "0"));
             l.Add("movedBar=" + (MovedBarOn ? "1" : "0"));
             l.Add("pcRescanMinutes=" + PcFileIndex.FullRescanMinutes);
             l.Add("reopenTabs=" + (ReopenTabs ? "1" : "0"));
             l.Add("renameNameOnly=" + (FileRows.RenameNameOnly ? "1" : "0"));
             l.Add("backgroundSort=" + (FileRows.BackgroundSort ? "1" : "0"));
+            l.Add("naturalSort=" + (Merge10.NaturalSort ? "1" : "0"));
+            l.Add("tabDoubleClick=" + Merge10.TabDoubleClick);
+            l.Add("refreshButton=" + (Merge10.RefreshButton ? "1" : "0"));
+            l.Add("noPreviewHex=" + (Merge10.NoPreviewHex ? "1" : "0"));
+            l.Add("noPreviewExts=" + Merge10.NoPreviewExts);
             l.Add("previewWaitStill=" + (PreviewWaitStill ? "1" : "0"));
             l.Add("searchPreview=" + (SearchWindow.PreviewOn ? "1" : "0"));
             l.Add("searchPreviewWidth=" + SearchWindow.PreviewWidth);
             l.Add("searchPreviewSpot=" + SearchWindow.PreviewSpot);
-            l.Add("previewSpot=" + previewSpot);
+            l.Add("previewSpot=" + PreviewSpotToSave);
+            l.Add("previewSpotExplicit=" + (previewSpotExplicit ? "1" : "0"));
+            l.Add("layoutTree=" + layoutTree);
+            l.Add("layoutFunc=" + layoutFunc);
+            l.Add("layoutStatus=" + layoutStatus);
+            l.Add("layoutIcons=" + layoutIcons);
+            l.Add("dashTree=" + (DashTreeOpen ? "1" : "0"));
+            DashSave(l);
             l.Add("previewDockSize=" + previewDockSize);
             l.Add("previewSideHeight=" + previewSideHeight);
             l.Add("sidebarWidth=" + sidebarWidth);
@@ -16607,6 +18194,8 @@ namespace KanKan
                 l.Add("tagFilterButton=" + (FileNotes.ShowTagFilter ? "1" : "0"));
                 l.Add("zipBrowse=" + (ZipBrowse ? "1" : "0"));
                 l.Add("documentPreview=" + (PreviewPanel.DocumentPreview ? "1" : "0"));
+                l.Add("autoCloudFetch=" + (PreviewPanel.AutoCloudFetch ? "1" : "0"));
+                l.Add("zipClash=" + ZipWork.Remembered);   // 871: 압축 이름 겹침 '항상 적용' (-1 = 매번 묻기)
                 l.Add("previewInfo=" + (PreviewPanel.ShowInfo ? "1" : "0"));
                 l.Add("previewTextZoom=" + PreviewPanel.TextZoom.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
                 l.Add("treeZoom=" + treeZoom.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
@@ -16671,7 +18260,6 @@ namespace KanKan
             if (kv.TryGetValue("quickImageEdit", out preference)) QuickImageEdit = preference != "0";
             if (kv.TryGetValue("favoriteStyles", out preference)) favoriteStyles = preference != "0";
             if (kv.TryGetValue("favoriteGroups", out preference)) favoriteGroups = preference != "0";
-            if (kv.TryGetValue("dashboard", out preference)) showDashboard = preference != "0";
             if (kv.TryGetValue("toolbarPins", out preference))
             {
                 // 겹치던 윗줄 버튼 정리(12/2): 한 번만, 겹치는 버튼은 윗줄에서 내리고 '더보기'에 남김 (기능·단축키는 그대로)
@@ -16702,17 +18290,27 @@ namespace KanKan
             ShortcutsChanged();
             if (kv.TryGetValue("todayFxOff", out preference)) TodayEffectsOff = preference == "1";
             if (kv.TryGetValue("motionFxOff", out preference)) Fx.Off = preference == "1";
+            if (kv.TryGetValue("smoothScroll", out preference)) SkinFileList.SmoothScrollOn = preference != "0";
+            if (kv.TryGetValue("sortCascade", out preference)) FileRows.SortCascadeOn = preference != "0";
+            if (kv.TryGetValue("skinMotionOff", out preference)) SkinMotion.Off = preference == "1";
+            SkinMotion.BackgroundOn = kv.TryGetValue("skinBackgroundOn", out preference) && preference == "1";
             if (kv.TryGetValue("fxIntro", out preference)) Fx.IntroSeen = preference == "1";
+            FxBd.Load(kv);
             if (kv.TryGetValue("recentOpen", out preference)) RecentOpened.SetEnabled(preference != "0");
             if (kv.TryGetValue("movedBar", out preference)) MovedBarOn = preference != "0";
             if (kv.TryGetValue("reopenTabs", out preference)) ReopenTabs = preference != "0";
             if (kv.TryGetValue("renameNameOnly", out preference)) FileRows.RenameNameOnly = preference != "0";
             if (kv.TryGetValue("backgroundSort", out preference)) FileRows.BackgroundSort = preference != "0";
+            Merge10.NaturalSort = kv.TryGetValue("naturalSort", out preference) && preference == "1";
+            Merge10.TabDoubleClick = kv.TryGetValue("tabDoubleClick", out preference) && (preference == "1" || preference == "2") ? preference[0] - '0' : 0;
+            Merge10.RefreshButton = kv.TryGetValue("refreshButton", out preference) && preference == "1";
+            Merge10.NoPreviewHex = kv.TryGetValue("noPreviewHex", out preference) && preference == "1";
+            Merge10.NoPreviewExts = kv.TryGetValue("noPreviewExts", out preference) ? preference : null;
             if (kv.TryGetValue("previewWaitStill", out preference)) PreviewWaitStill = preference != "0";
             if (kv.TryGetValue("searchPreview", out preference)) SearchWindow.PreviewOn = preference != "0";
             int searchPreviewWidth;
             if (kv.TryGetValue("searchPreviewWidth", out preference) && int.TryParse(preference, out searchPreviewWidth) &&
-                searchPreviewWidth >= 120 && searchPreviewWidth <= 2000) SearchWindow.PreviewWidth = searchPreviewWidth;
+                searchPreviewWidth >= 120 && searchPreviewWidth <= 2000) SearchWindow.PreviewWidth = SearchWindow.FixNarrowPreview(searchPreviewWidth);
             if (kv.TryGetValue("searchPreviewSpot", out preference) && (preference == "left" || preference == "right" || preference == "bottom"))
                 SearchWindow.PreviewSpot = preference;
             int dockSize;
@@ -16730,6 +18328,8 @@ namespace KanKan
                 sidebarWidth = side;
                 sidebar.Width = Math.Min(side, Math.Max(240, Width - 400));   // 작은 화면에서 다시 켜도 칸이 남게
             }
+            DashTreeOpen = kv.TryGetValue("dashTree", out preference) && preference == "1";
+            DashLoad(kv);
             if (kv.TryGetValue("previewFloat", out preference))
             {
                 string[] parts = preference.Split(',');
@@ -16738,13 +18338,21 @@ namespace KanKan
                     int.TryParse(parts[2], out fw) && int.TryParse(parts[3], out fh) && fw >= 200 && fh >= 160)
                     previewFloatBounds = new Rectangle(fx, fy, fw, fh);
             }
+            if (kv.TryGetValue("previewSpotExplicit", out preference)) previewSpotExplicit = preference == "1";
+            if (kv.TryGetValue("layoutTree", out preference) && (preference == "show" || preference == "right" || preference == "hide")) layoutTree = preference;
+            if (kv.TryGetValue("layoutFunc", out preference) && (preference == "bottom" || preference == "top" || preference == "hide")) layoutFunc = preference;
+            if (kv.TryGetValue("layoutStatus", out preference) && (preference == "show" || preference == "hide")) layoutStatus = preference;
+            if (kv.TryGetValue("layoutIcons", out preference) && (preference == "text" || preference == "icon")) layoutIcons = preference;
             if (kv.TryGetValue("previewSpot", out preference) && preference != previewSpot)
             {
+                if (preference == "left" || preference == "right" || preference == "bottom" || preference == "float") previewSpotExplicit = true;
                 if (preference == "float") Shown += delegate { PlacePreview("float"); };   // 따로 뜬 창은 메인 창이 뜬 뒤에
                 else PlacePreview(preference);
             }
+            if (layoutTree == "right") { sidebar.Dock = DockStyle.Right; treeSplit.Dock = DockStyle.Right; }
+            if (layoutStatus == "hide" && mainStatus != null) mainStatus.Visible = false;
+            SyncPreviewSpotButton();
             if (kv.TryGetValue("cloudSafeThumbs", out preference)) ShellThumbs.CloudSafe = preference != "0";
-            if (kv.TryGetValue("sendF5F6", out preference)) SendWithF5F6 = preference != "0";
             if (kv.TryGetValue("showHiddenDrives", out preference)) DriveFilter.ShowHidden = preference == "1";
             if (kv.TryGetValue("menuOrder", out preference))
                 FileRows.MenuOrder = preference.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).ToList();
@@ -16755,6 +18363,8 @@ namespace KanKan
             if (kv.TryGetValue("tagFilterButton", out preference)) FileNotes.SetShowTagFilter(preference != "0");
             if (kv.TryGetValue("zipBrowse", out preference)) ZipBrowse = preference != "0";
             if (kv.TryGetValue("documentPreview", out preference)) PreviewPanel.DocumentPreview = preference != "0";
+            if (kv.TryGetValue("autoCloudFetch", out preference)) PreviewPanel.AutoCloudFetch = preference != "0";
+            { int clashValue; if (kv.TryGetValue("zipClash", out preference) && Int32.TryParse(preference, out clashValue) && clashValue >= -1 && clashValue <= 3 && clashValue != 1) ZipWork.Remembered = clashValue; }
             PreviewPanel.ShowInfo = kv.TryGetValue("previewInfo", out preference) && preference == "1";
             float textZoom;
             PreviewPanel.TextZoom = kv.TryGetValue("previewTextZoom", out preference) && float.TryParse(preference, System.Globalization.NumberStyles.Float,
@@ -16890,8 +18500,7 @@ namespace KanKan
             foreach (Control c in layoutParts) CenterSplit((SplitContainer)c);
             RestoreSplitSizes();
             if (Active.Current != null) Active.Current.FocusView();
-            if (ShouldWelcome()) BeginInvoke((MethodInvoker)(() => ShowWelcomeGuide(true)));   // 처음 한 번: 시작 화면 대신 추천 설정
-            else if (showDashboard) BeginInvoke((MethodInvoker)ShowDashboard);
+            if (ShouldWelcome()) BeginInvoke((MethodInvoker)(() => ShowWelcomeGuide(true)));   // 처음 한 번: 추천 설정 (v1.9.8: '시작 화면' 창은 뺌)
         }
 
         private static int SplitSize(SplitContainer split)
@@ -16914,17 +18523,6 @@ namespace KanKan
                 if (max >= split.Panel1MinSize)
                     split.SplitterDistance = Math.Max(split.Panel1MinSize, Math.Min(max, (int)(size * (long)ratio / 10000)));
             }
-        }
-
-        private void ShowDashboard()
-        {
-            if (dashboard == null || dashboard.IsDisposed)
-            {
-                dashboard = new StartDashboard(favorites.GroupBy(f => f[1], StringComparer.OrdinalIgnoreCase).Select(g => g.First()), recent, favoriteStyles, GoActive,
-                    value => { showDashboard = value; SaveSession(); });
-                dashboard.Show(this);
-            }
-            else dashboard.Activate();
         }
 
         protected override void OnResizeEnd(EventArgs e) { base.OnResizeEnd(e); }
@@ -17023,6 +18621,7 @@ namespace KanKan
                 }
                 if (TreeZoomKey(key, mods)) return true;   // 12/8: 나무 크기 원래대로
                 if (HandleExtraKey(key | mods)) return true;   // 바꿀 수 있는 단축키
+                if (DashKey(key, mods, inView)) return true;   // v1.9.8 4칸 대시보드: Tab 다음 칸 · Ctrl+B 서랍
                 if (key == Keys.Enter && pane != null &&
                     (mods == Keys.Control || (mods == Keys.None && OpenFoldersInNewTabs)) &&
                     TryOpenSelectedFolderTab(pane, m.HWnd)) return true;
@@ -17059,7 +18658,6 @@ namespace KanKan
                     if (key == Keys.F7) { TogglePreview(); return true; }
                     if (key == Keys.F8) { ToggleFileRows(); return true; }
                     if (key == Keys.F9) { ToggleTree(); return true; }
-                    if ((key == Keys.F5 || key == Keys.F6) && SendWithF5F6 && inView && !Native.FocusIsEdit() && SendToNextPane(key == Keys.F6)) return true;
                     if (key == Keys.F5 && Active.Current != null) { Active.Current.RefreshView(); return true; }
                     if (key == Keys.F1) { ShowHelp(); return true; }
                     if (key == Keys.F4) { Active.FocusAddress(); return true; }
@@ -17129,6 +18727,10 @@ namespace KanKan
                     ShowBreadcrumbs = value;
                     foreach (Pane pane in panes) pane.UpdateAddress();
                 }, true);
+                dialog.Choice(panesGroup, L.T("탭을 두 번 누르면"), new[] { L.T("같은 폴더로 새 탭 (원래대로)"), L.T("탭 닫기"), L.T("물어보기 (메뉴)") },
+                    () => Merge10.TabDoubleClick, value => Merge10.TabDoubleClick = value, 0, L.T("고정한 탭과 마지막 탭은 닫지 않아요."));
+                dialog.Toggle(panesGroup, L.T("칸 윗줄에 ↻ 새로 고침 단추 (좁은 칸에선 숨김)"), () => Merge10.RefreshButton,
+                    value => { Merge10.RefreshButton = value; FitRefreshButtons(); }, false);
                 dialog.Toggle(panesGroup, L.T("여러 칸에 열린 같은 폴더 표시 (↔)"), () => showDuplicateTabs,
                     value => { showDuplicateTabs = value; RefreshDuplicateTabs(); }, true);
                 dialog.ActionRow(panesGroup, L.T("선택한 칸 이름 바꾸기"), () => Active.RenamePane(dialog),
@@ -17164,8 +18766,18 @@ namespace KanKan
                 dialog.Toggle(appearance, L.T("첫 사용 안내 표시"), () => showWelcome, SetWelcomeVisible, true);
                 dialog.ActionRow(appearance, L.T("표시 열 및 순서 편집"), () => { if (ShowColumnChooser(dialog)) dialog.Keep(L.T("열")); },
                     () => L.F("{0}개 표시", FileColumns.Active.Length), () => ApplyFileColumns(FileColumns.DefaultOrder()));
-                dialog.Choice(appearance, L.T("스킨"), SkinSettings.Presets, () => skin.Preset,
-                    value => look(new SkinSettings { Preset = value }), 0);
+                dialog.Note(appearance, L.T("✨ 새로 생겼어요: 스킨을 작은 미리보기 카드로 보고 골라요. 눈이 부시면 어두운 스킨을 골라 보세요."));
+                dialog.Hold(() => skin.Preset, value => look(new SkinSettings { Preset = value }), L.T("스킨"));
+                dialog.ActionRow(appearance, L.T("스킨 고르기 (카드 보기)"),
+                    () => { if (ShowSkinSettings(dialog)) dialog.Keep(L.T("스킨"), L.T("글꼴"), L.T("배경"), L.T("안내 배너 색"), L.T("선택한 탭 색")); },
+                    () => SkinSettings.Presets[skin.Preset],
+                    () => { if (skin.Preset != 0) look(new SkinSettings()); });
+                dialog.Toggle(appearance, L.T("움직이는 스킨 끄기 (정적 색으로만 보기)"), () => SkinMotion.Off,
+                    value => { SkinMotion.Off = value; SkinMotion.Sync(); }, false, null,
+                    L.T("기존 스킨 움직임과 배경 효과를 모두 멈추고 색만 보고 싶을 때 켜세요."));
+                dialog.Toggle(appearance, L.T("스킨 배경 효과 켜기"), () => SkinMotion.BackgroundOn,
+                    value => { SkinMotion.BackgroundOn = value; SkinMotion.Sync(); }, false, null,
+                    L.T("눈결정이나 별빛처럼 스킨마다 어울리는 움직임을 위아래 줄에 더해요. 스킨 카드에 마우스를 올리면 효과 이름과 설명이 나와요."));
                 string[] fonts = SkinSettings.FontLabels.Concat(InstalledSkinFonts.Names).ToArray();
                 dialog.Choice(appearance, L.T("글꼴"), fonts, () => skin.FontFamilyName == null ? skin.Font :
                     SkinSettings.FontLabels.Length + Array.IndexOf(InstalledSkinFonts.Names, skin.FontFamilyName),
@@ -17181,13 +18793,9 @@ namespace KanKan
                     value => { skin.Banner = value; look(skin); }, 0);
                 dialog.Choice(appearance, L.T("선택한 탭 색"), SkinSettings.ColorLabels, () => skin.Tab,
                     value => { skin.Tab = value; look(skin); }, 0);
-                dialog.ActionRow(appearance, L.T("스킨 조합 미리보기…"), () => { if (ShowSkinSettings(dialog)) dialog.Keep(L.T("스킨"), L.T("글꼴"), L.T("배경"), L.T("안내 배너 색"), L.T("선택한 탭 색")); });
                 dialog.Choice(appearance, L.T("글자 크기 (다시 켜면 적용)"), PhoneUi.Look.SizeNames,
                     () => Math.Max(0, Array.IndexOf(PhoneUi.Look.SizeNames, uiZoom)),
                     value => { uiZoom = PhoneUi.Look.SizeNames[value]; SaveSession(); }, 0);
-                dialog.Choice(appearance, L.T("언어"), new[] { L.T("자동 (PC 언어)"), L.T("한국어"), "English" },
-                    () => Math.Max(0, Array.IndexOf(L.Modes, L.Saved)), value => L.SaveSetting(L.Modes[value]), 0,
-                    L.T("화면에 쓰는 말을 골라요. 바꾸면 칸칸을 껐다 켠 뒤부터 적용돼요. '자동'은 PC 표시 언어가 한국어면 한국어, 아니면 영어로 보여요. 되돌리려면 '한국어'나 '자동'을 고르세요."));
                 dialog.Note(appearance, L.T("윗줄에 꺼내 둘 버튼을 골라요. 안 고른 버튼은 오른쪽 '더보기' 안에 있어요."));
                 foreach (ToolStripButton optional in optionalButtons)
                 {
@@ -17199,14 +18807,17 @@ namespace KanKan
                 dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 경로·이름 복사 표시"), () => QuickPathCopy, value => QuickPathCopy = value, true);
                 dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 새로 만들기 표시"), () => QuickCreate, value => QuickCreate = value, true);
                 dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 다른 프로그램으로 열기 표시"), () => QuickOpenWith, value => QuickOpenWith = value, true);
+                // 871: 압축 풀 때 이름이 겹치면 — 확인 창의 '항상 적용'을 여기서 되돌릴 수 있음
+                int[] clashValues = { -1, (int)ZipClash.Rename, (int)ZipClash.Skip, (int)ZipClash.Overwrite };
+                dialog.Choice(SettingsGroup.Files, L.T("압축 이름 겹침"), new[] { L.T("매번 묻기"), L.T("자동 이름 바꿔 풀기"), L.T("항상 건너뛰기"), L.T("항상 덮어쓰기") },
+                    () => Math.Max(0, Array.IndexOf(clashValues, ZipWork.Remembered)), value => ZipWork.Remembered = clashValues[value], 0,
+                    L.T("압축을 풀 때 같은 이름이 이미 있으면 어떻게 할지예요. '매번 묻기'면 풀기 전에 4가지 중 고르는 창이 떠요."));
                 dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 이미지 빠른 편집 표시"), () => QuickImageEdit, value => QuickImageEdit = value, true);
                 dialog.Toggle(SettingsGroup.Appearance, L.T("다른 앱이 바꾼 파일 줄을 잠깐 강조"), () => FlashExternalChanges,
                     value => FlashExternalChanges = value, true);
                 dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 파일 사용 프로그램 확인 표시"), () => ShowLockCheck,
                     value => ShowLockCheck = value, true);
-                dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 색 태그·메모 표시"), () => FileTagMenu, value => FileTagMenu = value, true);
-                dialog.Toggle(SettingsGroup.Files, L.T("이름 찾기 줄에 태그 거르기 버튼 표시"), () => FileNotes.ShowTagFilter,
-                    FileNotes.SetShowTagFilter, true);
+                dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 파일 메모 표시"), () => FileTagMenu, value => FileTagMenu = value, true);
                 dialog.Toggle(SettingsGroup.Files, L.T("방금 연 파일 기록하기 (이 PC에만 · 10개까지)"), () => recentWanted ?? RecentOpened.Enabled,
                     on => recentWanted = on, true);
                 dialog.ActionRow(SettingsGroup.Files, L.T("방금 연 파일 기록 지우기"), () => RecentOpened.Clear(),
@@ -17220,17 +18831,29 @@ namespace KanKan
                     () => L.F("오늘 판 {0}", ShortcutLabel(Shortcuts.Today)),
                     RestoreTodayKey);
                 dialog.Toggle(appearance, L.T("오늘 판 효과 끄기 (미끄러짐·막대 차오름)"), () => TodayEffectsOff, value => TodayEffectsOff = value, false);
-                dialog.Toggle(appearance, L.T("움직임 효과 모두 끄기 (탭 표시·지금 칸·끝 알림·카드·거르기)"), () => Fx.Off, value => Fx.Off = value, false);
+                dialog.Toggle(appearance, L.T("움직임 효과 모두 끄기 (탭 표시·지금 칸·끝 알림·카드·거르기)"), () => Fx.Off, value => { Fx.Off = value; SkinMotion.Sync(); }, false);
                 dialog.Note(appearance, Fx.Guide);
+                dialog.Toggle(appearance, "마우스 휠 부드러운 스크롤 (목록·왼쪽 목록·오늘 판)", () => SkinFileList.SmoothScrollOn, value => SkinFileList.SmoothScrollOn = value, true, null,
+                    "마우스 휠로 목록·왼쪽 목록·오늘 판을 올리고 내릴 때 부드럽게 미끄러져요. 끄면 즉시 칸 단위로 움직여요.");
+                dialog.Toggle(appearance, L.T("정렬할 때 목록 차르르 다시 깔기"), () => FileRows.SortCascadeOn, value => FileRows.SortCascadeOn = value, true, null,
+                    L.T("정렬 기준을 바꿀 때 화면에 보이는 줄이 위에서부터 0.2초 안에 차르르 다시 깔려요. 300줄을 넘거나 움직임 효과를 끄면 바로 바뀌어요."));
+                dialog.Toggle(appearance, L.T("복사·이동 꼬리표 날아가기"), () => FxBd.FlyOn, value => FxBd.FlyOn = value, true, null, L.T(FxBd.FlyTip));
+                dialog.Note(appearance, L.T("복사·이동이 끝나면 '3개 복사' 꼬리표가 도착 폴더로 날아가요. 마우스를 올리면 설명이 떠요."));
+                dialog.Toggle(appearance, L.T("고른 줄 띠 · 상태줄 개수 굴리기"), () => FxBd.BandOn, value => FxBd.BandOn = value, true, null, L.T(FxBd.BandTip));
+                dialog.Note(appearance, L.T("고른 줄 왼쪽에 색 띠가 자라고, 아래에 '3개 골랐어요 · 12 MB'가 보여요. 마우스를 올리면 설명이 떠요."));
+                dialog.Choice(appearance, L.T("꼬리표·띠 색"), Array.ConvertAll(FxBd.ColorNames, n => L.T(n)), () => FxBd.ColorChoice, value => FxBd.ColorChoice = value, 0,
+                    L.T("꼬리표·선택 띠 색이에요. 어느 쪽이든 지금 고른 스킨의 색을 따라가요. 눈에 안 띄면 다른 색으로 바꿔 보세요."));
+                dialog.Choice(appearance, L.T("꼬리표·띠 빠르기"), Array.ConvertAll(FxBd.SpeedNames, n => L.T(n)), () => FxBd.SpeedChoice, value => FxBd.SpeedChoice = value, 1,
+                    L.T("느리게는 1.6배, 빠르게는 0.6배 걸려요. 눈이 편한 쪽으로 고르세요."));
                 dialog.Toggle(SettingsGroup.Files, L.T("방금 내려받은 파일에 초록색 칠하기 (30분 동안)"), () => RecentDownload.Enabled,
                     RecentDownload.SetEnabled, true);
                 dialog.Note(SettingsGroup.Files, L.T("방금 받은 파일을 바로 찾을 때 써요. 줄에 마우스를 올리면 풀리는 시각이 보여요. 복사·옮기기·압축 풀기·이름 바꾼 파일과 USB·네트워크는 안 칠해요.")
                 );
-                dialog.Note(SettingsGroup.Files, L.T("색 태그와 메모는 설정 폴더(data)에만 저장돼요. 파일 자체는 바뀌지 않아요. 메모는 '열 설정'에서 메모 열로도 볼 수 있어요."));
+                dialog.Note(SettingsGroup.Files, L.T("메모는 설정 폴더(data)에만 저장돼요. 파일 자체는 바뀌지 않아요. 메모는 '열 설정'에서 메모 열로도 볼 수 있어요."));
                 dialog.Toggle(SettingsGroup.Files, L.T("옮기기·지우기 뒤 5초 동안 '되돌리기' 알림줄 표시"), () => UndoBarOn, value => UndoBarOn = value, true);
                 dialog.Toggle(SettingsGroup.Files, L.T("폴더를 열면 경로 줄 아래에 폴더 메모 한 줄 표시"), () => FileNotes.ShowFolderMemoBar,
                     FileNotes.SetShowFolderMemoBar, true);
-                dialog.ActionRow(SettingsGroup.Files, L.T("못 찾은 메모·태그 정리 (이름 바뀐·옮긴 폴더)"), () => MissingNotesDialog.Show(dialog),
+                dialog.ActionRow(SettingsGroup.Files, L.T("못 찾은 메모 정리 (이름 바뀐·옮긴 폴더)"), () => MissingNotesDialog.Show(dialog),
                     () => L.F("{0}개 저장됨", FileNotes.Count));
                 dialog.Toggle(SettingsGroup.Files, L.T("zip 파일을 열면 칸칸에서 내용 보기 (골라서 풀기)"), () => ZipBrowse, value => ZipBrowse = value, true);
                 dialog.Toggle(SettingsGroup.Files, L.T("오른쪽 메뉴에 인쇄 목록에 담기 표시"), () => PrintListMenu, value => PrintListMenu = value, true);
@@ -17251,8 +18874,18 @@ namespace KanKan
                     () => { afterClose = ShowPcSearch; dialog.Close(); }, () => ShortcutLabel(Shortcuts.Search));
                 dialog.Toggle(SettingsGroup.Preview, L.T("파일 미리보기 표시 (F7)"), () => showPreview,
                     value => { if (value != showPreview) TogglePreview(); }, true);
+                string[] spotLabels = { "오른쪽", "왼쪽", "아래", "따로 창", "왼쪽 목록 아래" };
+                string[] spotValues = { "right", "left", "bottom", "float", "sidebar" };
+                dialog.Choice(SettingsGroup.Preview, "미리보기 창 위치", spotLabels,
+                    () => Math.Max(0, Array.IndexOf(spotValues, previewSpot)),
+                    value => { previewSpotExplicit = true; PlacePreview(spotValues[value]); SyncPreviewSpotButton(); }, 0,
+                    "미리보기 창을 왼쪽·오른쪽·아래·따로 창 중 원하는 자리에 놓아요. [저장]을 눌러야 유지돼요.");
+                dialog.ActionRow(SettingsGroup.Preview, "화면 배치 바꾸기… (미리보기·폴더 목록·기능 줄)", () => { afterClose = ShowLayoutDialog; dialog.Close(); });
                 dialog.Toggle(SettingsGroup.Preview, L.T("Windows 문서 화면과 칸칸 문서 미리보기"), () => PreviewPanel.DocumentPreview,
                     value => { PreviewPanel.DocumentPreview = value; RefreshPreview(); }, true);
+                dialog.Toggle(SettingsGroup.Preview, L.T("원드라이브 '온라인 전용' 파일은 고르면 저절로 내려받아 미리보기"), () => PreviewPanel.AutoCloudFetch,
+                    value => { PreviewPanel.AutoCloudFetch = value; RefreshPreview(); }, true);
+                dialog.Note(SettingsGroup.Preview, L.T("구름 아이콘(이 PC에 내용이 없는) 파일을 한 번 누르면 그 파일 하나만 내려받아 바로 미리보기를 보여 줘요(인터넷을 쓰고, 100MB가 넘는 파일은 받지 않아요). 끄면 안내만 보여 주고, 파일을 두 번 눌러 열 때 내려받아요."));
                 dialog.Note(SettingsGroup.Preview, L.T("문서는 칸칸이 먼저 직접 읽어 보여 줘요(엑셀 = 첫 시트 표 그림 · 한글 = 저장된 미리보기 글 · PDF = 쪽 그림) → 휠로 확대, 확대한 뒤 끌어서 이동. 직접 못 읽는 문서는 이 PC 프로그램(Office·한글·PDF 보기)의 Windows 문서 화면을 빌려 쓰고, 미리보기 위 '원래 보기'를 눌러도 바꿀 수 있어요(그 화면은 휠 확대·끌기가 안 돼요)."));
 
                 var favoritesGroup = SettingsGroup.Favorites;
@@ -17273,19 +18906,20 @@ namespace KanKan
                     () => L.T("닫은 탭 되살리기") + " (" + ShortcutLabel(Shortcuts.ReopenTab) + ")");
                 dialog.Toggle(panesGroup, L.T("파일이 수천 개인 폴더는 정렬을 뒤에서 (화면 안 멈춤)"), () => FileRows.BackgroundSort,
                     value => FileRows.BackgroundSort = value, true);
-                dialog.Toggle(SettingsGroup.Files, L.T("F5 옆 칸으로 복사 · F6 옆 칸으로 이동 (고른 게 없으면 F5=새로 고침)"), () => SendWithF5F6,
-                    value => SendWithF5F6 = value, true);
                 dialog.ActionRow(SettingsGroup.Files, L.T("오른쪽 메뉴 순서 바꾸기…"), () => { if (MenuOrderDialog.Show(dialog)) dialog.Keep(L.T("메뉴")); },
                     () => FileRows.MenuOrder.Count > 0 ? L.T("바꾼 순서") : L.T("처음 순서"), () => FileRows.MenuOrder = new List<string>());
                 dialog.Toggle(SettingsGroup.Preview, L.T("파일을 빨리 넘길 땐 미리보기 건너뛰고 멈추면 표시"), () => PreviewWaitStill,
                     value => PreviewWaitStill = value, true);
+                dialog.Toggle(SettingsGroup.Preview, L.T("글자로 못 읽는 파일(.lnk·.db·.dll 등)은 16진수 대신 '미리보기 없음'"), () => Merge10.NoPreviewHex,
+                    value => { Merge10.NoPreviewHex = value; if (preview != null) preview.Reload(); }, false, null,
+                    L.T("숨길 확장자는 설정 폴더의 session.txt 'noPreviewExts=' 줄에서 고칠 수 있어요."));
                 dialog.Toggle(SettingsGroup.Preview, L.T("원드라이브 '온라인 전용' 파일은 썸네일 때문에 내려받지 않기"), () => ShellThumbs.CloudSafe,
                     value => ShellThumbs.CloudSafe = value, true);
+                dialog.Toggle(SettingsGroup.Files, L.T("이름순에서 숫자를 크기대로 (1, 2, 10 · 1-1, 1-2, 3-4)"), () => Merge10.NaturalSort,
+                    value => { bool changed = Merge10.NaturalSort != value; Merge10.NaturalSort = value; if (changed) ResortForNaturalSort(); }, false,
+                    null, L.T("끄면 원래처럼 글자 순서로 비교해요(10이 2보다 앞)."));
                 dialog.Toggle(SettingsGroup.Files, L.T("이름 바꾸기(F2) 때 확장자 빼고 이름만 선택"), () => FileRows.RenameNameOnly,
                     value => FileRows.RenameNameOnly = value, true);
-                dialog.Toggle(favoritesGroup, L.T("앱을 열면 시작 화면 표시"), () => showDashboard,
-                    value => showDashboard = value, true);
-                dialog.ActionRow(favoritesGroup, L.T("시작 화면 열기"), () => { afterClose = ShowDashboard; dialog.Close(); });
                 dialog.Toggle(panesGroup, L.T("다음 실행 때 탭의 스크롤·선택 복원"), () => restoreTabViews,
                     value => restoreTabViews = value, true);
                 dialog.Note(favoritesGroup, L.T("즐겨찾기와 작업 세트는 각 메뉴에서 바로 열 수 있어요."));
@@ -17436,7 +19070,9 @@ namespace KanKan
 
         private void StartPcIndex()
         {
-            if (pcIndex == null) pcIndex = new PcFileIndex(Path.Combine(Store.Dir, "pc-file-index.bin"));
+            if (pcIndex != null) return;
+            string oldIndex, index = SearchPlaces.IndexPath(out oldIndex);   // v1.5.0 항목 631: data 가 OneDrive 안이면 색인은 LocalAppData 로
+            pcIndex = new PcFileIndex(index, null, oldIndex);
         }
 
 #if KANKAN_TESTS
@@ -17514,6 +19150,14 @@ namespace KanKan
         }
 #endif
 
+        // 846: 검색 창을 지금 폴더 · 오늘 · 날짜 최신 순으로 맞춰 열어요
+        internal void ShowTodayChanged()
+        {
+            string folder = Active.Current == null ? null : Active.Current.ParsingName;
+            ShowPcSearch();
+            searchWindow.ShowToday(folder);
+        }
+
         private void ShowPcSearch()
         {
             StartPcIndex();
@@ -17522,6 +19166,7 @@ namespace KanKan
                 searchWindow = new SearchWindow(pcIndex, GoActive, () => PreviewWaitStill, () => Active.Current == null ? null : Active.Current.ParsingName);
                 searchWindow.Show(this);
             }
+            if (searchWindow.WindowState == FormWindowState.Minimized) searchWindow.WindowState = FormWindowState.Normal;
             searchWindow.Activate();
         }
 
@@ -17573,17 +19218,25 @@ namespace KanKan
 
         private void ApplySelectedSkin(SkinSettings selection)
         {
+            bool wave = skin != null && selection != null &&
+                (skin.Preset != selection.Preset || skin.Background != selection.Background || skin.Tab != selection.Tab || skin.Banner != selection.Banner);
+            Bitmap before = wave ? SkinRipple.Capture(this) : null;
             SkinBackground.ApplyWhileLocked(this, delegate
             {
                 skin = selection;
                 ExplorerTheme.Palette = new SkinPalette(skin);
                 ApplySkin();
             });
+            if (before != null) SkinRipple.Play(this, before, ExplorerTheme.Mark);
         }
 
         protected override void WndProc(ref Message message)
         {
-            if (message.Msg == 0x0219 /* WM_DEVICECHANGE */) SlowPath.DeviceChanged(message.WParam, message.LParam);
+            if (message.Msg == 0x0219 /* WM_DEVICECHANGE */)
+            {
+                SlowPath.DeviceChanged(message.WParam, message.LParam);
+                if (dashNav != null) dashNav.ReadDrives();   // 창 메시지는 화면 스레드에서 옴 · 드라이브 줄을 60초 안 기다리고 바로 다시 읽음
+            }
             if (!SkinBackground.Erase(this, ref message)) base.WndProc(ref message);
         }
 
@@ -17693,6 +19346,8 @@ namespace KanKan
                 UpdateLayoutPicker();
                 foreach (Image icon in oldDiagrams) icon.Dispose();
                 foreach (Image icon in oldGlyphs) icon.Dispose();
+                SkinMotion.Sync();
+                DashPaint();
             }
             finally { ResumeLayout(true); }
         }
@@ -17899,177 +19554,6 @@ namespace KanKan
     }
 
     // 시작 화면(11/29 v2 · 사용자 '칸칸도 넣어줘'): 척척 홈과 같은 색 있는 타일 + 움직임(PhoneUi.Tile) · 색은 지금 스킨을 따라가요.
-    internal sealed class StartDashboard : Form
-    {
-        private readonly Panel body = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
-        private readonly List<Control> rows = new List<Control>();   // 머리글(Label) 또는 타일 묶음 시작 표시
-        private readonly List<PhoneUi.Tile> tiles = new List<PhoneUi.Tile>();
-        private readonly Dictionary<PhoneUi.Tile, int> section = new Dictionary<PhoneUi.Tile, int>();
-        private readonly List<Label> headers = new List<Label>();
-        private readonly List<Label> empties = new List<Label>();
-
-        internal StartDashboard(IEnumerable<string[]> favorites, IEnumerable<string[]> recent, bool useStyle, Action<string> open, Action<bool> showChanged = null)
-        {
-            Text = L.T("칸칸 탐색기 · 시작");
-            StartPosition = FormStartPosition.CenterParent;
-            AutoScaleMode = AutoScaleMode.Dpi;
-            ShowInTaskbar = false;
-            MinimizeBox = false;
-            MaximizeBox = false;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            ClientSize = new Size(720, 580);
-            KeyPreview = true;
-
-            AddSection(0, L.T("★ 즐겨찾기"), favorites.Take(9).Select(a => new[] { FavoriteStyle.Caption(a, useStyle), a[1] }), open, "",
-                L.T("아직 없어요 · 폴더 위 ☆를 누르면 여기에 생겨요"));
-            AddSection(1, L.T("최근 폴더"), recent.Take(12).Select(a => new[] { Places.ShortName(a[1]), a[1] }), open, "folder", L.T("아직 없어요"));
-
-            var diskLines = new List<string>();
-            foreach (DriveInfo disk in DriveInfo.GetDrives())
-                try
-                {
-                    if (disk.DriveType == DriveType.Fixed && disk.IsReady)
-                        diskLines.Add(L.F("{0} {1} 남음", disk.Name, PreviewPanel.FormatSize(disk.AvailableFreeSpace)));
-                }
-                catch (IOException) { } catch (UnauthorizedAccessException) { }
-            var disks = new Label { Text = L.T("디스크 여유 공간   ") + String.Join("   ·   ", diskLines), Dock = DockStyle.Bottom, Height = 30,
-                AutoEllipsis = true, Padding = new Padding(18, 6, 12, 0) };
-            var bottom = new Panel { Dock = DockStyle.Bottom, Height = 52, Padding = new Padding(16, 8, 16, 8) };
-            var close = new RoundedButton { Text = L.T("닫기"), Width = 88, Dock = DockStyle.Right, DialogResult = DialogResult.Cancel };
-            close.Click += delegate { Close(); };
-            bottom.Controls.Add(close);
-            if (showChanged != null)
-            {
-                // 다음부터 이 화면을 켤지 바로 고른다(설정 > 즐겨찾기 '앱을 열면 시작 화면 표시'와 같은 값).
-                var again = new CheckBox { Text = L.T("앱을 열 때 이 화면 보기"), Checked = true, AutoSize = true, Dock = DockStyle.Left,
-                    AccessibleName = L.T("앱을 열 때 시작 화면 보기") };
-                again.CheckedChanged += delegate { showChanged(again.Checked); };
-                bottom.Controls.Add(again);
-            }
-            CancelButton = close;
-            Controls.Add(body);
-            Controls.Add(disks);
-            Controls.Add(bottom);
-            MainForm.ApplySkinTo(this);
-            disks.ForeColor = ExplorerTheme.MutedText;
-            foreach (Label h in headers) h.ForeColor = ExplorerTheme.Text;
-            foreach (Label e in empties) e.ForeColor = ExplorerTheme.MutedText;
-            body.Resize += delegate { LayoutTiles(); };
-            Shown += delegate
-            {
-                LayoutTiles();
-                PhoneUi.Tile.PlayIntro(tiles);
-                if (tiles.Count > 0) tiles[0].Focus();
-            };
-        }
-
-        private static Bitmap GlyphIcon(string glyph, Color color, int px)
-        {
-            var bmp = new Bitmap(px + 4, px + 4);
-            if (glyph == "folder")
-            {
-                // 폴더 모양을 직접 그림(글꼴 아이콘은 PC마다 모양이 달라서)
-                using (Graphics g = Graphics.FromImage(bmp))
-                using (var fill = new SolidBrush(color))
-                {
-                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                    float w = px, h = px * 0.78f, x = 2, y = 2 + (px - h) / 2;
-                    using (var tab = PhoneUi.Look.Round(new RectangleF(x, y, w * 0.45f, h * 0.35f), px * 0.08f)) g.FillPath(fill, tab);
-                    using (var main = PhoneUi.Look.Round(new RectangleF(x, y + h * 0.18f, w, h * 0.82f), px * 0.12f)) g.FillPath(fill, main);
-                }
-                return bmp;
-            }
-            using (Graphics g = Graphics.FromImage(bmp))
-            using (var f = new Font("Segoe MDL2 Assets", px * 0.82f, GraphicsUnit.Pixel))
-            using (var b = new SolidBrush(color))
-            using (var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-            {
-                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                g.DrawString(glyph, f, b, new RectangleF(0, 0, bmp.Width, bmp.Height), fmt);
-            }
-            return bmp;
-        }
-
-        private void AddSection(int id, string title, IEnumerable<string[]> places, Action<string> open, string glyph, string emptyText)
-        {
-            var header = new Label { Text = title, AutoSize = false, Height = 30, Font = ExplorerTheme.UiFont(10.5f, FontStyle.Bold),
-                TextAlign = ContentAlignment.BottomLeft };
-            headers.Add(header); body.Controls.Add(header); rows.Add(header);
-            Color card = SkinPalette.Mix(ExplorerTheme.Surface, ExplorerTheme.Text, .07);
-            bool dark = ExplorerTheme.Surface.GetBrightness() < 0.45f;
-            int n = 0;
-            foreach (string[] place in places)
-            {
-                Color accent = PhoneUi.Look.Colors[(n + id * 2) % PhoneUi.Look.Colors.Length];
-                if (dark) accent = PhoneUi.Look.Mix(accent, Color.White, 0.30);
-                var tile = new PhoneUi.Tile
-                {
-                    Text = place[0], Subtitle = place[1], Accent = accent, Zoom = ExplorerTheme.Zoom, NoChipRow = true,
-                    CardColor = card, InkColor = ExplorerTheme.Text, SubColor = ExplorerTheme.MutedText,
-                    LineColor = ExplorerTheme.Divider, DimColor = ExplorerTheme.Surface, AccessibleName = title + " " + place[0]
-                };
-                tile.Icon = GlyphIcon(glyph, dark ? PhoneUi.Look.Mix(accent, Color.White, 0.25) : accent, (int)(20 * ExplorerTheme.Zoom * DeviceDpi / 96f));
-                string path = place[1];
-                tile.Click += delegate { Close(); open(path); };
-                tiles.Add(tile); section[tile] = id; body.Controls.Add(tile);
-                n++;
-            }
-            if (n == 0)
-            {
-                var none = new Label { Text = emptyText, AutoSize = false, Height = 28, TextAlign = ContentAlignment.MiddleLeft };
-                empties.Add(none); body.Controls.Add(none);
-            }
-        }
-
-        // 3칸 격자로 줄 세우기(창 폭에 맞춰 2~4칸)
-        private void LayoutTiles()
-        {
-            if (laying || (tiles.Count == 0 && headers.Count == 0)) return;
-            laying = true;
-            int pad = 16, gap = 12;
-            int w = body.ClientSize.Width - pad * 2 - (body.VerticalScroll.Visible ? 0 : SystemInformation.VerticalScrollBarWidth);  // 세로 막대 자리를 미리 빼서 가로 막대가 안 생기게
-            int cols = Math.Max(2, Math.Min(4, (w + gap) / 210));
-            int tw = (w - (cols - 1) * gap) / cols;
-            int th = tiles.Count > 0 ? tiles[0].PreferredHeight : 100;
-            int y = 4 + body.AutoScrollPosition.Y;
-            body.SuspendLayout();
-            for (int sec = 0; sec < headers.Count; sec++)
-            {
-                headers[sec].SetBounds(pad, y, w, 30); y += 34;
-                var mine = tiles.Where(t => section[t] == sec).ToList();
-                if (mine.Count == 0)
-                {
-                    Label none = empties.FirstOrDefault(e => e.Tag == null || (int)e.Tag == sec);
-                    if (none != null) { none.Tag = sec; none.SetBounds(pad + 2, y, w, 28); y += 36; }
-                    continue;
-                }
-                for (int i = 0; i < mine.Count; i++)
-                    mine[i].SetBounds(pad + (i % cols) * (tw + gap), y + (i / cols) * (th + gap), tw, th);
-                y += ((mine.Count + cols - 1) / cols) * (th + gap) + 6;
-            }
-            body.AutoScrollMinSize = new Size(0, y - body.AutoScrollPosition.Y + 8);
-            body.ResumeLayout();
-            laying = false;
-        }
-        private bool laying;
-
-        protected override void OnKeyDown(KeyEventArgs e)
-        {
-            // 화살표로 타일 사이 옮기기
-            if (tiles.Count > 0 && (e.KeyCode == Keys.Right || e.KeyCode == Keys.Left || e.KeyCode == Keys.Down || e.KeyCode == Keys.Up))
-            {
-                int i = tiles.FindIndex(t => t.Focused);
-                int step = e.KeyCode == Keys.Right || e.KeyCode == Keys.Down ? 1 : -1;
-                int next = Math.Max(0, Math.Min(tiles.Count - 1, (i < 0 ? 0 : i + step)));
-                tiles[next].Focus();
-                body.ScrollControlIntoView(tiles[next]);
-                e.Handled = true;
-                return;
-            }
-            base.OnKeyDown(e);
-        }
-    }
-
     public class FavoritesDialog : Form
     {
         public List<string[]> Result;
@@ -18233,9 +19717,13 @@ namespace KanKan
         }
         public bool Indexing { get { return indexing; } }
 
-        public PcFileIndex(string cachePath, string[] roots = null)
+        private readonly string seedPath;   // v1.5.0: 새 자리에 색인이 아직 없으면 옛 자리(data) 것을 읽기만 함(옛 파일은 안 지움)
+        private string ReadPath { get { return seedPath == null || File.Exists(cachePath) || !File.Exists(seedPath) ? cachePath : seedPath; } }
+
+        public PcFileIndex(string cachePath, string[] roots = null, string seedPath = null)
         {
             this.cachePath = cachePath;
+            this.seedPath = seedPath != null && seedPath.Equals(cachePath, StringComparison.OrdinalIgnoreCase) ? null : seedPath;
             this.roots = roots;
             new System.Threading.Thread(Work) { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal }.Start();
         }
@@ -18300,7 +19788,8 @@ namespace KanKan
                 DateTime nextScan = DateTime.MinValue, earliestScan = DateTime.MinValue;
                 try
                 {
-                    DateTime saved = File.Exists(cachePath) ? File.GetLastWriteTimeUtc(cachePath) : DateTime.MinValue;
+                    string readPath = ReadPath;
+                    DateTime saved = File.Exists(readPath) ? File.GetLastWriteTimeUtc(readPath) : DateTime.MinValue;
                     if (snapshot.Length > 0 && roots == null && DateTime.UtcNow - saved < TimeSpan.FromMinutes(FullRescanMinutes))
                     {
                         string[] warmRoots = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady)
@@ -18622,7 +20111,7 @@ namespace KanKan
         {
             try
             {
-                using (var stream = File.Open(cachePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+                using (var stream = File.Open(ReadPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
                 using (var reader = new BinaryReader(stream))
                 {
                     if (reader.ReadInt32() != CacheVersion) return new SearchEntry[0];
@@ -18793,12 +20282,14 @@ namespace KanKan
             query.BackColor = ExplorerTheme.Field;
             query.ForeColor = ForeColor;
             query.AccessibleName = L.T("파일 또는 폴더 이름");
+            RefreshRecent();   // 12/18 최근 검색어: 한 글자만 쳐도 이전에 찾은 말이 목록으로 뜸
             var queryBox = new RoundedFilter(query) { Dock = DockStyle.Top, Height = Font.Height + 16, Margin = new Padding(0, 4, 0, 10) };
             layout.Controls.Add(queryBox, 0, 1);
             // 정렬·종류·기간(11/30 사용자 '날짜순 이름순 이런 거 고칠 수 있게') · 이름 칸 제목을 눌러도 정렬
             var opts = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Margin = new Padding(0, 0, 0, 8) };
             BuildContentControls(opts);
-            sortBox = OptBox(opts, L.T("정렬"), SortNames, sortMode);
+            contentTip.SetToolTip(query, L.T("전에 찾은 말은 글자를 치기 시작하면 아래 목록에 떠요.\n골라서 바로 다시 찾을 수 있어요. (이 PC에만 저장돼요)"));
+            sortBox =OptBox(opts, L.T("정렬"), SortNames, sortMode);
             kindBox = OptBox(opts, L.T("종류"), KindNames, kindMode);
             periodBox = OptBox(opts, L.T("바뀐 날"), PeriodNames, periodMode);
             sortBox.SelectedIndexChanged += delegate { sortMode = sortBox.SelectedIndex; ApplySort(); };
@@ -18956,8 +20447,10 @@ namespace KanKan
             footer.Controls.Add(progress, 0, 1);
             layout.Controls.Add(footer, 0, 5);
             query.TextChanged += delegate { if (!ContentMode) ResetSearch(); };
+            query.Leave += delegate { RememberQuery(); };
             query.KeyDown += delegate(object sender, KeyEventArgs e)
             {
+                if (e.KeyCode == Keys.Enter) RememberQuery();
                 if (e.KeyCode == Keys.Enter && ContentMode) { e.SuppressKeyPress = e.Handled = true; StartContent(); return; }
                 if (e.KeyCode != Keys.Down || grid.RowCount == 0) return;
                 e.SuppressKeyPress = true;
@@ -18971,7 +20464,7 @@ namespace KanKan
             };
             Activated += delegate { RescanIfOld(); };
             Shown += delegate { query.Focus(); refresh.Start(); UpdateStatus(); ApplyPreviewWidth(); previewTimer.Start(); };
-            FormClosed += delegate { request++; SetScan(null); StopContent(); contentTip.Dispose(); refresh.Dispose(); previewTimer.Dispose(); menu.Dispose(); if (guideForm != null) guideForm.Dispose(); };
+            FormClosed += delegate { RememberQuery(); request++; SetScan(null); StopContent(); contentTip.Dispose(); refresh.Dispose(); previewTimer.Dispose(); menu.Dispose(); if (guideForm != null) guideForm.Dispose(); };
             refresh.Tick += delegate { if (ContentMode) DrainContent(); else RefreshSearch(); };
             previewTimer.Tick += delegate
             {
@@ -18981,9 +20474,10 @@ namespace KanKan
                 string seen = String.Join("|", picked);
                 if ((previewWaitStill == null || previewWaitStill()) && seen != previewSeen) { previewSeen = seen; return; }
                 previewSeen = seen;
-                preview.ShowFiles(picked);
+                preview.ShowFiles(Merge10.ResolveLinks(picked, SameNameResult));
             };
             ApplySearchSkin();
+            OpenFixedFolder();
         }
 
         internal void ApplySearchSkin()
@@ -19221,6 +20715,23 @@ namespace KanKan
             else if (content != null) StartContent();   // 문서 안 찾기는 처음부터 다시
         }
 
+        // 12/18 최근 검색어: 친 말을 기억(이 PC data 폴더 안에만)하고 입력칸 목록을 새로 채움
+        internal void RememberQuery()
+        {
+            if (RecentSearch.Fix(query.Text) == null) return;
+            RecentSearch.Add(query.Text);
+            RefreshRecent();
+        }
+
+        private void RefreshRecent()
+        {
+            var source = new AutoCompleteStringCollection();
+            source.AddRange(RecentSearch.Load());
+            query.AutoCompleteCustomSource = source;
+            query.AutoCompleteSource = AutoCompleteSource.CustomSource;
+            query.AutoCompleteMode = AutoCompleteMode.Suggest;
+        }
+
         private void ResetSearch()
         {
             request++;
@@ -19259,7 +20770,7 @@ namespace KanKan
             int row = SelectedRow();
             string selection = row < 0 || row >= results.Count ? null : results[row].Path;
             var list = new List<SearchEntry>(foundOrder);
-            Comparison<SearchEntry> byName = (a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name);
+            Comparison<SearchEntry> byName = (a, b) => Merge10.Names.Compare(a.Name, b.Name);
             switch (sortMode)
             {
                 case 1: list.Sort(byName); break;
@@ -19291,18 +20802,12 @@ namespace KanKan
             searching = true;
             int generation = request;
             Func<SearchEntry, bool> pass = HasFilter ? MakeFilter(kindMode, periodMode) : null;
+            string[] skip = SearchPlaces.Excluded;   // v1.5.0 제외 폴더는 PC 색인 결과에서도 뺌
+            if (skip.Length > 0) { Func<SearchEntry, bool> kind = pass; pass = item => !SearchPlaces.IsUnder(item.Path, skip) && (kind == null || kind(item)); }
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
                 var matches = new List<SearchEntry>();
-                int found = 0;
-                foreach (SearchEntry item in items)   // 이름 + 종류·기간 거르기(이름 없이 '오늘 바뀐 엑셀'처럼만 찾아도 됨)
-                {
-                    if (request != generation) break;
-                    if (term.Length > 0 && item.Name.IndexOf(term, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    if (pass != null && !pass(item)) continue;
-                    found++;
-                    if (matches.Count < ResultLimit) matches.Add(item);
-                }
+                int found = NameSearch.Find(items, term, pass, ResultLimit, () => request != generation, matches);   // 이름 없이 '오늘 바뀐 엑셀'처럼만 찾아도 됨
                 if (request != generation) return;
                 try
                 {
@@ -19338,6 +20843,7 @@ namespace KanKan
             string message = query.Text.Trim().Length == 0 && !HasFilter ? L.T("이름의 일부를 입력하세요. (종류·바뀐 날만 골라도 찾아요)") :
                 searched == null ? L.T("검색 중…") :
                 total > ResultLimit ? string.Format(L.T("{0:N0}개 중 {1:N0}개 표시 · 이름을 더 입력하면 좁힐 수 있어요"), total, ResultLimit) :
+                total == 0 && !index.Indexing && (scan == null || scan.Done) ? L.T("찾은 항목이 없어요 · 글자를 줄이거나 다른 낱말·조건으로 찾아 보세요") :
                 string.Format(L.T("검색 결과 {0:N0}개"), total);
             if (notice != null && DateTime.UtcNow < noticeUntil) message = notice + " · " + message;
             if (scan != null) { status.Text = ScanStatus(message); return; }
@@ -19760,7 +21266,13 @@ namespace KanKan
 
     internal sealed class SafeStrip : ToolStrip
     {
+        internal SafeStrip() { DoubleBuffered = true; }
         protected override void OnPaint(PaintEventArgs e) { SafePaint.Run(this, e.Graphics, delegate { base.OnPaint(e); }); }
+    }
+
+    internal sealed class SafeStatusStrip : StatusStrip
+    {
+        internal SafeStatusStrip() { DoubleBuffered = true; }
     }
 
     internal sealed class SafeMenu : ContextMenuStrip

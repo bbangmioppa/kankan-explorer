@@ -26,29 +26,23 @@ Each item points at real code. [Open an issue](https://github.com/bbangmioppa/ka
 - Task: Give the test-only fields explicit default values.
 - Done when: `build.bat` prints no CS0649 warnings.
 
-## 5. Translate the remaining Korean text
+## 5. Move one dialog out of `KanKan.cs`
 
-- Where: `lang_en.tsv`, `KanKanLang.cs` (`L.T`, `L.F`), `CHANGELOG.md`
-- Task: Some messages still show in Korean when the UI is set to English. Wrap one group of them and add the English lines.
-- Done when: that group shows in English and the Korean UI text is unchanged.
-
-## 6. Move one dialog out of `KanKan.cs`
-
-- Where: `KanKan.cs` (about 19,000 lines), `build.bat`, `build_test.bat`
+- Where: `KanKan.cs`, `build.bat`, `build_test.bat`
 - Task: Pick one self-contained class and move it to its own file. No behaviour change.
 - Done when: both builds succeed and the self tests give the same result.
 
-## 7. Give every self test the same summary line
+## 6. Give every self test the same summary line
 
 - Where: `KanKan*Test.cs`, `test/run_all.ps1`
 - Task: Each test writes its own result format, so the runner has to guess. Make them all end with one `passed N / failed N` line and a matching exit code.
 - Done when: the runner reads one format only.
 
-## 8. Make the PDF content test create its own sample PDFs
+## 7. Make the PDF content test create its own sample PDFs
 
 - Where: `KanKanIdeasContentTest.cs` and `KanKanPreviewTest.cs` (look for `KANKAN_TEST_IDEAS_PDF`)
 - Task: Three content-search checks and the whole preview `look` test need sample PDF files that are not in the repository. Generate small PDFs inside the test (one with Korean text, one password protected, one broken, one picture only), or skip those checks with a clear message.
-- Done when: `testun_all.ps1 -Only IDEAS` has no PDF failures on a fresh clone.
+- Done when: `test\run_all.ps1 -Only IDEAS` has no PDF failures on a fresh clone.
 
 ---
 
@@ -58,7 +52,6 @@ Each item points at real code. [Open an issue](https://github.com/bbangmioppa/ka
 2. 안 쓰는 leaving 칸 지우기
 3. 시험이 진짜 드라이브를 안 건드리게 하는 스위치 연결
 4. 컴파일러 경고 줄이기
-5. 아직 한국어로 남은 글 영어로 옮기기
-6. KanKan.cs에서 창 하나를 새 파일로 나누기
-7. 시험 결과 형식을 하나로 맞추기
-8. PDF 안 글 찾기 시험이 예제 PDF를 스스로 만들게 하기
+5. KanKan.cs에서 창 하나를 새 파일로 나누기
+6. 시험 결과 형식을 하나로 맞추기
+7. PDF 안 글 찾기 시험이 예제 PDF를 스스로 만들게 하기

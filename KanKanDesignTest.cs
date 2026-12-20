@@ -54,8 +54,8 @@ namespace KanKan
         {
             string folder = Path.Combine(work, "7월 공사 자료"), other = Path.Combine(work, "정리할 곳"), links = Path.Combine(work, "바로가기 모음");
             foreach (string p in new[] { folder, other, links, Path.Combine(folder, "도면"), Path.Combine(folder, "사진") }) Directory.CreateDirectory(p);
-            File.WriteAllText(Path.Combine(folder, "작업 메모.txt"), "접지 저항 측정\r\n분전반 점검 ZEBRA-774\r\n", Encoding.UTF8);
-            File.WriteAllText(Path.Combine(folder, "자재 목록.csv"), "품명,수량\r\n전선관,12\r\n", Encoding.UTF8);
+            File.WriteAllText(Path.Combine(folder, "작업 메모.txt"), "문서 검토 기록\r\n목록 점검 ZEBRA-774\r\n", Encoding.UTF8);
+            File.WriteAllText(Path.Combine(folder, "품목 목록.csv"), "품명,수량\r\n노트,12\r\n", Encoding.UTF8);
             using (var bmp = new Bitmap(480, 300))
             {
                 using (var g = Graphics.FromImage(bmp)) { g.Clear(Color.SteelBlue); g.FillEllipse(Brushes.Gold, 150, 60, 180, 180); }
@@ -663,14 +663,14 @@ namespace KanKan
                     string skinFile = (string)Get(form, "skinPath");
                     var skin = (SkinSettings)Get(form, "skin");
                     string skinWas = File.Exists(skinFile) ? File.ReadAllText(skinFile) : "";
-                    int preset = skin.Preset;
+                    int preset = skin.Preset, background = skin.Background;
                     InSettings(form, d =>
                     {
-                        Inside(d).OfType<ComboBox>().First(c => c.AccessibleName == "스킨").SelectedIndex = preset == 1 ? 2 : 1;
-                        Check("스킨은 미리 보이고 파일은 그대로", ((SkinSettings)Get(form, "skin")).Preset != preset && (File.Exists(skinFile) ? File.ReadAllText(skinFile) : "") == skinWas, "");
+                        Inside(d).OfType<ComboBox>().First(c => c.AccessibleName == "배경").SelectedIndex = background == 1 ? 2 : 1;
+                        Check("스킨은 미리 보이고 파일은 그대로", ((SkinSettings)Get(form, "skin")).Background != background && (File.Exists(skinFile) ? File.ReadAllText(skinFile) : "") == skinWas, "");
                         Press(d, "취소");
                     });
-                    Check("[취소] = 스킨도 원래대로", ((SkinSettings)Get(form, "skin")).Preset == preset && (File.Exists(skinFile) ? File.ReadAllText(skinFile) : "") == skinWas, ((SkinSettings)Get(form, "skin")).Preset.ToString());
+                    Check("[취소] = 스킨도 원래대로", ((SkinSettings)Get(form, "skin")).Preset == preset && ((SkinSettings)Get(form, "skin")).Background == background && (File.Exists(skinFile) ? File.ReadAllText(skinFile) : "") == skinWas, ((SkinSettings)Get(form, "skin")).Preset.ToString());
                     form.Close();
                 }
                 using (var form = Open())
@@ -768,9 +768,8 @@ namespace KanKan
                     Action enter = () => typeof(Control).GetMethod("OnKeyDown", any).Invoke(list, new object[] { new KeyEventArgs(Keys.Enter) });
 
                     rows.TestPick("a1");
-                    int chosen = Asked(() => typeof(MainForm).GetMethod("SendToNextPane", any).Invoke(form, new object[] { true }), 7);
-                    Pump(500);
-                    Check("F6 옆 칸 이동 확인 창: 처음 선택이 '아니요', 아니요면 그대로", chosen == 7 && File.Exists(Path.Combine(a, "a1.txt")) && !File.Exists(Path.Combine(b, "a1.txt")), "처음 선택 " + chosen);
+                    bool sent = (bool)typeof(MainForm).GetMethod("SendToNextPane", any).Invoke(form, new object[] { true });
+                    Check("F6 옆 칸 이동 기능 제거 확인", !sent && File.Exists(Path.Combine(a, "a1.txt")) && !File.Exists(Path.Combine(b, "a1.txt")), "");
 
                     rows.TestPick("a");
                     enter();
@@ -816,7 +815,14 @@ namespace KanKan
                 File.WriteAllText(Path.Combine(t1, "큰.bin"), "원래 내용");
                 using (var window = show())
                 {
-                    int chosen = Asked(() => { window.StartExtract(all, t1, true); Pump(1500); }, 6);
+                    // 870/871: 이름 겹침 확인은 칸칸 자체 창(ZipConflictDialog)이라 Asked(#32770)로는 답할 수 없어 화면에 떠서 기다렸음(화면에 뜨던 '큰.bin' 창)
+                    // → 시험 답 고리로 화면에 안 띄우고 답함: 기본 선택이 '이름 바꿔 풀기'인지 보고, 기본(이름 바꿔 풀기) 그대로 풀어 큰.bin이 천천히 풀리는 동안 멈춤을 봄
+                    ZipClash seenDefault = (ZipClash)(-1);
+                    ZipConflictDialog.TestAnswer = d => { seenDefault = d.Choice; d.TestPick(ZipClash.Rename, false); return DialogResult.OK; };
+                    int chosen;
+                    try { Asked(() => { window.StartExtract(all, t1, true); Pump(1500); }, 6); }
+                    finally { ZipConflictDialog.TestAnswer = null; }
+                    chosen = seenDefault == ZipClash.Rename ? 7 : 0;
                     int ticks = 0;
                     var beat = new System.Windows.Forms.Timer { Interval = 20 };
                     beat.Tick += delegate { ticks++; };
@@ -850,6 +856,16 @@ namespace KanKan
                     WaitFor(() => !window.Extracting, 15000);
                     Check("압축 풀기 끝까지: 파일 2개가 그대로", File.Exists(Path.Combine(t3, "큰.bin")) && new FileInfo(Path.Combine(t3, "큰.bin")).Length == 30L << 20
                         && File.ReadAllText(Path.Combine(t3, "둘.txt")) == "둘" && temps(t3) == 0, "" + Directory.GetFiles(t3).Length);
+                    window.Close();
+                }
+                // 클릭 줄이기(item 708): 잘 풀렸으면 '풀었어요' 확인 창이 안 뜨고 아래 글로만 알림
+                string t4 = folder("풀기4");
+                using (var window = show())
+                {
+                    int popped = Asked(() => { window.StartExtract(all, t4, true); WaitFor(() => !window.Extracting, 15000); Pump(1200); }, 1);
+                    string done4 = ((Control)Get(window, "hint")).Text;
+                    Check("압축 풀기 잘 끝남: 확인 창 안 뜸(클릭 1번 줄임) · 아래 글에 개수 · 파일 2개",
+                        popped == 0 && done4.Contains("2개 파일을 풀었어요") && File.Exists(Path.Combine(t4, "큰.bin")) && File.Exists(Path.Combine(t4, "둘.txt")), popped + " · " + done4);
                     window.Close();
                 }
             }
@@ -926,7 +942,7 @@ namespace KanKan
             string folder = Path.Combine(work, "아주 긴 이름의 2026년도 전기설비 정기점검 결과 & 보완 조치 보고서 모음");
             string other = Path.Combine(work, "A&B 도면");
             Directory.CreateDirectory(folder); Directory.CreateDirectory(other);
-            File.WriteAllText(Path.Combine(folder, "아주 긴 파일 이름 분전반 R&D 점검표 최종 수정본 2차 검토 완료.txt"), "x");
+            File.WriteAllText(Path.Combine(folder, "아주 긴 파일 이름 문서 정리 점검표 최종 수정본 2차 검토 완료.txt"), "x");
             Session("layout=4", "welcome=0", "preview=1", "dashboard=0", "browserFolderCatch=0", "pane0=0\t" + folder + "\t" + other, "pane1=0\t" + other, "pane2=0\t" + folder, "pane3=0\t" + other);
             Store.WritePairs("favorites.txt", new List<string[]> { new[] { "A&B 도면", other, "R&D 묶음", "", "" } });
             using (var form = Open())

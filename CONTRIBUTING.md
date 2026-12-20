@@ -1,6 +1,6 @@
 # Contributing to KanKan Explorer
 
-Thanks for looking. Small, focused contributions are the easiest to review. Issues and pull requests in English or Korean are both fine.
+Thanks for looking. Small, focused contributions are the easiest to review. Issues and pull requests in Korean or English are both fine.
 
 ## Reporting a problem
 
@@ -8,7 +8,7 @@ Thanks for looking. Small, focused contributions are the easiest to review. Issu
 
 ## Sending a pull request
 
-1. Keep one pull request to one fix, feature or translation.
+1. Keep one pull request to one fix or feature.
 2. Build with `build.bat` and make sure there are no errors.
 3. Run the tests (below) and say in the description what you ran and what you checked by hand.
 4. Do not add NuGet packages, SDK requirements, an installer, an administrator-rights requirement, or network code.
@@ -16,7 +16,7 @@ Thanks for looking. Small, focused contributions are the easiest to review. Issu
 ## Build
 
 ```bat
-build.bat                        rem creates KanKan.exe (no test code)
+build.bat                        rem creates KanKan.exe and KanKanPlus.dll (no test code)
 build_test.bat KanKan_test.exe   rem build with self tests - do not ship this one
 ```
 
@@ -45,6 +45,6 @@ Known gap: on a fresh clone, three PDF checks in the `IDEAS:content` run fail an
 ## 한국어 요약
 
 - 문제 제보: 한 일, 기대한 것, 실제로 일어난 일, Windows 버전을 적어 주세요. 개인정보가 든 파일이나 캡처는 올리지 마세요.
-- 코드 제안(Pull Request): 한 번에 하나만 담고, `build.bat`으로 만들어지는지와 시험 결과를 적어 주세요.
+- 코드 제안(Pull Request): 한 번에 하나만 담고, `build.bat`으로 `KanKan.exe`와 `KanKanPlus.dll`이 만들어지는지와 시험 결과를 적어 주세요.
 - C# 5 문법만 쓸 수 있어요. 외부 패키지·설치 프로그램·관리자 권한·인터넷 연결 코드는 넣지 않아요.
 - 시험 코드는 `build_test.bat`으로 만든 exe에만 들어가요.

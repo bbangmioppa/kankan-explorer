@@ -24,6 +24,7 @@ namespace KanKan
         private Label queryLabel, folderLabel;
         private FlowLayoutPanel contentBar;
         private Button hereButton, folderButton, allButton, findButton, stopButton;
+        internal Button PlacesButton;   // v1.5.0 고정·제외 폴더 설정
         private string nameFolder;   // 이름 검색을 이 폴더 안으로만(null = PC 전체) · 창을 닫으면 잊음
         private FolderScan scan;
         private ToolTip contentTip;
@@ -48,6 +49,8 @@ namespace KanKan
             folderButton = SmallButton(L.T("폴더 고르기…"), L.T("원하는 폴더를 골라 그 안에서만 찾을 때.\n그 아래 폴더까지 훑어요."));
             allButton = SmallButton(L.T("PC 전체"), L.T("폴더 지정을 풀고 다시 PC 전체에서 찾을 때."));
             allButton.Visible = false;
+            PlacesButton = SmallButton(L.T("고정·제외 폴더…"), L.T("늘 같은 폴더에서만 찾고 싶을 때(고정), 결과에 안 나오게 할 폴더가 있을 때(제외) 눌러요.\n[저장]해야 바뀌고 다음에 켜도 그대로예요."));
+            PlacesButton.Click += delegate { OpenPlaces(); };
 
             findButton = SmallButton(L.T("찾기 (Enter)"), L.T("글자를 다 적은 뒤에 눌러요.\n파일은 읽기만 하고 안 바꿔요."));
             ((RoundedButton)findButton).Kind = Kind.Primary;
@@ -63,7 +66,7 @@ namespace KanKan
             folderButton.Click += delegate { ChooseContentFolder(); };
             findButton.Click += delegate { StartContent(); };
             stopButton.Click += delegate { StopContent(); };
-            contentBar.Controls.AddRange(new Control[] { folderLabel, hereButton, folderButton, allButton, findButton, stopButton });
+            contentBar.Controls.AddRange(new Control[] { folderLabel, hereButton, folderButton, allButton, PlacesButton, findButton, stopButton });
         }
 
         private Button SmallButton(string text, string tip)
@@ -124,9 +127,55 @@ namespace KanKan
         {
             bool inside = ContentMode;
             string folder = inside ? contentFolder : nameFolder;
-            folderLabel.Text = L.F("찾는 폴더: {0}", (folder ?? (inside ? L.T("(먼저 골라 주세요)") : L.T("PC 전체"))));
-            contentTip.SetToolTip(folderLabel, folder);
+            string text = L.F("찾는 폴더: {0}", (folder ?? (inside ? L.T("(먼저 골라 주세요)") : L.T("PC 전체"))));
+            bool pinned = folder != null && folder.Equals(SearchPlaces.Fixed, StringComparison.OrdinalIgnoreCase);
+            if (pinned) text = L.T("📌 고정 · ") + text;
+            int skipped = SearchPlaces.Excluded.Length;
+            if (skipped > 0) text += L.F(" · 제외 {0}곳", skipped);
+            folderLabel.Text = text;
+            folderLabel.ForeColor = pinned ? ExplorerTheme.Accent(0) : ForeColor;
+            contentTip.SetToolTip(folderLabel, (folder ?? L.T("PC 전체")) +
+                (pinned ? "\n" + L.T("색 글씨 = 고정 폴더예요. 찾기 창을 열 때마다 여기서 찾아요.") : "") +
+                (skipped > 0 ? "\n" + L.T("제외 폴더는 건너뛰어요:") + "\n" + String.Join("\n", SearchPlaces.Excluded) : ""));
             allButton.Visible = !inside && nameFolder != null;
+        }
+
+        // v1.5.0: 저장된 고정 폴더가 있으면 창을 열 때 그 안에서 찾음(없어졌으면 PC 전체 + 알림)
+        private void OpenFixedFolder()
+        {
+            string fix = SearchPlaces.Fixed;
+            if (fix == null) { ShowFolderLabel(); return; }
+            if (Directory.Exists(fix)) SetNameFolder(fix);
+            else { ShowFolderLabel(); ShowNotice(L.T("고정 폴더를 찾을 수 없어 PC 전체에서 찾아요 (USB·네트워크가 빠졌는지 확인)")); }
+        }
+
+        // v1.5.0: 고정·제외 폴더 창 · [저장]했을 때만 바로 다시 찾음
+        internal SearchPlacesDialog PlacesDialogForTest;
+        internal void OpenPlaces()
+        {
+            string now = ContentMode ? contentFolder : nameFolder;
+            if (now == null && currentFolder != null) { string f = currentFolder(); if (IsFileFolder(f)) now = f; }
+            string before = SearchPlaces.Fixed;
+            using (var dialog = new SearchPlacesDialog(Font, now))
+            {
+                PlacesDialogForTest = dialog;
+                DialogResult result = dialog.ShowDialog(this);
+                PlacesDialogForTest = null;
+                if (result != DialogResult.OK) return;
+            }
+            ApplyPlaces(before);
+        }
+
+        internal void ApplyPlaces(string fixedBefore)
+        {
+            string fix = SearchPlaces.Fixed;
+            bool changedFixed = !String.Equals(fix, fixedBefore, StringComparison.OrdinalIgnoreCase);
+            if (changedFixed && !ContentMode) { if (fix != null && Directory.Exists(fix)) SetNameFolder(fix); else if (fix == null && String.Equals(nameFolder, fixedBefore, StringComparison.OrdinalIgnoreCase)) SetNameFolder(null); }
+            else if (changedFixed && fix != null && Directory.Exists(fix)) { nameFolder = fix; SetContentFolder(fix); }
+            if (!ContentMode && nameFolder != null && scan != null && String.Equals(scan.Folder, nameFolder, StringComparison.OrdinalIgnoreCase)) SetScan(nameFolder);   // 제외 목록이 바뀌었을 수 있어 다시 훑음
+            ShowFolderLabel();
+            if (!ContentMode) ResetSearch();
+            ShowNotice(L.T("찾기 설정을 저장했어요"));
         }
 
         // '지금 폴더만'·'폴더 고르기'로 정한 폴더를 지금 방식에 맞게 씀
@@ -134,6 +183,17 @@ namespace KanKan
         {
             if (ContentMode) { nameFolder = nameFolder == null ? null : folder; SetContentFolder(folder); }
             else SetNameFolder(folder);
+        }
+
+        internal void ShowToday(string folder)
+        {
+            if (whereBox.SelectedIndex != 0) whereBox.SelectedIndex = 0;
+            query.Text = "";
+            SetNameFolder(IsFileFolder(folder) && Directory.Exists(folder) ? folder : null);
+            kindBox.SelectedIndex = 2;     // 파일만
+            periodBox.SelectedIndex = 1;   // 오늘
+            sortBox.SelectedIndex = 3;     // 날짜 최신 먼저
+            FilterChanged();
         }
 
         internal void SetNameFolder(string folder)
@@ -259,13 +319,13 @@ namespace KanKan
             string message;
             if (content == null) message = L.T("고른 폴더와 그 아래 폴더의 문서를 읽어요 · 글자를 적고 Enter");
             else if (running)
-                message = String.Format(L.T("{0} · 찾음 {1:N0}개 · 문서 {2:N0}개 읽음 · {3}"), content.Cancelled ? "멈추는 중" : "찾는 중", content.Found, content.Seen,
+                message = String.Format(L.T("{0} · 찾음 {1:N0}개 · 문서 {2:N0}개 읽음 · {3}"), content.Cancelled ? L.T("멈추는 중") : L.T("찾는 중"), content.Found, content.Seen,
                     Places.ShortName(content.Current));
             else if (content.FoldersFailed > 0 && content.Seen == 0 && content.Found == 0 && content.OtherFormat == 0 && content.Online == 0)
                 message = L.T("폴더를 열 수 없어요. 연결이 끊겼거나 권한이 없는지 확인해 주세요.");
             else
             {
-                message = String.Format(L.T("{0} · 찾음 {1:N0}개 · 문서 {2:N0}개 읽음"), content.Cancelled ? "멈췄어요" : content.Found >= ContentSearch.HitLimit ? "1,000개에서 멈췄어요(글자를 더 적어 좁혀요)" : "다 찾았어요",
+                message = String.Format(L.T("{0} · 찾음 {1:N0}개 · 문서 {2:N0}개 읽음"), content.Cancelled ? L.T("멈췄어요") : content.Found >= ContentSearch.HitLimit ? L.T("1,000개에서 멈췄어요(글자를 더 적어 좁혀요)") : L.T("다 찾았어요"),
                     content.Found, content.Seen);
                 string skipped = content.Skipped();
                 if (skipped.Length > 0) message += L.F(" · 못 본 것: {0}", skipped);

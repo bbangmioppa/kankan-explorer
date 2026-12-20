@@ -51,10 +51,12 @@ namespace KanKan
         private static bool IsFolderAddress(string path, bool portable)
         {
             if (path == Places.ThisPC || path == Places.RecycleBin) return true;
+            // 라이브러리 같은 가상 폴더 탭이 있어도 저장은 되게 해요(불러올 때는 건너뜀 · 공유 파일에는 안 담음).
+            if (!portable && path.StartsWith("::{", StringComparison.Ordinal)) return true;
             bool local = path.Length >= 3 && char.IsLetter(path[0]) && path[1] == ':' && path[2] == '\\';
             if (local) return path.Substring(2).IndexOfAny(new[] { ':', '/', '?', '*', '<', '>', '|', '"' }) < 0;
             return !portable && path.StartsWith(@"\\", StringComparison.Ordinal) &&
-                path.Substring(2).Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries).Length >= 2 &&
+                path.Substring(2).Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries).Length >= 1 &&   // \\서버만 연 탭도 저장돼요
                 path.Substring(2).IndexOfAny(new[] { ':', '/', '?', '*', '<', '>', '|', '"' }) < 0 &&
                 !path.StartsWith(@"\\.\", StringComparison.Ordinal);
         }

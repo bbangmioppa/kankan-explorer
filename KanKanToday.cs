@@ -1,4 +1,4 @@
-﻿// '오늘 판' 옆 패널(12/2 사용자 시안 1) · 방금 연 파일 다시 열기 · 최근 30분 받은 파일 · 즐겨찾기 · 디스크 여유.
+﻿// '오늘 판' 옆 패널 · 방금 연 파일 다시 열기 · 최근 30분 받은 파일 · 즐겨찾기 · 디스크 여유.
 // 남의 PC에서도 되게: Windows 표준 폴더만 보고, 기록은 exe 옆 data 폴더에만 남긴다. 인터넷·외부 연결 없음.
 // 타이머는 움직일 때만 돈다(가만히 있으면 폴더 변화 알림만 기다림).
 using System;
@@ -895,6 +895,8 @@ namespace KanKan
         private Item hover;
         private bool hoverButton;
         private int scroll, contentHeight, headHeight;
+        private double smoothRem;
+        private readonly Timer smoothTimer = new Timer { Interval = 15 };
         private float unit = 1f;
         private Font body, bold, small, title, letter;
         private string fontKey;
@@ -1019,7 +1021,7 @@ namespace KanKan
             SetStyle(ControlStyles.Selectable, false);
             AccessibleName = L.T("오늘 판");
             TabStop = false;
-            AllowDrop = true;   // 12/7 사용자: 머리글 '휴지통'에 파일을 끌어 놓으면 휴지통으로
+            AllowDrop = true;   // 12/7: 머리글 '휴지통'에 파일을 끌어 놓으면 휴지통으로
         }
 
         // ── 12/7 휴지통 칸: 머리글 ✕ 왼쪽 · 누르면 휴지통 열기 · 파일을 끌어 놓으면 휴지통으로 보냄(묻고 나서) ──
@@ -1330,17 +1332,52 @@ namespace KanKan
             if (e.Button == MouseButtons.Left) ClickAt(e.Location);
         }
 
-        internal void ScrollTop() { scroll = 0; }      // 다시 열 때는 맨 위부터
+        internal void ScrollTop() { smoothTimer.Stop(); smoothRem = 0; scroll = 0; }      // 다시 열 때는 맨 위부터
 
-        internal void ScrollBy(int delta)
+        internal bool ScrollBy(int delta)
         {
-            int next = Math.Max(0, Math.Min(scroll + delta, contentHeight - (ClientSize.Height - headHeight)));
-            if (next == scroll) return;
+            int next = Math.Max(0, Math.Min(scroll + delta, Math.Max(0, contentHeight - (ClientSize.Height - headHeight))));
+            if (next == scroll) return false;
             scroll = next;
             Invalidate();
+            return true;
         }
 
-        protected override void OnMouseWheel(MouseEventArgs e) { base.OnMouseWheel(e); ScrollBy(-e.Delta / 120 * S(48)); }
+        private void EnsureSmoothWheel()
+        {
+            if (smoothTimer.Tag != null) return;
+            smoothTimer.Tag = this;
+            smoothTimer.Tick += delegate
+            {
+                if (Math.Abs(smoothRem) < 1.5)
+                {
+                    ScrollBy((int)Math.Round(smoothRem));
+                    smoothRem = 0;
+                    smoothTimer.Stop();
+                    return;
+                }
+                double move = smoothRem * 0.42;
+                if (Math.Abs(move) < 1) move = Math.Sign(smoothRem);
+                int dy = (int)Math.Round(move);
+                smoothRem -= dy;
+                if (!ScrollBy(dy)) { smoothRem = 0; smoothTimer.Stop(); }
+            };
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            int delta = -e.Delta / 120 * S(48);
+            if (SkinFileList.SmoothScrollOn && !Motion.Reduced && !SystemInformation.HighContrast)
+            {
+                EnsureSmoothWheel();
+                if (smoothRem * delta < 0) smoothRem = 0;
+                smoothRem = Math.Max(-S(360), Math.Min(S(360), smoothRem + delta));
+                if (!smoothTimer.Enabled) smoothTimer.Start();
+                return;
+            }
+            ScrollBy(delta);
+        }
         protected override void OnSizeChanged(EventArgs e) { base.OnSizeChanged(e); Rebuild(); }
 
         private static GraphicsPath Round(Rectangle r, int radius) { return RoundedChrome.Path(r, radius); }
@@ -1571,7 +1608,7 @@ namespace KanKan
         }
 
         // F5·F6 설정이 켜져 있으면 파일을 고른 채 F5는 옆 칸 복사라서, 메뉴 표시에 조건을 적는다.
-        internal string RefreshKeyText { get { return SendWithF5F6 ? L.T("F5 (고른 게 없을 때)") : "F5"; } }
+        internal string RefreshKeyText { get { return "F5"; } }
 
         // 메뉴 오른쪽 단축키 글(바꾸면 같이 바뀜)
         private readonly List<KeyValuePair<ToolStripMenuItem, string>> shortcutItems = new List<KeyValuePair<ToolStripMenuItem, string>>();
@@ -1835,6 +1872,8 @@ namespace KanKan
             if (Shortcuts.Is(pressed, Shortcuts.Compare)) { ToggleCompare(); return true; }
             if (Shortcuts.Is(pressed, Shortcuts.Search)) { ShowPcSearch(); return true; }
             if (Shortcuts.Is(pressed, Shortcuts.CopyPath)) { CopyPath(); return true; }
+            if (Shortcuts.Is(pressed, Shortcuts.Invert)) { return Active.Current.InvertSelection(); }
+            if (Shortcuts.Is(pressed, Shortcuts.Swap) && !Native.FocusIsEdit()) { SwapFolder(); return true; }
             if (Shortcuts.Is(pressed, Shortcuts.ReopenTab) && ReopenTabs) { Active.ReopenClosed(); return true; }
             return false;
         }
@@ -2070,7 +2109,7 @@ namespace KanKan
                         status.Text = L.F("  열기를 취소했어요: {0}", NameOnly(f.Path));
                         break;
                     case RecentOpened.Verdict.NotLocal:
-                        GoToFile(f.Path, "  네트워크·USB·ReFS·FAT·온라인 전용 파일은 바로 열지 않아요(이 PC의 NTFS 디스크만). 있는 곳을 골라 두었어요: " + NameOnly(f.Path));
+                        GoToFile(f.Path, L.F("  네트워크·USB·ReFS·FAT·온라인 전용 파일은 바로 열지 않아요(이 PC의 NTFS 디스크만). 있는 곳을 골라 두었어요: {0}", NameOnly(f.Path)));
                         break;
                     case RecentOpened.Verdict.Missing:
                         status.Text = "";
@@ -2078,15 +2117,15 @@ namespace KanKan
                         RecentOpened.Remove(f.Path);
                         break;
                     case RecentOpened.Verdict.Changed:
-                        TodayMessage(this, "기록한 뒤로 이 파일이 바뀌었어요(고쳐 저장했거나, 같은 이름의 다른 파일이에요).\n안전을 위해 바로 열지 않고 있는 곳을 보여 드릴게요.\n거기서 열면 새로 기록돼요.\n\n" + f.Path);
+                        TodayMessage(this, L.F("기록한 뒤로 이 파일이 바뀌었어요(고쳐 저장했거나, 같은 이름의 다른 파일이에요).\n안전을 위해 바로 열지 않고 있는 곳을 보여 드릴게요.\n거기서 열면 새로 기록돼요.\n\n{0}", f.Path));
                         GoToFile(f.Path, L.F("  바뀐 파일이라 바로 열지 않았어요. 있는 곳을 골라 두었어요: {0}", NameOnly(f.Path)));
                         break;
                     case RecentOpened.Verdict.NotPinned:
-                        TodayMessage(this, "지금은 이 파일을 안전하게 붙잡아 확인할 수 없어요(다른 프로그램이 쓰는 중이거나, 연결 폴더를 거치는 경로예요).\n안전을 위해 바로 열지 않고 있는 곳을 보여 드릴게요.\n\n" + f.Path);
+                        TodayMessage(this, L.F("지금은 이 파일을 안전하게 붙잡아 확인할 수 없어요(다른 프로그램이 쓰는 중이거나, 연결 폴더를 거치는 경로예요).\n안전을 위해 바로 열지 않고 있는 곳을 보여 드릴게요.\n\n{0}", f.Path));
                         GoToFile(f.Path, L.F("  바로 열지 않았어요. 있는 곳을 골라 두었어요: {0}", NameOnly(f.Path)));
                         break;
                     case RecentOpened.Verdict.NotLaunched:
-                        TodayMessage(this, "Windows가 이 파일을 열지 못했어요(연결 프로그램이 없거나 깨졌을 수 있어요).\n있는 곳을 보여 드릴게요. 거기서 열면 연결 프로그램을 고를 수 있어요.\n\n" + f.Path);
+                        TodayMessage(this, L.F("Windows가 이 파일을 열지 못했어요(연결 프로그램이 없거나 깨졌을 수 있어요).\n있는 곳을 보여 드릴게요. 거기서 열면 연결 프로그램을 고를 수 있어요.\n\n{0}", f.Path));
                         GoToFile(f.Path, L.F("  열지 못했어요. 있는 곳을 골라 두었어요: {0}", NameOnly(f.Path)));
                         break;
                     default:

@@ -17,12 +17,20 @@ namespace KanKan
     {
         public List<string> Made = new List<string>();   // 새로 생긴 zip 또는 폴더
         public int Links, Skipped, Locked;               // 안 담은 바로 연결 폴더 · 위험하거나 못 만드는 이름 · 암호
+        public int Clashed, Replaced;                     // 871: 이름이 겹쳐 건너뛴 것 · 덮어쓴 것
         public bool Cancelled;
         public string Error;
     }
 
+    // 871: 압축을 풀 때 이름이 겹치면 어떻게 할지
+    internal enum ZipClash { Rename = 0, SkipOnce = 1, Skip = 2, Overwrite = 3 }
+
     internal static class ZipWork
     {
+        // 871: '항상 적용'으로 기억한 방법(-1 = 매번 묻기). 세션 파일 zipClash= 에 저장
+        internal static int Remembered = -1;
+        internal static readonly string[] ClashLabels = { "자동 이름 바꿔 풀기", "이번만 건너뛰기", "항상 건너뛰기", "항상 덮어쓰기" };
+
         // name.ext → name (2).ext … 파일·폴더 어느 쪽과도 안 겹치는 경로
         internal static string FreeName(string folder, string name, string extension)
         {
@@ -56,7 +64,7 @@ namespace KanKan
         [DllImport("kernel32.dll")] private static extern bool FindClose(IntPtr handle);
 
         // 정션·심볼릭 링크만 '바로 연결'로 봄(OneDrive 폴더도 같은 속성이 붙을 수 있어 종류까지 확인)
-        private static bool IsLink(DirectoryInfo dir)
+        internal static bool IsLink(DirectoryInfo dir)
         {
             if ((dir.Attributes & FileAttributes.ReparsePoint) == 0) return false;
             FindData data;
@@ -161,27 +169,121 @@ namespace KanKan
             char[] bad = Path.GetInvalidFileNameChars();
             foreach (string part in trimmed.Split('/'))
             {
-                if (part.TrimEnd(' ', '.').Length == 0) return false;   // 빈 칸(\\로 시작) · . · ..
+                if (part.Length == 0 || part != part.TrimEnd(' ', '.')) return false;   // 빈 칸(\\로 시작) · . · ..
                 if (part.IndexOfAny(bad) >= 0) return false;            // : 포함(드라이브·숨은 흐름)
                 if (Reserved.Contains(part.Split('.')[0].TrimEnd(' '), StringComparer.OrdinalIgnoreCase)) return false;
             }
             return true;
         }
 
+        internal sealed class EntryNames
+        {
+            private readonly Dictionary<string, bool> names = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            private readonly string root;
+            internal EntryNames(string root = null) { this.root = root; }
+
+            // 같은 폴더의 여러 항목은 허용하고 파일 중복·파일/폴더 충돌은 막는다.
+            internal bool Add(string relative)
+            {
+                string[] parts = relative.TrimEnd('/').Split('/');
+                string prefix = "";
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    prefix = prefix.Length == 0 ? parts[i] : prefix + "/" + parts[i];
+                    bool folder = i < parts.Length - 1 || relative.EndsWith("/");
+                    bool oldFolder;
+                    if (names.TryGetValue(prefix, out oldFolder) && (!oldFolder || !folder)) return false;
+                    if (root != null)
+                    {
+                        string path = Path.Combine(root, prefix.Replace('/', '\\'));
+                        if (File.Exists(path) || (Directory.Exists(path) && (!folder || IsLink(new DirectoryInfo(path))))) return false;
+                    }
+                    names[prefix] = folder;
+                }
+                return true;
+            }
+        }
+
+        internal sealed class Conflicts
+        {
+            private readonly List<string> examples = new List<string>();
+            internal int Count { get; private set; }
+            internal ZipClash Choice = ZipClash.Rename;   // 871: 확인 창에서 고른 방법(기본 = 이름 바꿔 풀기)
+            internal string List
+            {
+                get { return String.Join("\n", examples) + (Count > examples.Count ? "\n" + L.F("외 {0}개", Count - examples.Count) : ""); }
+            }
+            internal void Add(string name)
+            {
+                Count++;
+                if (examples.Count < 8) examples.Add(name);
+            }
+            internal string Message(string policy)
+            {
+                string more = Count > examples.Count ? "\n" + L.F("외 {0}개", Count - examples.Count) : "";
+                return L.F("이름이 겹치는 항목 {0}개를 발견했어요.", Count) + "\n\n" +
+                    String.Join("\n", examples) + more + "\n\n" + policy + "\n" + L.T("압축을 계속 풀까요?");
+            }
+        }
+
+        private static string ExtractBase(string zip)
+        {
+            string name = Path.GetFileNameWithoutExtension(zip).TrimEnd(' ', '.');
+            return name.Length == 0 ? L.T("압축 풀기") : name;
+        }
+
+        private static void CheckConflicts(string[] zips, string parent, Func<bool> cancelled, Conflicts conflicts)
+        {
+            var outputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string zip in zips)
+            {
+                if (cancelled()) return;
+                string name = ExtractBase(zip);
+                string wanted = Path.Combine(parent, name);
+                string next = wanted;
+                for (int n = 2; File.Exists(next) || Directory.Exists(next) || outputs.Contains(next); n++)
+                    next = Path.Combine(parent, name + " (" + n + ")");
+                outputs.Add(next);
+                if (next != wanted) conflicts.Add(Path.GetFileName(zip) + " → " + Path.GetFileName(next));
+
+                ZipListing listing = ZipPeek.Read(zip, cancelled);
+                if (listing.Problem != null || listing.Capped) continue;
+                var names = new EntryNames();
+                foreach (ZipEntryInfo entry in listing.Entries)
+                {
+                    string path = entry.Name.Replace('\\', '/');
+                    if (!entry.Encrypted && SafeName(path) && !names.Add(path))
+                        conflicts.Add(Path.GetFileName(zip) + " / " + path);
+                }
+            }
+        }
+
         // 압축마다 parent 아래 '압축 이름' 새 폴더에 풀어요.
-        internal static ZipResult Extract(string[] zips, string parent, Func<bool> cancelled, Action<long, long, string> progress)
+        internal static ZipResult Extract(string[] zips, string parent, Func<bool> cancelled, Action<long, long, string> progress, Func<Conflicts, bool> confirm = null)
         {
             var result = new ZipResult();
+            ZipClash clash = ZipClash.Rename;   // 묻지 않는 길(시험·내부)은 예전처럼 새 이름
+            if (confirm != null)
+            {
+                var conflicts = new Conflicts();
+                CheckConflicts(zips, parent, cancelled, conflicts);
+                if (cancelled() || (conflicts.Count > 0 && !confirm(conflicts)))
+                {
+                    result.Cancelled = true;
+                    return result;
+                }
+                clash = conflicts.Choice;
+            }
             foreach (string zip in zips)
             {
                 if (cancelled()) { result.Cancelled = true; break; }
-                string error = ExtractOne(zip, parent, cancelled, progress, result);
+                string error = ExtractOne(zip, parent, cancelled, progress, result, clash);
                 if (error != null) { result.Error = L.F("'{0}' 을(를) 풀지 않았어요.\n{1}", Path.GetFileName(zip), error); break; }
             }
             return result;
         }
 
-        private static string ExtractOne(string zipPath, string parent, Func<bool> cancelled, Action<long, long, string> progress, ZipResult result)
+        private static string ExtractOne(string zipPath, string parent, Func<bool> cancelled, Action<long, long, string> progress, ZipResult result, ZipClash clash)
         {
             string temp = null;
             try
@@ -215,7 +317,13 @@ namespace KanKan
                             string folder = Path.GetDirectoryName(destination);
                             Directory.CreateDirectory(folder);
                             if (File.Exists(destination) || Directory.Exists(destination))
-                                destination = FreeName(folder, Path.GetFileNameWithoutExtension(destination), Path.GetExtension(destination));
+                            {
+                                // 871: 압축 안에 같은 이름이 또 있을 때 — 고른 방법대로
+                                bool skip = clash == ZipClash.Skip || clash == ZipClash.SkipOnce || (clash == ZipClash.Overwrite && Directory.Exists(destination));
+                                if (skip) { result.Clashed++; continue; }
+                                if (clash == ZipClash.Overwrite) { File.Delete(destination); result.Replaced++; }
+                                else destination = FreeName(folder, Path.GetFileNameWithoutExtension(destination), Path.GetExtension(destination));
+                            }
                         }
                         catch (PathTooLongException) { result.Skipped++; continue; }
                         catch (IOException) { if (cancelled()) break; result.Skipped++; continue; }   // 같은 이름의 파일·폴더가 겹침
@@ -242,9 +350,17 @@ namespace KanKan
                         MarkZone(destination, zone, zipPath);
                     }
                 if (cancelled()) { result.Cancelled = true; return null; }
-                string baseName = Path.GetFileNameWithoutExtension(zipPath).TrimEnd(' ', '.');
-                if (baseName.Length == 0) baseName = L.T("압축 풀기");
+                string baseName = ExtractBase(zipPath);
                 string final = null;
+                // 871: 건너뛰기·덮어쓰기는 이미 있는 같은 이름 폴더에 합쳐 풂(겹친 파일만 건너뛰거나 덮어씀) · 이름 바꾸기는 '이름 (2)' 새 폴더
+                string same = Path.Combine(parent, baseName);
+                if (clash != ZipClash.Rename && Directory.Exists(same) && !IsLink(new DirectoryInfo(same)))
+                {
+                    MergeInto(temp, same, clash == ZipClash.Overwrite, result);
+                    FileOps.MarkOwnWrite(same);
+                    result.Made.Add(same);
+                    return null;
+                }
                 for (int tries = 0; ; tries++)
                 {
                     final = FreeName(parent, baseName, "");
@@ -260,6 +376,31 @@ namespace KanKan
             catch (InvalidDataException) { return L.T("압축 파일이 깨졌거나 칸칸이 못 푸는 방식이에요."); }
             catch (Exception ex) { return ex.Message; }
             finally { if (temp != null) Cleanup(() => { if (Directory.Exists(temp)) Directory.Delete(temp, true); }); }
+        }
+
+        // 871: 임시 폴더에 푼 것을 이미 있는 폴더로 옮김. 같은 이름 파일은 덮어쓰거나(overwrite) 건너뜀. 파일↔폴더가 엇갈리면 건너뜀.
+        private static void MergeInto(string from, string into, bool overwrite, ZipResult result)
+        {
+            Directory.CreateDirectory(into);
+            foreach (string dir in Directory.GetDirectories(from))
+            {
+                string target = Path.Combine(into, Path.GetFileName(dir));
+                if (File.Exists(target)) { result.Clashed++; continue; }
+                MergeInto(dir, target, overwrite, result);
+            }
+            foreach (string file in Directory.GetFiles(from))
+            {
+                string target = Path.Combine(into, Path.GetFileName(file));
+                if (Directory.Exists(target)) { result.Clashed++; continue; }
+                if (File.Exists(target))
+                {
+                    if (!overwrite) { result.Clashed++; continue; }
+                    File.Copy(file, target, true);
+                    result.Replaced++;
+                    continue;
+                }
+                File.Move(file, target);
+            }
         }
 
         // 임시 것 지우기: 백신이 잠깐 붙잡는 경우가 있어 몇 번 다시 해 봄
@@ -286,6 +427,68 @@ namespace KanKan
                 }
             }
             catch (Exception) { }   // USB(FAT)처럼 표시를 못 남기는 곳
+        }
+    }
+
+    internal sealed class ZipConflictDialog : Form
+    {
+        // 871: 겹칠 때 4가지 중 고르기(기본 = 자동 이름 바꿔 풀기) + '항상 적용'
+        private readonly RadioButton[] choices = new RadioButton[4];
+        private readonly CheckBox always;
+        internal ZipClash Choice { get { for (int i = 0; i < choices.Length; i++) if (choices[i].Checked) return (ZipClash)i; return ZipClash.Rename; } }
+        internal bool Remember { get { return always.Checked; } }
+        internal void TestPick(ZipClash choice, bool remember) { choices[(int)choice].Checked = true; always.Checked = remember; }
+#if KANKAN_TESTS
+        internal static Func<ZipConflictDialog, DialogResult> TestAnswer;   // 시험: 창을 화면에 띄우지 않고 답함
+#endif
+        private static readonly string[] Helps =
+        {
+            "기존 것은 그대로 두고, 새로 푸는 것에 '이름 (2)'처럼 번호를 붙여요.",
+            "이번에는 겹치는 것만 빼고 나머지를 풀어요. 다음에 또 물어봐요.",
+            "겹치는 것은 늘 빼고 풀어요(기존 파일 그대로).",
+            "겹치는 파일을 압축 안의 것으로 바꿔요(되돌릴 수 없어요)."
+        };
+
+        internal ZipConflictDialog(ZipWork.Conflicts conflicts, string policy)
+        {
+            Text = L.T("압축 풀기 전 이름 확인");
+            ClientSize = new Size(620, 430);
+            MinimumSize = new Size(440, 400);
+            StartPosition = FormStartPosition.CenterParent;
+            ShowInTaskbar = false;
+            MinimizeBox = MaximizeBox = false;
+            Padding = new Padding(12);
+            var message = new TextBox { Dock = DockStyle.Fill, Multiline = true, ScrollBars = ScrollBars.Vertical,
+                ReadOnly = true, Text = (L.F("이름이 겹치는 항목 {0}개를 발견했어요.", conflicts.Count) + "\n\n" + conflicts.List).Replace("\n", "\r\n"), AccessibleName = Text };
+            var pick = new TableLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, ColumnCount = 1, Padding = new Padding(0, 8, 0, 0) };
+            pick.Controls.Add(new Label { Text = L.T("겹치는 이름은 어떻게 할까요?"), AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 0, 0, 4) });
+            var tips = new ToolTip();
+            for (int i = 0; i < choices.Length; i++)
+            {
+                choices[i] = new RadioButton { Text = L.T(ZipWork.ClashLabels[i]) + "  —  " + L.T(Helps[i]), AutoSize = true, Margin = new Padding(2, 1, 0, 1) };
+                tips.SetToolTip(choices[i], L.T(Helps[i]));
+                pick.Controls.Add(choices[i]);
+            }
+            choices[(int)ZipClash.Rename].Checked = true;   // 기본: 자동 이름 바꿔 풀기(아무것도 안 지움)
+            always = new CheckBox { Text = L.T("항상 적용 (다음부터 묻지 않고 이 방법으로 · 설정 > 파일에서 다시 바꿀 수 있어요)"), AutoSize = true, Margin = new Padding(2, 6, 0, 0) };
+            pick.Controls.Add(always);
+            // '항상 ~' 을 고르면 '항상 적용'도 같이 켬, '이번만'은 끔
+            choices[(int)ZipClash.Skip].CheckedChanged += delegate { if (choices[(int)ZipClash.Skip].Checked) always.Checked = true; };
+            choices[(int)ZipClash.Overwrite].CheckedChanged += delegate { if (choices[(int)ZipClash.Overwrite].Checked) always.Checked = true; };
+            choices[(int)ZipClash.SkipOnce].CheckedChanged += delegate { if (choices[(int)ZipClash.SkipOnce].Checked) always.Checked = false; };
+            var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, FlowDirection = FlowDirection.RightToLeft };
+            var cancel = new RoundedButton { Text = L.T("취소"), DialogResult = DialogResult.Cancel, Width = 100, Height = 32 };
+            var proceed = new RoundedButton { Text = L.T("이대로 풀기"), DialogResult = DialogResult.OK, Width = 130, Height = 32 };
+            footer.Controls.Add(cancel);
+            footer.Controls.Add(proceed);
+            Controls.Add(message);
+            Controls.Add(pick);
+            Controls.Add(footer);
+            AcceptButton = proceed;
+            CancelButton = cancel;
+            Shown += delegate { choices[(int)ZipClash.Rename].Focus(); };
+            Disposed += delegate { tips.Dispose(); };
+            MainForm.ApplySkinTo(this);
         }
     }
 

@@ -12,7 +12,7 @@ namespace KanKan
     public partial class MainForm
     {
         internal string TestSettings { get { return "layout=" + layoutMode + " ext=" + ShowExtensions + " preview=" + showPreview + " remember=" + rememberFolderViews + " undo=" + UndoBarOn; } }
-        internal bool TestDashboardShown { get { return dashboard != null && !dashboard.IsDisposed && dashboard.Visible; } }
+        internal bool TestDashboardShown { get { return false; } }   // v1.9.8: 시작 화면 창을 뺌
     }
 
     internal static partial class IdeasTest

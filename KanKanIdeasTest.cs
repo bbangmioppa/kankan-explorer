@@ -160,7 +160,9 @@ namespace KanKan
                 else if (part == "sort") Sort();
                 else if (part == "design") Design();
                 else if (part == "look") PreviewLook();
+                else if (part == "zoomlook") ZoomLook();
                 else if (part == "preview2") PreviewNew();
+                else if (part == "cloudauto") { CloudAuto(); CloudSetting(); }
                 else if (part == "contrast") Contrasts();
                 else if (part == "narrow") Narrow();
                 else if (part == "timing") Timing();
@@ -172,12 +174,33 @@ namespace KanKan
                 else if (part == "ctxmenu") CtxMenu();
                 else if (part == "skintext") SkinText();
                 else if (part == "skins") SkinShots();
+                else if (part == "skinpick") SkinPick();
                 else if (part == "newmenu") NewMenu();
                 else if (part == "rightclick") { RightClick(); SideWidth(); MaximizeKept(); }
                 else if (part == "desktop6") Desktop6();
                 else if (part == "desktop6slow") Desktop6Slow();
                 else if (part == "version") VersionShots();
-                else if (part == "lang") LangCheck();
+                else if (part == "merge10") Merge10Test();
+                else if (part == "hwp") HwpPreviewTest();
+                else if (part == "tabpick") TabPickTest();
+                else if (part == "places") SearchPlacesTest();
+                else if (part == "layout") LayoutTest();
+                else if (part == "dashperf") DashPerfTest();
+                else if (part == "fxbd") FxBdTest();
+                else if (part == "fx1219") Fx1219Test();
+                else if (part == "bundle864") Bundle864Test();
+                else if (part == "fxsink") FxSinkTest();
+                else if (part == "tabclose") TabCloseTest();
+                else if (part == "slide0619") Slide0619Test();
+                else if (part == "hover195") Hover195Test();
+                else if (part == "copyfail") CopyFailTest();
+                else if (part == "pages198") Pages198Test();
+                else if (part == "dasha") DashATest();
+                else if (part == "formats870") Formats870Test();
+                else if (part == "share870") Share870Test();
+                else if (part == "watch870") Watch870Test();
+                else if (part == "clash871") Clash871Test();
+                else if (part == "dragmagnet") DragMagnetTest();
                 else Check("모르는 시험", false, part);
             }
             catch (Exception ex) { Check("시험이 끝까지 돎", false, ex.ToString()); }

@@ -147,9 +147,11 @@ namespace KanKan
                         else label = friendly;
                         if (String.IsNullOrEmpty(label)) label = key.GetValue("") as string;
                     }
-            if (String.IsNullOrEmpty(label)) label = L.F("{0} 파일", extension.Substring(1).ToUpperInvariant());
+            label = label ?? "";
             foreach (char bad in Path.GetInvalidFileNameChars()) label = label.Replace(bad.ToString(), "");
-            return label.Trim();
+            label = label.Trim();
+            // 정리한 뒤에 비었는지 봄: 공백·못 쓰는 글자뿐인 등록 이름이면 메뉴가 빈 줄이 됨
+            return label.Length > 0 ? label : L.F("{0} 파일", extension.Substring(1).ToUpperInvariant());
         }
 
         // folder 안에 '새 형식이름.확장자' (있으면 (2)) — 있는 파일은 절대 덮어쓰지 않음

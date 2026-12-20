@@ -1,4 +1,4 @@
-﻿// 움직임 효과 모음 (12/7 후보) — 은은하게, 일을 늦추지 않게.
+﻿// 움직임 효과 모음 — 은은하게, 일을 늦추지 않게.
 // · 켜짐 조건 한 곳: Fx.Allowed = Windows '애니메이션 효과'(메뉴·0x1042 둘 다) + 고대비 아님 + 설정 '움직임 효과 끄기' 아님
 // · 타이머는 움직이는 동안만 돈다(끝나면 멈춤) · 창이 작아졌거나 안 보이면 끝 모양으로 바로 · 시간은 Stopwatch 로 잰다
 // · 파일 작업·목록 읽기와 아무 상관 없음: 일이 다 끝난 뒤 알림만 받아 그린다
@@ -27,8 +27,10 @@ namespace KanKan
             "· 오늘 판: 디스크 숫자와 막대가 차올라요 → 남은 자리를 한눈에 볼 때\n" +
             "· 카드: 오늘 판 즐겨찾기 칩이 살짝 떠오르고 눌려요 → 누를 수 있는 곳을 알릴 때\n" +
             "· 거르기: 태그로 거르면 목록이 부드럽게 나타나요 → 바뀐 걸 알아챌 때\n" +
+            "· 자석 테두리: 파일을 끌어 폴더 줄 위로 가면 테두리가 미끄러져 와 붙어요 → 어느 폴더에 놓일지 놓치지 않을 때\n" +
+            "· 이름 캡슐: F2로 이름을 고치면 이름 칸이 알약 모양으로 감싸여요 → 지금 고치는 칸을 찾을 때\n" +
             "Windows '애니메이션 효과'를 끄면 저절로 멈추고, 고대비에서도 멈춰요.";
-        // ✨ 새로 생긴 것 안내를 이미 보여 줬나(session: fxIntro)
+        // 첫 실행 움직임 안내를 이미 보여 줬나(session: fxIntro)
         internal static bool IntroSeen;
         internal static bool? TestAllow;          // 점검용(평소엔 null)
         internal static int Ticks;                // 점검용: 움직임 타이머가 깨어난 횟수
@@ -84,6 +86,13 @@ namespace KanKan
             return f == null || !f.Visible || f.WindowState == FormWindowState.Minimized;
         }
 
+        internal static bool HighlightHidden(Control c)
+        {
+            if (Hidden(c)) return true;
+            Rectangle bounds = c.RectangleToScreen(c.ClientRectangle);
+            return !Screen.FromRectangle(bounds).Bounds.IntersectsWith(bounds);
+        }
+
         // 일이 끝난 뒤 알림(복사·이동·이름 바꾸기). 받는 쪽이 없으면 아무 일도 없음. 알림이 일을 막거나 망가뜨리지 않게 예외는 삼킨다.
         internal static event Action<string> Notified;
         internal static void Notify(string text)
@@ -103,17 +112,20 @@ namespace KanKan
         private double duration;
         private Action<double> frame;     // 0~1 진행(곡선 적용 전)
         private Action done;
+        private Func<Control, bool> isHidden;
         private bool running;
 
         internal bool Running { get { return running; } }
         internal static bool ClockOn { get { return shared != null; } }   // 점검용
 
         // 움직임을 시작한다. 안 움직여도 되는 때(끄기·작게 줄임)는 바로 끝 모양으로 frame(1) → done 을 부른다.
-        internal void Start(Control host, double ms, Action<double> onFrame, Action onDone = null)
+        internal void Start(Control host, double ms, Action<double> onFrame, Action onDone = null,
+            Func<Control, bool> hidden = null)
         {
             Stop();
             owner = host; duration = Math.Max(1, ms); frame = onFrame; done = onDone;
-            if (!Fx.Allowed || Fx.Hidden(host)) { Finish(); return; }
+            isHidden = hidden ?? Fx.Hidden;
+            if (!Fx.Allowed || isHidden(host)) { Finish(); return; }
             frame(0);
             clock.Restart();
             running = true;
@@ -137,7 +149,7 @@ namespace KanKan
         private void Tick()
         {
             double ms = clock.Elapsed.TotalMilliseconds;
-            if (!Fx.Allowed || Fx.Hidden(owner) || ms >= duration) { Finish(); return; }
+            if (!Fx.Allowed || ms >= duration || isHidden(owner)) { Finish(); return; }
             frame(ms / duration);
         }
 
@@ -217,7 +229,7 @@ namespace KanKan
                 return;
             }
             Visible = true; BringToFront();
-            if (wasShowing && p >= 1) { Place(); Invalidate(); hold.Start(); return; }   // 이미 떠 있으면 글만 바꾸고 머묾 다시 시작
+            if (wasShowing && p >= 1) { run.Stop(); Place(); Invalidate(); hold.Start(); return; }   // 이미 떠 있으면 글만 바꾸고 머묾 다시 시작(막 시작한 '나감'은 멈춤)
             from = p;
             Place();
             run.Start(Parent, InMs * (1 - from), k => { p = Fx.Lerp(from, 1, Fx.Ease(k)); Place(); Invalidate(); }, delegate { p = 1; Place(); Invalidate(); hold.Start(); });
@@ -365,6 +377,7 @@ namespace KanKan
         private void InitFx()
         {
             Fx.Notified += OnFxNotice;
+            InitFxBd();
             Shown += delegate
             {
                 if (Fx.IntroSeen) return;
@@ -378,6 +391,7 @@ namespace KanKan
         private void ReleaseFx()
         {
             Fx.Notified -= OnFxNotice;
+            ReleaseFxBd();
             if (fxToast != null) { fxToast.Dispose(); fxToast = null; }
         }
 

@@ -15,6 +15,10 @@ namespace KanKan
             Session("layout=2", "welcome=0", "dashboard=0", "pane0=0\t" + work, "pane1=0\t" + work);
             string changes = AppVersion.Changes();
             Check("바뀐 내용이 exe 안에 있고 맨 위가 지금 번호", changes.IndexOf("## " + AppVersion.Label, StringComparison.Ordinal) >= 0 && changes.IndexOf("## " + AppVersion.Label, StringComparison.Ordinal) == changes.IndexOf("## v", StringComparison.Ordinal), AppVersion.Label);
+            int top = changes.IndexOf("## v", StringComparison.Ordinal);
+            int next = top < 0 ? -1 : changes.IndexOf("\n## v", top + 4, StringComparison.Ordinal);
+            string entry = top < 0 ? "" : (next < 0 ? changes.Substring(top) : changes.Substring(top, next - top));
+            Check("패치 내용 갱신 확인 (맨 위 판에 새로 생긴 것/고친 것·확인할 곳이 적혀 있음)", (entry.Contains("### 새로 생긴 것") || entry.Contains("### 고친 것")) && entry.Contains("### 확인") && entry.Contains("\n- "), entry.Length.ToString());
             Check("exe 파일 버전이 같은 번호", Application.ProductVersion == AppVersion.Number + ".0", Application.ProductVersion);
             using (var form = Open())
             {

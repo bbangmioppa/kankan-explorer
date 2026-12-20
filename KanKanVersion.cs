@@ -13,8 +13,8 @@ namespace KanKan
 {
     internal static class AppVersion
     {
-        internal const string Number = "0.5.0";
-        internal const string Date = "2026-12-10";
+        internal const string Number = "1.10.4";
+        internal const string Date = "2026-12-20";
         internal const string Label = "v" + Number + " (" + Date + ")";
 
         internal static string Changes()

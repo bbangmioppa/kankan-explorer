@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -168,6 +168,38 @@ namespace KanKan
         }
     }
 
+    // 이름 + 종류·기간 거르기를 여러 토막으로 나눠 함께 함. 토막 차례대로 이어 붙여 결과 순서는 그대로.
+    internal static class NameSearch
+    {
+        private const int Chunk = 20000;
+
+        internal static int Find(SearchEntry[] items, string term, Func<SearchEntry, bool> pass, int limit, Func<bool> cancelled, List<SearchEntry> matches)
+        {
+            int chunks = (items.Length + Chunk - 1) / Chunk, found = 0;
+            var hits = new List<SearchEntry>[chunks];
+            var counts = new int[chunks];
+            System.Threading.Tasks.Parallel.For(0, chunks, c =>
+            {
+                var list = hits[c] = new List<SearchEntry>();
+                for (int i = c * Chunk, end = Math.Min(items.Length, i + Chunk); i < end; i++)
+                {
+                    if (cancelled()) break;
+                    SearchEntry item = items[i];
+                    if (term.Length > 0 && item.Name.IndexOf(term, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    if (pass != null && !pass(item)) continue;
+                    counts[c]++;
+                    if (list.Count < limit) list.Add(item);
+                }
+            });
+            for (int c = 0; c < chunks; c++)
+            {
+                found += counts[c];
+                for (int i = 0; i < hits[c].Count && matches.Count < limit; i++) matches.Add(hits[c][i]);
+            }
+            return found;
+        }
+    }
+
     // '이 폴더 안에서만 찾기': 고른 폴더를 뒤에서 직접 훑음(색인에 없는 USB·네트워크 폴더도 됨).
     // PC 색인과 같이 숨김·시스템은 빼고, 바로가기식 폴더(정션)는 따라가지 않음. 읽기만 하고 저장 안 함.
     internal sealed class FolderScan
@@ -194,28 +226,13 @@ namespace KanKan
         private void Work()
         {
             var found = new List<SearchEntry>();
-            var waiting = new Stack<string>();
-            waiting.Push(Folder);
             DateTime publishAt = DateTime.UtcNow.AddMilliseconds(300);
-            while (waiting.Count > 0 && !stopped && found.Count < Limit)
+            var walk = new FolderWalk<SearchEntry>(Limit, () => stopped, (path, size, time) => new SearchEntry(path, size, time), ZipWork.IsLink);
+            string[] skip = SearchPlaces.Excluded;
+            if (skip.Length > 0) walk.Skip = p => SearchPlaces.IsUnder(p, skip);
+            walk.Run(Folder, found, failures =>
             {
-                try
-                {
-                    foreach (FileSystemInfo info in new DirectoryInfo(waiting.Pop()).EnumerateFileSystemInfos())
-                    {
-                        if (stopped || found.Count >= Limit) break;
-                        try
-                        {
-                            FileAttributes attributes = info.Attributes;
-                            if ((attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
-                            FileInfo file = info as FileInfo;
-                            found.Add(new SearchEntry(info.FullName, file == null ? -1 : file.Length, info.LastWriteTimeUtc));
-                            if (file == null && (attributes & FileAttributes.ReparsePoint) == 0) waiting.Push(info.FullName);
-                        }
-                        catch (Exception) { failed++; }   // 뒤 스레드에서 못 잡은 오류는 프로그램을 꺼뜨림
-                    }
-                }
-                catch (Exception) { failed++; }
+                failed += failures;
                 seen = found.Count;
                 // 훑는 중에도 지금까지 것을 보여 줌(간격은 점점 벌림)
                 if (DateTime.UtcNow >= publishAt)
@@ -223,7 +240,7 @@ namespace KanKan
                     snapshot = found.ToArray();
                     publishAt = DateTime.UtcNow.AddMilliseconds(Math.Max(500, found.Count / 200));
                 }
-            }
+            });
             if (stopped) return;
             snapshot = found.ToArray();
             Finished = DateTime.UtcNow;

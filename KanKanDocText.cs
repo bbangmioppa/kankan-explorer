@@ -77,7 +77,8 @@ namespace KanKan
                         string encoding;
                         string plain = PreviewPanel.DecodePlain(bytes, out encoding);
                         if (plain == null) state = DocState.Unreadable;
-                        else { text = plain.Length <= TextLimit ? plain : plain.Substring(0, TextLimit); return DocState.Ok; }
+                        else if (plain.Length <= TextLimit) { text = plain; return DocState.Ok; }
+                        else { text = plain.Substring(0, TextLimit); return DocState.Partial; }   // 잘랐으면 '앞부분만'으로 알림
                     }
                 }
                 if (state == DocState.Ok || state == DocState.Partial) text = body.ToString();
@@ -360,11 +361,13 @@ namespace KanKan
             {
                 var folders = new Queue<string>();
                 folders.Enqueue(Root);
+                string[] skip = SearchPlaces.Excluded;   // v1.5.0 제외 폴더는 열지 않음
+                Action<string> next = f => { if (!SearchPlaces.IsUnder(f, skip)) folders.Enqueue(f); };
                 while (!cancel && folders.Count > 0 && Found < HitLimit)
                 {
                     string folder = folders.Dequeue();
                     current = folder;
-                    if (!PcFileIndex.ListFolder(folder, folders.Enqueue, File_, () => cancel || Found >= HitLimit)) Interlocked.Increment(ref FoldersFailed);
+                    if (!PcFileIndex.ListFolder(folder, next, File_, () => cancel || Found >= HitLimit)) Interlocked.Increment(ref FoldersFailed);
                 }
             }
             catch (Exception ex) { Program.Log("문서 안 찾기: " + ex.GetType().Name); }   // 업무 파일 경로는 기록에 안 남김

@@ -117,7 +117,8 @@ namespace KanKan
             }
             list.Folders = folders.Count;
             if (list.Entries.Count == 0) return Fail(list, L.T("압축 파일의 목차가 깨졌어요."));
-            if (!list.Capped && total != 0xFFFF && list.Entries.Count < total) list.Capped = true;
+            // 한도가 아닌데 목차가 중간에 끊긴 건 '너무 많음'이 아니라 깨진 것
+            if (!list.Capped && total != 0xFFFF && list.Entries.Count < total) return Fail(list, L.T("압축 파일의 목차가 깨졌어요."));
             return list;
         }
 
@@ -175,6 +176,57 @@ namespace KanKan
             }
             if (zip.Files > files.Count) body.Append(L.T("… 외 ")).Append((zip.Files - files.Count).ToString("N0")).Append(L.T("개 더 · 파일을 두 번 누르면 폴더별로 볼 수 있어요"));
             result.Body = body.ToString();
+            // 870: 같은 목록을 파일 종류 아이콘이 붙은 표로도(로컬·공유 폴더·G: 모두)
+            result.ZipRows = files.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(e => new KeyValuePair<string, long>((e.Encrypted ? L.T("[암호] ") : "") + e.Name.Replace('/', '\\'), e.Length)).ToList();
+            result.ZipMore = zip.Files > files.Count ? zip.Files - files.Count : 0;
+        }
+
+        // 870: zip 안 목록을 아이콘 표로 보여 줌. 글 칸(text) 위에 덮어서 글 칸 자리·크기·확대 단추 흐름은 그대로 둠.
+        private System.Windows.Forms.ListView zipList;
+        private static System.Windows.Forms.ImageList zipIcons;
+        internal bool TestZipListVisible { get { return zipList != null && zipList.Visible && text.Visible; } }
+        internal int TestZipListIcons { get { return zipList == null ? 0 : zipList.Items.Cast<System.Windows.Forms.ListViewItem>().Count(i => i.ImageIndex >= 0); } }
+
+        private void ShowZipRows(PreviewData data)
+        {
+            List<KeyValuePair<string, long>> rows = data != null && text.Visible ? data.ZipRows : null;
+            if (rows == null || rows.Count == 0) { if (zipList != null) zipList.Visible = false; return; }
+            if (zipIcons == null) zipIcons = new System.Windows.Forms.ImageList { ColorDepth = System.Windows.Forms.ColorDepth.Depth32Bit, ImageSize = new System.Drawing.Size(16, 16) };
+            if (zipList == null)
+            {
+                zipList = new System.Windows.Forms.ListView
+                {
+                    View = System.Windows.Forms.View.Details, FullRowSelect = true, HeaderStyle = System.Windows.Forms.ColumnHeaderStyle.Nonclickable,
+                    BorderStyle = System.Windows.Forms.BorderStyle.None, Dock = System.Windows.Forms.DockStyle.Fill, SmallImageList = zipIcons,
+                    MultiSelect = false, HideSelection = true, AccessibleName = L.T("압축 안의 목록")
+                };
+                zipList.Columns.Add(L.T("이름"), 220);
+                zipList.Columns.Add(L.T("크기"), 80, System.Windows.Forms.HorizontalAlignment.Right);
+                zipList.Resize += delegate { if (zipList.Columns.Count == 2) zipList.Columns[0].Width = Math.Max(120, zipList.ClientSize.Width - zipList.Columns[1].Width - 4); };
+                text.Controls.Add(zipList);
+            }
+            zipList.BackColor = text.BackColor;   // 지금 스킨의 글 칸 색 그대로 → 어느 스킨에서도 읽힘
+            zipList.ForeColor = text.ForeColor;
+            zipList.Font = text.Font;
+            zipList.BeginUpdate();
+            zipList.Items.Clear();
+            foreach (var row in rows)
+            {
+                string ext = Path.GetExtension(row.Key).ToLowerInvariant();
+                if (!zipIcons.Images.ContainsKey(ext))
+                {
+                    try { using (var icon = Native.FileTypeIcon(ext, false)) if (icon != null) zipIcons.Images.Add(ext, icon.ToBitmap()); }
+                    catch (Exception) { }
+                }
+                var item = new System.Windows.Forms.ListViewItem(row.Key, zipIcons.Images.IndexOfKey(ext));
+                item.SubItems.Add(FormatSize(row.Value));
+                zipList.Items.Add(item);
+            }
+            if (data.ZipMore > 0) zipList.Items.Add(new System.Windows.Forms.ListViewItem(L.F("… 외 {0}개 더 · 파일을 두 번 누르면 폴더별로 볼 수 있어요", data.ZipMore.ToString("N0"))));
+            zipList.EndUpdate();
+            zipList.Columns[0].Width = Math.Max(120, zipList.ClientSize.Width - zipList.Columns[1].Width - 4);
+            zipList.Visible = true;
         }
     }
 }

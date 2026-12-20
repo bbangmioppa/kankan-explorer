@@ -253,7 +253,7 @@ namespace KanKan
         private static void All(string work)
         {
             string shots = Path.Combine(work, "today"), fontShots = Path.Combine(work, "font");
-            string view = Path.Combine(work, "받는곳"), docs = Path.Combine(work, "공사 서류"), drawings = Path.Combine(work, "도면"), empty = Path.Combine(work, "빈받는곳");
+            string view = Path.Combine(work, "받는곳"), docs = Path.Combine(work, "예제 서류"), drawings = Path.Combine(work, "도면"), empty = Path.Combine(work, "빈받는곳");
             foreach (string d in new[] { shots, fontShots, view, docs, drawings, empty }) Fresh(d);
             int ignored = 0;
             FakeDisks(ref ignored);
@@ -351,11 +351,8 @@ namespace KanKan
             Check("메뉴 옆에 지금 단축키(오늘 판·다시 열기·글꼴·비교·검색·경로·탭)", shownKey("오늘 판") == "F12" && shownKey("방금 연 파일") == "Ctrl+Shift+R" && shownKey("글꼴 크게") == "Ctrl+Shift+G"
                 && shownKey("두 폴더 비교") == "Ctrl+Shift+D" && shownKey("PC 전체에서") == "Ctrl+Shift+F" && shownKey("폴더 경로 복사") == "Ctrl+Shift+C" && shownKey("닫은 탭") == "Ctrl+Shift+T");
             var viewMenu = menu.Items.OfType<ToolStripMenuItem>().First(i => i.Text.StartsWith("보기"));
-            bool send = form.SendWithF5F6;
-            form.SendWithF5F6 = true; viewMenu.ShowDropDown(); string withSend = shownKey("목록 새로 고침"); viewMenu.HideDropDown();
-            form.SendWithF5F6 = false; viewMenu.ShowDropDown(); string without = shownKey("목록 새로 고침"); viewMenu.HideDropDown();
-            form.SendWithF5F6 = send;
-            Check("F5 메뉴 표시: 옆 칸 복사 설정이면 조건을 적음", withSend == "F5 (고른 게 없을 때)" && without == "F5", withSend + " / " + without);
+            viewMenu.ShowDropDown(); string refreshKey = shownKey("목록 새로 고침"); viewMenu.HideDropDown();
+            Check("F5 메뉴 표시: 늘 목록 새로 고침(F5)", refreshKey == "F5", refreshKey);
             Check("윗줄 버튼 옆·툴팁에 단축키", button("오늘 판").Text == "오늘 판 (F12)" && button("오늘 판").ToolTipText.EndsWith("· F12") && button("전체 검색").ToolTipText.EndsWith("· Ctrl+Shift+F"), button("오늘 판").Text);
 
             Motion.TestReduced = true;
@@ -811,8 +808,8 @@ namespace KanKan
             Check("닫는 중에 효과를 꺼도 칸이 원래 너비로", content.Width == wide && !form.TestToday.Visible);
             Motion.TestReduced = false; Pump(600);
 
-            foreach (string n in new[] { "2026 상반기 견적서.xlsx", "분수 배관 도면.pdf", "회의 메모.hwp" })
-                RecentOpened.Add(MakeFile(Path.Combine(Path.GetDirectoryName(shots), "공사 서류"), n));
+            foreach (string n in new[] { "2026 상반기 일정표.xlsx", "안내 지도.pdf", "회의 메모.hwp" })
+                RecentOpened.Add(MakeFile(Path.Combine(Path.GetDirectoryName(shots), "예제 서류"), n));
             // 열리는 모습 프레임(시간을 직접 지정)
             form.OpenToday();
             form.TodayFrame(45); Shot(form, Path.Combine(shots, "open_1_45ms.png"));
@@ -989,7 +986,7 @@ namespace KanKan
         {
             RecentOpened.Clear();
             int i = 0;
-            foreach (string n in new[] { "회의 메모.hwp", "분수 배관 도면.pdf", "2026 상반기 견적서.xlsx" }) RecentOpened.Add(MakeFile(docs, n), DateTime.UtcNow.AddMinutes(-40 + 12 * i++));
+            foreach (string n in new[] { "회의 메모.hwp", "안내 지도.pdf", "2026 상반기 일정표.xlsx" }) RecentOpened.Add(MakeFile(docs, n), DateTime.UtcNow.AddMinutes(-40 + 12 * i++));
             Fresh(view);
             Download(view, "자재 단가표.xlsx", 12); Download(view, "시방서 개정본.pdf", 3);
             RecentArrivals.TestFolders = new[] { view };
@@ -1023,7 +1020,7 @@ namespace KanKan
             Shot(form, Path.Combine(shots, "today_760_scrolled.png"));
             form.TestToday.ScrollBy(-10000); Pump(200);
             Check("'방금 옮긴 곳' 한 줄", Of(form, TodayPanel.Kind.Moved).Count == 1 && Of(form, TodayPanel.Kind.Moved)[0].Sub.StartsWith("2개"));
-            Check("즐겨찾기는 칸칸 즐겨찾기 그대로", Of(form, TodayPanel.Kind.Chip).Select(c => c.Text).SequenceEqual(new[] { "공사 서류", "도면", "받은 파일" }));
+            Check("즐겨찾기는 칸칸 즐겨찾기 그대로", Of(form, TodayPanel.Kind.Chip).Select(c => c.Text).SequenceEqual(new[] { "예제 서류", "도면", "받은 파일" }));
             TodayPanel.Item chip = Of(form, TodayPanel.Kind.Chip)[1];
             form.TestToday.ClickAt(Middle(form.TestToday.ScreenBox(chip))); Pump(1200);
             Check("즐겨찾기를 누르면 그 폴더로", form.TestPane(0).Current.ParsingName.TrimEnd('\\') == drawings, form.TestPane(0).Current.ParsingName);
@@ -1976,7 +1973,7 @@ private static void PaneUndoKey(Control pane)
             string shots = Path.Combine(work, "tiles"), view = Path.Combine(work, "타일폴더");
             Fresh(shots); Fresh(view);
             Directory.CreateDirectory(Path.Combine(view, "자_폴더"));
-            foreach (string n in new[] { "가_견적서.xlsx", "나_배관 도면.pdf", "다_이름이 아주아주 길어서 칸을 넘어가는 시방서 개정본 최종.hwp", "라_메모.txt", "마_자재.zip" }) MakeFile(view, n);
+            foreach (string n in new[] { "가_일정표.xlsx", "나_안내도.pdf", "다_이름이 아주아주 길어서 칸을 넘어가는 안내문 개정본 최종.hwp", "라_메모.txt", "마_자료.zip" }) MakeFile(view, n);
             Download(view, "바_방금받은도면.dwg", 0);
             NewData();
             RecentArrivals.TestFolders = new[] { view };

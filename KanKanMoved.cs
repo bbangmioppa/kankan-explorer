@@ -116,6 +116,8 @@ namespace KanKan
 
         private void MovedForgotten()
         {
+            // 되돌리기 알림줄을 끈 사람의 '옮겼어요' 줄은 되돌린 뒤엔 사실이 아니니 통째로 닫음
+            if (!UndoBarOn && movedButton != null && movedButton.Visible) undoBar.Visible = false;
             if (movedButton != null) movedButton.Visible = false;
             if (todayShown && today != null) today.Rebuild();
         }

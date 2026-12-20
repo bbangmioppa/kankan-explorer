@@ -10,6 +10,59 @@ namespace KanKan
 {
     internal enum Kind { Auto, Normal, Primary, Quiet, Danger, On }
 
+    internal static class ButtonHover
+    {
+        internal const int Duration = 230;
+        internal static int Lift(float t) { return t >= 0 && t < .72f ? 1 : 0; }
+        internal static int Bounce(float t) { return t < 0 ? 0 : (int)Math.Round(2 * Math.Sin(Math.PI * t)); }
+
+        internal static void Paint(Graphics g, Rectangle bounds, float t, Color ink)
+        {
+            if (t < 0 || bounds.Width < 8 || bounds.Height < 8) return;
+            float fillWidth = (float)(bounds.Width * Fx.Ease(t));
+            var state = g.Save();
+            using (var path = RoundedChrome.Path(bounds, 5))
+            using (var fill = new SolidBrush(Color.FromArgb(22, ink)))
+            using (var line = new SolidBrush(Color.FromArgb(145, ink)))
+            {
+                g.SetClip(path, CombineMode.Intersect);
+                g.FillEllipse(fill, bounds.Left - bounds.Width / 2f, bounds.Top - bounds.Height / 2f,
+                    bounds.Width / 2f + fillWidth, bounds.Height * 2);
+                g.FillRectangle(line, bounds.Left + 4, bounds.Bottom - 2, (bounds.Width - 8) * (float)Fx.Ease(t), 1);
+            }
+            g.Restore(state);
+        }
+    }
+
+    internal sealed class HoverToolButton : ToolStripButton
+    {
+        private readonly FxRun run = new FxRun();
+        private float progress = -1;
+        internal float HoverProgress { get { return Enabled && !Pressed && Fx.Allowed ? progress : -1; } }
+
+        internal HoverToolButton(string text) : base(text) { }
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            if (!Enabled || !Fx.Allowed) return;
+            run.Start(Owner, ButtonHover.Duration, t => { progress = (float)t; Invalidate(); },
+                delegate { progress = -1; Invalidate(); });
+        }
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            run.Stop();
+            progress = -1;
+            Invalidate();
+            base.OnMouseLeave(e);
+        }
+        protected override void Dispose(bool disposing) { if (disposing) run.Dispose(); base.Dispose(disposing); }
+    }
+
+    internal static class TransferVisual
+    {
+        internal static readonly Color Accent = Color.FromArgb(0x0e, 0x7c, 0x86);
+    }
+
     internal static class CButton
     {
         private static Color C(int r, int g, int b) { return Color.FromArgb(r, g, b); }
@@ -17,6 +70,13 @@ namespace KanKan
 
         // 어두운 스킨의 단추 바탕 = 그 스킨의 도구줄 색을 조금 밝게(스킨마다 색이 따라감)
         private static Color Lift(double level) { return SkinPalette.Mix(ExplorerTheme.Palette.Toolbar, Color.White, level); }
+
+        // 밝은 강조색(노랑·연두·민트 등) 위에서는 어두운 글자가 더 잘 보여요(기존 어두운 강조색은 흰색 그대로)
+        private static Color BestInk(Color back)
+        {
+            Color darkInk = C(17, 17, 17);
+            return ExplorerTheme.Contrast(Color.White, back) >= ExplorerTheme.Contrast(darkInk, back) ? Color.White : darkInk;
+        }
 
         // 한 상태(쉼·올림·누름·못 누름)의 바탕·글·아이콘 색
         internal static void Tones(Kind kind, bool hover, bool down, bool enabled, out Color fill, out Color ink, out Color icon)
@@ -38,13 +98,15 @@ namespace KanKan
             Color accent = ExplorerTheme.Palette.Accent, text = dark ? Color.White : ExplorerTheme.Text;
             switch (kind)
             {
-                case Kind.Primary: fill = hover ? SkinPalette.Mix(accent, Color.White, 0.04) : accent; ink = Color.White; break;
+                case Kind.Primary: fill = hover ? SkinPalette.Mix(accent, Color.White, 0.04) : accent; ink = BestInk(fill); break;
                 case Kind.Danger: fill = hover ? C(200, 69, 63) : C(189, 59, 54); ink = Color.White; break;
                 case Kind.Quiet: fill = dark ? Lift(hover ? 0.12 : 0.05) : (hover ? C(222, 227, 233) : C(235, 238, 242)); ink = text; break;
-                case Kind.On: fill = dark ? SkinPalette.Mix(ExplorerTheme.Palette.Toolbar, accent, hover ? 0.75 : 0.60) : (hover ? C(191, 225, 228) : C(207, 232, 234)); ink = text; break;
+                case Kind.On: fill = dark ? SkinPalette.Mix(ExplorerTheme.Palette.Toolbar, accent, hover ? 0.75 : 0.60) : (hover ? C(191, 225, 228) : C(207, 232, 234)); ink = dark ? BestInk(fill) : text;
+                    if (dark) fill = SkinPalette.EnsureContrast(fill, ink, ink == Color.White ? Color.Black : Color.White, 4.55);   // 중간 밝기 색은 두 글자색 다 4.5가 안 될 수 있음
+                    break;
                 default: fill = dark ? Lift(hover ? 0.18 : 0.11) : (hover ? C(211, 217, 225) : C(224, 229, 235)); ink = text; break;
             }
-            icon = kind == Kind.Primary || kind == Kind.Danger ? SkinPalette.Mix(fill, Color.White, 0.72) : ExplorerTheme.Mark;
+            icon = kind == Kind.Primary || kind == Kind.Danger ? SkinPalette.Mix(fill, ink, 0.78) : (kind == Kind.On && dark ? ink : ExplorerTheme.Mark);
             if (down) fill = SkinPalette.Mix(fill, Color.Black, 0.16);
         }
 
@@ -61,8 +123,11 @@ namespace KanKan
             g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             int radius = Math.Max(2, size.Height / 4);
             var all = new Rectangle(0, 0, size.Width, size.Height);
-            using (var path = RoundedChrome.Path(all, radius))
+            int lift = ButtonHover.Lift(sheen);
+            var body = new Rectangle(0, 0, size.Width, Math.Max(1, size.Height - lift));
+            using (var path = RoundedChrome.Path(body, radius))
             using (var brush = new SolidBrush(fill)) g.FillPath(brush, path);
+            if (!High) ButtonHover.Paint(g, body, sheen, ink);
             // 빛 스침: 20px 흰 띠를 왼쪽 밖에서 오른쪽 밖으로(sheen 0→1). 둥근 모양 그대로 칠해 모서리가 안 깨져요.
             bool band = sheen >= 0f && sheen < 1f && !High;
             float at = -20f + (size.Width + 40f) * sheen;
@@ -85,11 +150,11 @@ namespace KanKan
                 using (var pen = new Pen(SystemColors.WindowFrame))
                     RoundedChrome.Stroke(g, pen, new Rectangle(0, 0, size.Width - 1, size.Height - 1), radius);
             if (focused)
-                using (var pen = new Pen(whiteFocus ? Color.White : ExplorerTheme.Mark, 2f))
+                using (var pen = new Pen(whiteFocus ? ink : ExplorerTheme.Mark, 2f))
                     RoundedChrome.Stroke(g, pen, new Rectangle(1, 1, size.Width - 2, size.Height - 2), radius);
             g.SmoothingMode = smooth; g.PixelOffsetMode = offset;
 
-            int shift = down ? 1 : 0;
+            int shift = down ? 1 : -lift;
             text = text ?? "";
             using (var bold = new Font(font, FontStyle.Bold))
             {
@@ -104,7 +169,8 @@ namespace KanKan
                 if (text.Length == 0) x = (size.Width - side) / 2;
                 if (show)
                 {
-                    Icons.Draw(g, icon, band && Math.Abs(at - (x + side / 2f)) < 10 + side / 2f ? Color.White : iconInk, x, (size.Height - side) / 2f + shift, side);
+                    Icons.Draw(g, icon, band && Math.Abs(at - (x + side / 2f)) < 10 + side / 2f ? Color.White : iconInk, x,
+                        (size.Height - side) / 2f + shift - ButtonHover.Bounce(sheen), side);
                     x += side + gap;
                 }
                 if (text.Length > 0)
@@ -264,7 +330,11 @@ namespace KanKan
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var brush = new SolidBrush(track)) RoundedChrome.Fill(g, brush, new Rectangle(x, y, w, h), h / 2);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var brush = new SolidBrush(high ? SystemColors.HighlightText : Enabled ? Color.White : ExplorerTheme.MutedText))
+            Color knobInk = !Enabled ? ExplorerTheme.MutedText
+                : high ? SystemColors.HighlightText
+                : Checked && ExplorerTheme.Contrast(Color.FromArgb(17, 17, 17), track) > ExplorerTheme.Contrast(Color.White, track) ? Color.FromArgb(17, 17, 17)
+                : Color.White;
+            using (var brush = new SolidBrush(knobInk))
                 g.FillEllipse(brush, x + 3 + (w - h) * t, y + 3, h - 6, h - 6);
             g.SmoothingMode = smooth;
             if (Focused && ShowFocusCues)
@@ -315,7 +385,7 @@ namespace KanKan
             get { return kind != Kind.Auto ? kind : DialogResult == DialogResult.OK ? Kind.Primary : Kind.Normal; }
             set { kind = value; Invalidate(); }
         }
-        internal string Icon { get { return icon ?? Icons.For(Text); } set { icon = value; Invalidate(); } }
+        internal string Icon { get { return icon ?? Icons.For(L.Ko(Text)); } set { icon = value; Invalidate(); } }   // 영어 화면에서도 한국어 낱말로 고름
         internal bool IconOnly { get { return iconOnly; } set { iconOnly = value; Invalidate(); } }
         internal Color Ink { get { return ink; } set { ink = value; Invalidate(); } }   // 태그 색처럼 글 색이 뜻인 단추만
 
@@ -358,10 +428,16 @@ namespace KanKan
             if (!Enabled || Kind == Kind.Danger || !Fx.Allowed || (sheenAt != 0 && unchecked(now - sheenAt) < 600)) return;
             sheenAt = now == 0 ? 1 : now;
             if (run == null) run = new FxRun();
-            run.Start(this, 240, t => { sheen = (float)t; Invalidate(); }, delegate { sheen = -1f; Invalidate(); });
+            run.Start(this, ButtonHover.Duration, t => { sheen = (float)t; Invalidate(); }, delegate { sheen = -1f; Invalidate(); });
         }
 
-        protected override void OnMouseLeave(EventArgs e) { hover = false; down = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            if (run != null) run.Stop();
+            sheen = -1;
+            hover = false; down = false; Invalidate();
+            base.OnMouseLeave(e);
+        }
         protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { down = true; Invalidate(); } base.OnMouseDown(e); }
         protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
         protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Space) { down = true; Invalidate(); } base.OnKeyDown(e); }

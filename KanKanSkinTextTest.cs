@@ -55,7 +55,7 @@ namespace KanKan
             string folder = Path.Combine(work, "시험 자료"), other = Path.Combine(work, "둘째");
             foreach (string p in new[] { folder, other, Path.Combine(folder, "하위") }) Directory.CreateDirectory(p);
             var files = new List<string>();
-            foreach (string n in new[] { "그림 목록.txt", "칸칸 메모.txt", "자재 목록.csv" }) { string p = Path.Combine(folder, n); File.WriteAllText(p, n, Encoding.UTF8); files.Add(p); }
+            foreach (string n in new[] { "메모장.txt", "칸칸 메모.txt", "자재 목록.csv" }) { string p = Path.Combine(folder, n); File.WriteAllText(p, n, Encoding.UTF8); files.Add(p); }
             string zip = Path.Combine(folder, "보낸 자료.zip");
             using (var stream = File.Create(zip))
             using (var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create))
@@ -86,6 +86,7 @@ namespace KanKan
                 add("묶음저장", () => new BundleSaveDialog(new[] { folder, other }, "묶음 1"));
                 add("검색", () => new SearchWindow(new PcFileIndex(Path.Combine(work, "index.cache"), new[] { folder }), delegate { }, () => false));
                 add("설정저장묻기", () => SaveAsk.Box());
+                add("찾기고정제외", () => new SearchPlacesDialog(form.Font, folder) { Quiet = true });   // v1.5.0 item 641
                 for (int preset = 0; preset < SkinSettings.Presets.Length; preset++)
                 {
                     ExplorerTheme.Palette = new SkinPalette(new SkinSettings { Preset = preset });

@@ -233,7 +233,7 @@ namespace KanKan
     // '어디서 받았지?': 고른 파일의 다운로드 표시에서 사이트 이름만 뽑는다. 읽기만 하고 저장·기록·전송하지 않는다.
     internal static class DownloadOrigin
     {
-        internal const string Unknown = "받은 곳: 확인 안 됨";
+        internal static string Unknown { get { return L.T("받은 곳: 확인 안 됨"); } }
         private const int MaxName = 60;
 
         // 사이트 이름만(경로·? 뒤 꼬리표·계정·포트는 아예 안 씀). 웹 주소가 아니면 null
@@ -309,6 +309,7 @@ namespace KanKan
             origin.ForeColor = ExplorerTheme.SubInk(ExplorerTheme.Toolbar);
             origin.Text = line ?? "";
             origin.Visible = line != null;
+            UpdateSelectionInfo();   // 12/17 효과 D: '3개 골랐어요 · 12 MB'
         }
     }
 
