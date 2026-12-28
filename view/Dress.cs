@@ -128,9 +128,13 @@ namespace KanKanView
             if (c.DropDownStyle == ComboBoxStyle.Simple) return;
             bool own = c.DrawMode != DrawMode.Normal; float k = K(c); int was = c.Height, row = (int)Math.Round(25 * k), high = (int)Math.Round(22 * k);
             setStyle.Invoke(c, new object[] { ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true });
-            if (!own) { c.DrawMode = DrawMode.OwnerDrawFixed; c.ItemHeight = high; c.DrawItem += (s, e) => Item(c, e); }
+            if (!own)
+            {
+                c.DrawMode = DrawMode.OwnerDrawFixed; bool fresh = !c.IsHandleCreated && !TestOldList; if (fresh) c.DropDownHeight = Tall(c, row);   // 만들어진 뒤에 바꾸면 목록을 통째로 다시 만듦
+                if (fresh && c.Items.Count > 3 && !c.Sorted && LongList.Make(c, () => c.ItemHeight = high)) { } else c.ItemHeight = high; c.DrawItem += (s, e) => Item(c, e);
+            }
             else new PickEar(c);
-            Action rows = () => { if (!own && c.IsHandleCreated) { SendMessage(c.Handle, 0x153, IntPtr.Zero, (IntPtr)row); c.DropDownHeight = Math.Max(row, row * Math.Min(Math.Max(1, c.Items.Count), Math.Max(12, c.MaxDropDownItems))) + 2; SendMessage(c.Handle, 0x153, IntPtr.Zero, (IntPtr)row); } };
+            Action rows = () => { if (!own && c.IsHandleCreated) { SendMessage(c.Handle, 0x153, IntPtr.Zero, (IntPtr)row); c.DropDownHeight = Tall(c, row); SendMessage(c.Handle, 0x153, IntPtr.Zero, (IntPtr)row); } };
             if (c.Dock == DockStyle.None && !(c.Parent is FlowLayoutPanel) && !(c.Parent is TableLayoutPanel) && c.Height > was) c.Top -= (c.Height - was) / 2;
             c.HandleCreated += (s, e) => rows(); rows();
             c.DropDown += (s, e) => { rows(); var i = new CBI { Size = Marshal.SizeOf(typeof(CBI)) }; if (GetComboBoxInfo(c.Handle, ref i) && i.List != IntPtr.Zero) ListRim.For(i.List); };
@@ -138,6 +142,43 @@ namespace KanKanView
             c.MouseEnter += again; c.MouseLeave += again; c.GotFocus += again; c.LostFocus += again; c.SelectedIndexChanged += again; c.DropDownClosed += again; c.EnabledChanged += again; c.TextChanged += again;
             c.Paint += (s, e) => Closed(e.Graphics, c, own);
             c.Invalidate();
+        }
+        public static bool TestOldList;      // 시험: 옛 방식과 견주기
+        static int Tall(ComboBox c, int row) { return Math.Max(row, row * Math.Min(Math.Max(1, c.Items.Count), Math.Max(12, c.MaxDropDownItems))) + 2; }
+        public static int NativeCount(ComboBox c) { return (int)SendMessage(c.Handle, 0x146, IntPtr.Zero, IntPtr.Zero); }      // 시험
+        [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)] static extern IntPtr GetItem(IntPtr h, int m, IntPtr w, StringBuilder l);
+        public static bool NativeSame(ComboBox c) { for (int i = 0; i < c.Items.Count; i++) { var s = new StringBuilder(300); GetItem(c.Handle, 0x148, (IntPtr)i, s); if (s.ToString() != c.GetItemText(c.Items[i])) return false; } return true; }
+        // 항목이 많은 목록(글꼴 300여 개)은 고른 것까지만 넣어 창부터 띄우고 나머지는 조금씩 채운다. 하나 넣는 데 6~10ms 걸리는 PC에서 설정 창이 8초 멈췄다.
+        // 펼치거나 글자를 누르거나 다른 것을 고르면 그 자리에서 다 채운다 → 고르는 차례·값은 전과 같음
+        sealed class LongList : NativeWindow
+        {
+            static readonly FieldInfo inner = typeof(ComboBox.ObjectCollection).GetField("innerList", BindingFlags.Instance | BindingFlags.NonPublic);
+            readonly ComboBox box; readonly Timer tick = new Timer { Interval = 30 }; int put; bool busy;
+            public static int Count;
+            public static bool Make(ComboBox c, Action size)
+            {
+                var all = inner == null ? null : inner.GetValue(c.Items) as System.Collections.ArrayList; int first = Math.Max(1, c.SelectedIndex + 1); if (all == null || first >= all.Count) return false;
+                try { inner.SetValue(c.Items, all.GetRange(0, first)); size(); var h = c.Handle; } finally { inner.SetValue(c.Items, all); }
+                new LongList(c, first); return true;
+            }
+            LongList(ComboBox c, int first) { box = c; put = first; Count++; AssignHandle(c.Handle); tick.Tick += (s, e) => Fill(2); tick.Start(); }
+            void Fill(int n)
+            {
+                if (busy) return; busy = true;
+                try { for (; n > 0 && put < box.Items.Count; n--, put++) SendText(Handle, 0x143, IntPtr.Zero, box.GetItemText(box.Items[put])); } finally { busy = false; }
+                if (put >= box.Items.Count) End();
+            }
+            void End() { tick.Dispose(); ReleaseHandle(); }
+            protected override void WndProc(ref Message m)
+            {
+                int i = m.Msg; if (i == 0x2) { tick.Dispose(); base.WndProc(ref m); return; }                                             // 창이 닫힘
+                if (!busy && (i == 0x143 || i == 0x14A && (int)m.WParam.ToInt64() >= put)) { m.Result = (IntPtr)(i == 0x143 ? box.Items.Count - 1 : (int)m.WParam.ToInt64()); return; }     // 그사이 더해진 것도 차례대로 나중에 채움
+                if (!busy && i == 0x14A) { put++; base.WndProc(ref m); return; }
+                bool need = i == 0x14E ? (int)m.WParam.ToInt64() >= put : i == 0x100 || i == 0x102 || i == 0x20A || i == 0x201 || i == 0x203 || i == 0x14F || i == 0x146 || i == 0x148 || i == 0x149 || i == 0x14C || i == 0x158 || i == 0x144 || i == 0x14B;
+                if (need && !busy) { var h = m.HWnd; Fill(int.MaxValue); m.Result = SendMessage(h, i, m.WParam, m.LParam); return; }
+                base.WndProc(ref m);
+            }
+            [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)] static extern IntPtr SendText(IntPtr h, int m, IntPtr w, string l);
         }
         static void Closed(Graphics g, ComboBox c, bool own)
         {

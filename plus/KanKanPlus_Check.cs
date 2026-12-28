@@ -477,7 +477,7 @@ namespace KanKanPlus
         }
         static bool Near(Color a, Color b) { return a.A > 200 && Math.Abs(a.R - b.R) < 24 && Math.Abs(a.G - b.G) < 24 && Math.Abs(a.B - b.B) < 24; }
         static Color KindColor(string id) { return Icons.Kinds.First(k => k.Id == id).Color; }
-        static ColorButton BarButton(string starts) { return FuncBar.Bar.Controls.OfType<ColorButton>().First(b => b.Text.StartsWith(starts) || b.Text.EndsWith(starts)); }
+        static ColorButton BarButton(string starts) { return FuncBar.Bar.Controls.OfType<ColorButton>().First(b => b.Visible && (b.Text.StartsWith(starts) || b.Text.EndsWith(starts))); }
 
         static Form OpenLook()
         {
@@ -503,8 +503,8 @@ namespace KanKanPlus
 
             // 기능 줄
             Ok("아래 기능 줄이 보임", UI<bool>(delegate { return FuncBar.Bar != null && FuncBar.Bar.Visible; }));
-            Ok("기능 줄 단추 8개가 창 안에 다 보임", UI<bool>(delegate { var bs = FuncBar.Bar.Controls.OfType<ColorButton>().ToList(); return bs.Count == 8 && bs.All(b => b.Right <= FuncBar.Bar.Width && b.Bottom <= FuncBar.Bar.Height && b.Width > 20); }),
-                UI<string>(delegate { return string.Join(" / ", FuncBar.Bar.Controls.OfType<ColorButton>().Select(b => b.Text + (b.Key.Length > 0 ? " " + b.Key : "")).ToArray()); }));
+            Ok("기능 줄: 보이는 단추가 창 안에 다 보임(안 고름 4개)", UI<bool>(delegate { var bs = FuncBar.Bar.Controls.OfType<ColorButton>().Where(b => b.Visible).ToList(); return bs.Count == 4 && bs.All(b => b.Right <= FuncBar.Bar.Width && b.Bottom <= FuncBar.Bar.Height && b.Width > 20); }),
+                UI<string>(delegate { return string.Join(" / ", FuncBar.Bar.Controls.OfType<ColorButton>().Where(b => b.Visible).Select(b => b.Text + (b.Key.Length > 0 ? " " + b.Key : "")).ToArray()); }));
 
             // 새 폴더 → 이름 창이 뜨고 취소
             string[] dirs = Directory.GetDirectories(Work);
@@ -521,30 +521,12 @@ namespace KanKanPlus
             UI(delegate { Plus.Call(main, "SetActive", Pane0, false); });
             Select("메모.txt");
             Sleep(1200);
-            Ok("기능 줄 복사 단추 이름에 받는 칸 번호", UI<bool>(delegate { return BarButton("칸으로 복사").Text == "2번 칸으로 복사"; }), UI<string>(delegate { return BarButton("칸으로 복사").Text; }));
             Color strip1 = UI<Color>(delegate { return ((Control)G(Pane0, "number")).BackColor; });
             Color strip2 = UI<Color>(delegate { return PaneColors.Of(1); });
             Ok("칸 색: 1번(스킨 색)과 2번이 다름", strip1.ToArgb() != strip2.ToArgb() && strip1.ToArgb() == UI<Color>(delegate { return Pal.C("Mark"); }).ToArgb(), "1번 " + strip1 + " · 2번 " + strip2);
             Shot(main, "bar_2panes.png");
-            string copied = Path.Combine(sub, "메모.txt");
-            main.BeginInvoke(new Action(delegate { BarButton("칸으로 복사").PerformClick(); }));
-            IntPtr box = MessageBoxWindow(ui, 6000);
-            if (box != IntPtr.Zero) PostMessage(box, 0x111, (IntPtr)6, IntPtr.Zero);
-            bool done = false;
-            for (int i = 0; i < 80 && !done; i++) { done = File.Exists(copied); Sleep(100); }
-            Ok("기능 줄 [2번 칸으로 복사] → 확인 뒤 실제 복사", box != IntPtr.Zero && done);
-            Sleep(1500);
-
-            // 옆 칸으로 이동 → [예], 휴지통 → [아니요], 압축, 이름 바꾸기
-            UI(delegate { Plus.Call(main, "SetActive", Pane0, false); });
-            Select("그림.jpg");
-            Sleep(1200);
-            main.BeginInvoke(new Action(delegate { BarButton("칸으로 이동").PerformClick(); }));
-            box = MessageBoxWindow(ui, 6000);
-            if (box != IntPtr.Zero) PostMessage(box, 0x111, (IntPtr)6, IntPtr.Zero);
-            for (int i = 0; i < 80 && !File.Exists(Path.Combine(sub, "그림.jpg")); i++) Sleep(100);
-            Ok("기능 줄 [2번 칸으로 이동] → 확인 뒤 실제 이동", box != IntPtr.Zero && File.Exists(Path.Combine(sub, "그림.jpg")) && !File.Exists(Path.Combine(Work, "그림.jpg")));
-            Sleep(1500);
+            // (옆 칸으로 복사·이동 단추는 없앴음 — S17)
+            IntPtr box;
             Select("표.csv");
             Sleep(1200);
             List<Form> had = UI<List<Form>>(delegate { return Application.OpenForms.Cast<Form>().ToList(); });

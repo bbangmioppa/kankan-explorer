@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
@@ -41,8 +41,9 @@ namespace KanKanView
         public static GraphicsPath Round(RectangleF r, float rad)
         {
             var p = new GraphicsPath();
+            if (r.Width <= 0 || r.Height <= 0) return p;      // 창을 아주 좁히면 단추 크기가 0 이 됨 → 빈 모양
             float d = rad * 2;
-            if (d > r.Width) d = r.Width; if (d > r.Height) d = r.Height;
+            if (d > r.Width) d = r.Width; if (d > r.Height) d = r.Height; if (d <= 0) d = 0.01f;
             p.AddArc(r.X, r.Y, d, d, 180, 90);
             p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
             p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);

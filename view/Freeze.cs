@@ -83,11 +83,12 @@ namespace KanKanView
             bool saved = l.FrozenRows > 0 || l.FrozenCols > 0;
             if (!On && !saved) { Pick(); return; }
             var menu = Menus.New(); int n; bool mine = chosen.TryGetValue(Key, out n);
-            if (saved) Menus.Add(menu, "파일에 저장된 대로 고정 (" + (l.FrozenRows > 0 ? l.TopRow + l.FrozenRows - 1 + "줄까지" : "") + (l.FrozenRows > 0 && l.FrozenCols > 0 ? " · " : "") + (l.FrozenCols > 0 ? XlsxStyle.ColumnName(l.LeftCol + l.FrozenCols - 1) + "열까지" : "") + ")", () => { chosen.Remove(Key); Done(); }).Checked = !mine;
+            if (saved) Menus.Add(menu, "파일에 저장된 대로 고정 (" + (l.FrozenRows > 0 ? l.TopRow + l.FrozenRows - 1 + "줄까지" : "") + (l.FrozenRows > 0 && l.FrozenCols > 0 ? " · " : "") + (l.FrozenCols > 0 ? XlsxStyle.ColumnName(l.LeftCol + l.FrozenCols - 1) + "열까지" : "") + ")", () => { Choose(-1); }).Checked = !mine;
             Menus.Add(menu, "줄을 눌러서 고정…" + (mine && n > 0 ? " (지금 " + n + "줄까지)" : ""), Pick).Checked = mine && n > 0;
-            Menus.Add(menu, "고정 풀기", () => { chosen[Key] = 0; Done(); }).Checked = mine && n == 0;
+            Menus.Add(menu, "고정 풀기", () => { Choose(0); }).Checked = mine && n == 0;
             Menus.Show(menu, strip, Button);
         }
+        void Choose(int n) { lock (chosen) { if (n < 0) chosen.Remove(Key); else chosen[Key] = n; } if (strip.Find.CanSheet && XlsxStyle.StartOf(strip.Find.SheetFile, strip.Find.Page) > 1) XlsxStyle.Again(strip.Find.SheetFile, strip.Find.Page); Done(); }
         void Pick()
         {
             if (Now == null) return;
@@ -99,6 +100,8 @@ namespace KanKanView
             try { View.Call(picture, "UpdateCursor", (RectangleF)View.Get(picture, "Shown")); } catch { picture.Cursor = Cursors.Default; }
             Done();
         }
+        // 사람이 고른 제목 줄 수(60줄씩 넘겨 볼 때도 그 줄은 남겨 그림)
+        public static int RowsOf(string path, int sheet) { int n; lock (chosen) return chosen.TryGetValue(path + "|" + sheet, out n) ? n : 0; }
         void Done() { picture.Invalidate(); if (!strip.IsDisposed) strip.Sync(); }
         public string Say { get { return !Picking ? "" : hover > 0 ? hover + "줄까지 고정할까요? 누르면 고정돼요 · Esc 그만" : "고정할 마지막 제목 줄을 눌러 주세요 · Esc 그만"; } }
 
@@ -112,7 +115,7 @@ namespace KanKanView
             var s = (RectangleF)View.Get(picture, "Shown"); float y = (unchecked((short)(m.LParam.ToInt64() >> 16)) - s.Y) * l.H / s.Height;
             int row = 0; for (int r = 1; r <= l.Rows; r++) if (y >= l.RowY[r] && y < l.RowY[r + 1]) row = r;
             if (row != hover) { hover = row; Done(); }
-            if (m.Msg == 0x201 && row > 0) { chosen[Key] = row; Stop(); }
+            if (m.Msg == 0x201 && row > 0) { Choose(row); Stop(); }
             return true;
         }
 
@@ -199,7 +202,7 @@ namespace KanKanView
             return "고정=" + on + " 줄" + a + "-" + b + " 칸" + c + "-" + d + " 고르는 중=" + Picking + " 단추=" + Button.Visible + " 저장된 틀=" + (l == null ? "-" : l.TopRow + "+" + l.FrozenRows + "/" + l.LeftCol + "+" + l.FrozenCols) + " 조각=" + (t == null ? 0 : t.Count) + " 그림자리=" + View.Get(picture, "Shown");
         }
         public Point TestRow(int row) { var l = Now; var s = (RectangleF)View.Get(picture, "Shown"); return new Point((int)(s.X + 60 * s.Width / l.W), (int)(s.Y + (l.RowY[row] + l.RowY[row + 1]) / 2f * s.Height / l.H)); }
-        public void TestChoose(int n) { if (n < 0) chosen.Remove(Key); else chosen[Key] = n; Done(); }
+        public void TestChoose(int n) { Choose(n); }
     }
 
     // 칸칸 스킨을 입힌 펼침 목록

@@ -22,6 +22,24 @@ namespace KanKanView
             new[] { "newfiles_off", "꺼 둔 동안 바뀐 파일도 알리기", "칸칸을 꺼 둔 사이에 들어오거나 바뀐 파일을 다시 켰을 때 점과 개수로 알려 줘요. 기록은 이 PC에만 남아요." }
         };
         static readonly string[][] Tops = { new[] { "moretop", "더보기 맨 위에 자주 쓰는 기능 보이기", "많이 쓴 기능 3~5개를 쓴 횟수 순서로 더보기 맨 위에 보여 줘요. 지우기 같은 위험한 기능은 빼요. 횟수는 이 PC에만 남아요." } };
+        static readonly string[][] Easy = {
+            new[] { "place", "폴더를 드나들어도 보던 자리 기억하기", "뒤로·앞으로·위로 가면 보던 줄과 고른 파일, 이름 찾기 글자가 그대로 돌아와요. 새 폴더에서는 이름 찾기가 비워져요." },
+            new[] { "midname", "긴 이름은 가운데를 줄여 끝까지 보이기", "이름 끝의 (2)·최종·날짜·확장자가 보여요. 바꾸면 칸칸을 다시 켤 때 적용돼요." },
+            new[] { "colfit", "칸이 좁으면 덜 중요한 열부터 접기", "이름 자리를 먼저 남기고, 칸을 넓히면 열이 돌아와요. 바꾸면 칸칸을 다시 켤 때 적용돼요." },
+            new[] { "dockfit", "창이 작아지면 미리보기가 먼저 양보하기", "파일 칸이 눌리지 않게 미리보기를 줄이고, 창을 키우면 정해 둔 크기로 돌아와요. 바꾸면 칸칸을 다시 켤 때 적용돼요." },
+            new[] { "colauto", "날짜·종류·크기 열 너비를 글자에 맞추기", "열 경계선을 끌어 바꾸면 그 폴더에서는 바꾼 너비를 그대로 써요. 경계선을 두 번 누르면 다시 자동으로 맞춰요. 위의 [덜 중요한 열부터 접기]가 켜져 있어야 해요. 처음에는 꺼져 있어요. 바꾸면 그 칸에서 폴더를 옮기거나 칸칸을 다시 켤 때 적용돼요." },
+            new[] { "optop", "'사용 중인 파일' 안내를 칸칸 앞에 보이기", "열려 있는 파일을 옮길 때 윈도우가 묻는 창이 칸칸 뒤로 숨지 않게 가운데 앞에 둬요." },
+            new[] { "headroom", "주소 자리 넓게 쓰기", "정렬 단추를 '이름 찾기' 줄로 내려서 주소가 더 길게 보여요. 끄면 정렬 단추가 윗줄로 돌아가요." },
+            new[] { "samename", "같은 이름 구별하기", "[기능] 단추나 오른쪽 클릭 [정리 도구]에서, 이름은 같은데 내용이 다른 문서를 묶어 보여 주고 이름 뒤에 사업 폴더 이름을 붙여 줘요. 바꾸면 칸칸을 다시 켤 때 적용돼요." },
+            new[] { "twins", "똑같은 파일 찾기", "[기능] 단추나 오른쪽 클릭 [정리 도구]에서, 이름이 달라도 내용이 같은 파일을 묶어서 보여 줘요. 바꾸면 칸칸을 다시 켤 때 적용돼요." },
+            new[] { "panetools", "'이름 찾기' 줄에 [기능] 단추 보이기", "속까지 펼쳐 보기·옆 폴더로 넘기기·서류표·서식을 한곳에서 켜요." },
+            new[] { "hubflip", "옆 폴더로 가는 단추 보이기", "위로 단추 옆의 ‹ › 폴더 단추를 누르면 나란히 있는 옆 폴더로 바로 가요. ‹ ›를 오른쪽 클릭하면 위 폴더를 넘기고 같은 안쪽 폴더로 가게 할 수 있어요. 바꾸면 칸칸을 다시 켤 때 적용돼요." },
+            new[] { "formcopy", "서식은 사본으로 열기", "파일을 오른쪽 클릭해 [서식으로 표시]하면, 열 때 사본을 만들지 먼저 물어봐요. 칸칸에서 열 때만 막아 줘요. 바꾸면 칸칸을 다시 켤 때 적용돼요." },
+            new[] { "deep", "속까지 펼쳐 보기", "'이름 찾기' 줄의 [속까지]나 오른쪽 클릭 메뉴로, 안쪽 폴더의 파일까지 한 목록에 날짜순으로 봐요. 바꾸면 칸칸을 다시 켤 때 적용돼요." },
+            new[] { "doctable", "사업별 서류표", "사업 모음 폴더에서 [서류표]를 누르면 사업마다 서류가 있는지 표로 보여요. 파일 이름으로만 찾아요. 바꾸면 칸칸을 다시 켤 때 적용돼요." },
+            new[] { "foldold", "이전 판 한 줄로 모으기", "파일은 옮기거나 지우지 않아요. 목록에서만 접어요." },
+            new[] { "dropin", "왼쪽 폴더 목록·탭에 파일 끌어 놓기", "안 열어 둔 폴더로도 파일을 보낼 수 있어요. 바꾸면 칸칸을 다시 켤 때 적용돼요." }
+        };
         static readonly HashSet<Form> done = new HashSet<Form>();
         static readonly Dictionary<Form, int> seen = new Dictionary<Form, int>();
         static Timer timer;
@@ -41,10 +59,16 @@ namespace KanKanView
                 int n; seen.TryGetValue(f, out n); seen[f] = n + 1;
                 if (!Arranged(f) && n < 50) continue;          // KanKanEdge 가 항목을 다시 줄 세운 다음에 넣어야 맨 아래로 밀리지 않음
                 done.Add(f); f.FormClosed += (s, e) => { done.Remove(f); seen.Remove(f); };
-                Alert(f); Fill(f, "Files", "더보기 메뉴", Tops);
+                Alert(f); Fill(f, "Files", "더보기 메뉴", Tops); Fill(f, "Files", "편하게 보기·옮기기", Easy); Words(f);
                 if (Prefs.On("toolbar")) Fill(f, "Preview", Title, Items);          // 단추 줄을 옛것으로 쓰면 새 단추도 없음
                 View.Call(f, "RefreshValues");
             }
+        }
+        // 예전 동작을 적어 둔 안내 글을 지금 동작으로
+        static void Words(Form f)
+        {
+            foreach (var l in Dress.All(f).OfType<Label>().Where(l => l.Text.Contains("한글 = 저장된 미리보기 글")).ToList())
+                { l.Text = l.Text.Replace("한글 = 저장된 미리보기 글", "한글 = 쪽 그림").Replace("→ 휠로 확대, 확대한 뒤 끌어서 이동", "→ PDF·한글은 휠로 쪽 넘기기, Ctrl+휠로 확대 · 사진·엑셀은 휠로 확대, 확대한 뒤 끌어서 이동"); if (!l.AutoSize) l.Height = Math.Max(l.Height, TextRenderer.MeasureText(l.Text, l.Font, new Size(l.Width - l.Padding.Horizontal - 6, 0), TextFormatFlags.WordBreak).Height + l.Padding.Vertical + 4); }
         }
         static bool Arranged(Form f)
         {
@@ -72,7 +96,7 @@ namespace KanKanView
             Func<int> read = () => { int i = Array.IndexOf(values, Prefs.Get(key, values[normal])); return i < 0 ? normal : i; };
             View.Call(f, "Choice", group, title, items, read, (Action<int>)(i => Prefs.Put(key, values[i])), normal, tip);
         }
-        static void Row(Form dialog, object group, string[] i) { string key = i[0]; View.Call(dialog, "Toggle", group, i[1], (Func<bool>)(() => Prefs.On(key)), (Action<bool>)(v => { Prefs.Put(key, v ? "1" : "0"); Strips.SyncAll(); }), true, null, i[2]); }
+        static void Row(Form dialog, object group, string[] i) { string key = i[0]; View.Call(dialog, "Toggle", group, i[1], (Func<bool>)(() => key == "foldold" ? Fold.Enabled : Prefs.On(key)), (Action<bool>)(v => { Prefs.Put(key, v ? "1" : "0"); Strips.SyncAll(); if (key == "foldold") Fold.Apply(); }), true, null, i[2]); }
 
         static void Fill(Form dialog, string where, string title, string[][] items)
         {
@@ -87,7 +111,7 @@ namespace KanKanView
             foreach (var i in items)
             {
                 string key = i[0];
-                View.Call(dialog, "Toggle", preview, i[1], (Func<bool>)(() => Prefs.On(key)), (Action<bool>)(v => { Prefs.Put(key, v ? "1" : "0"); Strips.SyncAll(); }), true, null, i[2]);
+                View.Call(dialog, "Toggle", preview, i[1], (Func<bool>)(() => Prefs.On(key)), (Action<bool>)(v => { Prefs.Put(key, v ? "1" : "0"); Strips.SyncAll(); }), Prefs.Usual(key), null, i[2]);
             }
             page.ResumeLayout(true);
         }
@@ -95,10 +119,10 @@ namespace KanKanView
         // 시험용
         public static string TestToggle(string word)
         {
-            var f = Application.OpenForms.Cast<Form>().First(x => x.GetType().Name == "SettingsDialog"); var page = ((Control[])View.Get(f, "pages"))[4];
-            var box = page.Controls.Cast<Control>().First(c => c.GetType().Name == "ToggleSwitch" && c.Text.Contains(word));
-            var p = box.GetType().GetProperty("Checked"); p.SetValue(box, !(bool)p.GetValue(box, null), null);
-            return box.Text + " → " + p.GetValue(box, null) + " 바뀐 것 있음=" + View.Get(f, "Dirty");
+            var f = Application.OpenForms.Cast<Form>().First(x => x.GetType().Name == "SettingsDialog");
+            var box = ((Control[])View.Get(f, "pages")).SelectMany(p => p.Controls.Cast<Control>()).First(c => c.GetType().Name == "ToggleSwitch" && c.Text.Contains(word));
+            var pc = box.GetType().GetProperty("Checked"); pc.SetValue(box, !(bool)pc.GetValue(box, null), null);
+            return box.Text + " → " + pc.GetValue(box, null) + " 바뀐 것 있음=" + View.Get(f, "Dirty");
         }
         public static void TestEnd(bool save) { var f = Application.OpenForms.Cast<Form>().First(x => x.GetType().Name == "SettingsDialog"); ((Button)View.Get(f, save ? "store" : "cancel")).PerformClick(); }
         public static string TestShow()

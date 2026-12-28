@@ -456,7 +456,7 @@ namespace KanKanView
             string now = string.Join("\r\n", all.Where(w => w.pinned && w.panel != null).Select(w => w.Record()).Concat(away).ToArray());
             if (now == saved || saved == null && now.Length == 0 && !File.Exists(ListFile)) return;
             saved = now;
-            try { Directory.CreateDirectory(View.DataDir); File.WriteAllText(ListFile + ".new", now, Encoding.UTF8); File.Copy(ListFile + ".new", ListFile, true); }
+            try { Directory.CreateDirectory(View.DataDir); SafeFile.Write(ListFile, SafeFile.Bytes(now)); }
             catch (Exception e) { View.Log("고정 저장: " + e.Message); }
         }
         static void EndSaving() { SavePinned(); ending = true; }
@@ -474,7 +474,7 @@ namespace KanKanView
             if (!Prefs.On("bigwin") || !Prefs.On("toolbar") || !Prefs.On("bigpin")) return;
             View.Main.FormClosed += (s, e) => EndSaving();
             if (!File.Exists(ListFile)) return;
-            string[] lines = File.ReadAllLines(ListFile, Encoding.UTF8).Where(l => l.Split('\t').Length >= 8).Take(20).ToArray();
+            string[] lines = SafeFile.LinesOrMark(ListFile, 1500).Where(l => l.Split('\t').Length >= 8).Take(20).ToArray();
             if (lines.Length == 0) return;
             restoring = true;
             new Thread(() =>

@@ -80,11 +80,12 @@ namespace KanKanView
         public readonly PicFind Find;
         public readonly PicTools Tools;
         public readonly Wheel Wheel;
-        public readonly Freeze Freeze; public readonly PageOut Out; public readonly PageMarks Marks;
+        public readonly Freeze Freeze; public readonly Blocks Blocks; public readonly PageOut Out; public readonly PageMarks Marks; public readonly SheetTabs Tabs;
         readonly Cell starCell;
         public string File { get { return View.Get(Panel, "key") as string; } }
         string flash = "", said = ""; DateTime flashUntil;
         public void Flash(string text, double seconds) { flash = text; flashUntil = DateTime.Now.AddSeconds(seconds); if (!IsDisposed) Sync(); }
+        public void Unflash() { flash = ""; }
         public Rectangle RectOf(Control src) { var c = groups.SelectMany(g => g.Shown).FirstOrDefault(x => x.Src == src); return c == null ? ClientRectangle : c.R; }
         public bool Slave; public Strip Master;      // 창으로 보기의 오른쪽 문서(Ctrl+F 는 왼쪽이 받음). Master = 두 쪽 보기에서 휠을 넘겨줄 왼쪽
         public static Control Touched;               // 마지막으로 휠·누르기를 받은 미리보기(같이 넘길 때 이쪽이 이끎)
@@ -121,7 +122,7 @@ namespace KanKanView
             bar = (FlowLayoutPanel)View.Get(panel, "bar");
             nav = (Control)View.Get(panel, "pdfNavigation");
             oldTips = View.Get(panel, "tips");
-            Find = new PicFind(this); Tools = new PicTools(this); Wheel = new Wheel(this); Freeze = new Freeze(this); Out = new PageOut(this); Marks = new PageMarks(this);
+            Find = new PicFind(this); Tools = new PicTools(this); Wheel = new Wheel(this); Freeze = new Freeze(this); Blocks = new Blocks(this); Out = new PageOut(this); Marks = new PageMarks(this); Tabs = new SheetTabs(this);
 
             bool big = (bool)View.Get(panel, "enlargedWindow");
             navCell = new Cell { Kind = 1, Src = nav };
@@ -141,11 +142,12 @@ namespace KanKanView
             Add(false, B("pdfRetry", "undo"));
             Add(false, new Cell { Src = Find.FindButton, Accent = true });
             Add(false, new Cell { Src = Find.ReadButton });
+            Add(false, new Cell { Src = Blocks.Back, Off = Blocks.OffBack }, new Cell { Src = Blocks.Next, Off = Blocks.OffNext });
             Add(false, new Cell { Src = Freeze.Button, Icon = "freeze", On = () => Freeze.Picking || Freeze.On, Off = Freeze.Off });
             Add(false, new Cell { Src = Out.Button, Icon = "pageout", Off = Out.Off }, starCell = new Cell { Src = Marks.StarButton, Icon = "star", On = () => Marks.Starred, Off = Marks.Off }, new Cell { Src = Marks.ListButton, Icon = "list", Off = Marks.Off });
             queryRow = Add(true, new Cell { Kind = 2, Src = Find.NextButton }, new Cell { Src = Find.PrevButton, Icon = "up" }, new Cell { Src = Find.NextButton, Icon = "down" }, new Cell { Src = Find.CloseButton, Icon = "close" });
 
-            Controls.Add(number); Controls.Add(Query);
+            Controls.Add(number); Controls.Add(Query); Controls.Add(Tabs);
             number.KeyPress += (s, e) => { if (!char.IsControl(e.KeyChar) && !(e.KeyChar >= '0' && e.KeyChar <= '9')) e.Handled = true; };
             number.TextChanged += (s, e) => { string t = Regex.Replace(number.Text, "[^0-9]", ""); if (t != number.Text) { number.Text = t; number.SelectionStart = t.Length; } };
             number.MouseWheel += (s, e) => { Step(e.Delta > 0 ? 1 : -1); var h = e as HandledMouseEventArgs; if (h != null) h.Handled = true; };
@@ -154,6 +156,7 @@ namespace KanKanView
 
             bar.AutoSize = false;
             var none = new Region(); none.MakeEmpty(); bar.Region = none;
+            bar.SuspendLayout();        // 이 줄은 이제 안 보이고 이 Strip 이 대신 그린다 → 단추가 켜지고 꺼질 때마다 자리를 다시 재던 것을 쉼
             panel.Controls.Add(this);          // 맨 뒤에 둠: 칸칸이 정한 칸 순서(EnsureDockOrder)를 건드리지 않음
             bar.LocationChanged += (s, e) => Place();
             bar.SizeChanged += (s, e) => { Place(); Sync(); };
@@ -179,6 +182,7 @@ namespace KanKanView
 
         void Turn(int by)
         {
+            if (SheetMode && Tabs.Known) { Tabs.Step(by); return; }
             if (PageStep == 1) { ((Button)(by < 0 ? navGroup.Cells[0] : navGroup.Cells[2]).Src).PerformClick(); return; }
             int to = navNow + by * PageStep; if (to >= 1 && to <= navMax) Jump(to); else if (to < 1) Jump(1);
         }
@@ -208,7 +212,7 @@ namespace KanKanView
         public static double Contrast(Color a, Color b) { double x = Lum(a), y = Lum(b); return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05); }
         internal static Color Best(Color back) { return Contrast(Color.White, back) >= Contrast(Color.Black, back) ? Color.White : Color.Black; }
         internal static Color Ink(Color want, Color back) { return Contrast(want, back) >= 4.5 ? want : Best(back); }
-        Color Base { get { return Panel.BackColor.A == 255 ? Panel.BackColor : Theme.Toolbar; } }
+        internal Color Base { get { return Panel.BackColor.A == 255 ? Panel.BackColor : Theme.Toolbar; } }
         public Color Face(bool accent, bool hover, bool press, bool enabled) { return FaceOn(Base, accent, hover, press, enabled); }      // 다른 부품도 같은 색을 쓰게 바탕을 받는 것을 따로 둠
         internal static Color FaceOn(Color Base, bool accent, bool hover, bool press, bool enabled)
         {
@@ -232,8 +236,8 @@ namespace KanKanView
         // ── 크기 ──
         int Hgt { get { return Math.Max(22, (int)Math.Round(((Control)View.Get(Panel, "pdfPrevious")).Height * 30 / 28.0)); } }
         float K { get { return Hgt / 30f; } }
-        int Px(double v) { return (int)Math.Round(v * K); }
-        Font Bold
+        internal int Px(double v) { return (int)Math.Round(v * K); }
+        internal Font Bold
         {
             get
             {
@@ -245,7 +249,7 @@ namespace KanKanView
         }
         Font Small { get { return Theme.Ui(8f, FontStyle.Regular); } }
         const TextFormatFlags Flat = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
-        int W(string s) { return s.Length == 0 ? 0 : TextRenderer.MeasureText(s, Bold, new Size(9999, 99), Flat).Width; }
+        internal int W(string s) { return s.Length == 0 ? 0 : TextRenderer.MeasureText(s, Bold, new Size(9999, 99), Flat).Width; }
 
         void ReadNav()
         {
@@ -254,6 +258,7 @@ namespace KanKanView
             if (!m.Success) return;
             navNow = int.Parse(m.Groups[1].Value); navMax = int.Parse(m.Groups[2].Value);
             bool sheet = SheetMode;
+            if (sheet && Tabs.Known) { navMax = Tabs.Count; navNow = Tabs.PlaceOf((int)View.Get(View.Get(Panel, "direct"), "SheetIndex")); navTail = " / " + navMax + "시트" + (Tabs.Small ? " ▾" : Tabs.Open ? "" : m.Groups[3].Value); return; }      // 숨긴 시트는 세지 않음 · 이름은 시트 줄에 있음
             navTail = " / " + navMax + (sheet ? "시트" + m.Groups[3].Value : m.Groups[3].Value);
         }
         public bool SheetMode { get { try { return (bool)View.Get(Panel, "SheetMode") && !(bool)View.Get(Panel, "useWindowsThumbnail"); } catch { return false; } } }
@@ -284,12 +289,13 @@ namespace KanKanView
             syncing = true;
             try
             {
-                Find.Track(); Tools.Track(); Wheel.Track(); Freeze.Track(); Out.Track(); Marks.Track(); Fix();
+                Find.Track(); Tools.Track(); Wheel.Track(); Freeze.Track(); Blocks.Track(); Out.Track(); Marks.Track(); Tabs.Track(); Fix();
                 starCell.Icon = Marks.Starred ? "starred" : "star";
                 said = Freeze.Say; if (said.Length == 0) said = flash.Length > 0 && DateTime.Now < flashUntil ? flash : Message; if (said.Length == 0) said = Marks.Say;
                 if (Visible != bar.Visible) Visible = bar.Visible;
                 if (!bar.Visible) { if (Editing) EndEdit(false); return; }
                 ReadNav();
+                if (SheetMode && Tabs.Known && !Busy) for (int i = 0; i < 3; i += 2) { bool can = Tabs.StepTo(i - 1) >= 0; if (navGroup.Cells[i].Src.Enabled != can) navGroup.Cells[i].Src.Enabled = can; }
                 if (Editing && !CanJump) EndEdit(false);
                 int h = Hgt, gap = Px(6), x = 0, y = 0, width = Math.Max(60, bar.Width);
                 foreach (var c in groups.SelectMany(g => g.Cells)) if (c.Off != null) { bool can = c.Off() == null; if (c.Src.Enabled != can) c.Src.Enabled = can; }
@@ -334,6 +340,9 @@ namespace KanKanView
                     if (messageRect.Height < one.Height * 2 && after + one.Width <= width) noteRect = new Rectangle(after, messageRect.Bottom - one.Height, one.Width, one.Height);
                     else { noteRect = new Rectangle(0, total + Px(2), width, one.Height); total = noteRect.Bottom; }
                 }
+                bool sheets = Tabs.Open;
+                if (sheets) { Tabs.Lay(new Rectangle(0, total + gap, width, h)); total = Tabs.Bottom; }
+                if (Tabs.Visible != sheets) Tabs.Visible = sheets;
                 if (Caption != null) { CaptionRect = new Rectangle(0, total + gap, Math.Max(10, CaptionWidth), h); total = CaptionRect.Bottom; }
                 total += Px(6);
                 if (bar.AutoSize) bar.AutoSize = false;
@@ -440,7 +449,7 @@ namespace KanKanView
             Color ink = Ink(Theme.Text, Theme.Surface);
             if (navMax == 0) { TextRenderer.DrawText(g, navTail, Bold, c.R, ink, Flat | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis); return; }
             Rectangle n = NumberRect();
-            if (!Editing) TextRenderer.DrawText(g, navNow.ToString(), Bold, n, ink, Flat | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            if (!Editing) TextRenderer.DrawText(g, navNow == 0 ? "–" : navNow.ToString(), Bold, n, ink, Flat | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             if (navMax > 1)
             {
                 Color mark = Contrast(Theme.Accent, Theme.Surface) >= 3 ? Theme.Accent : (Color)View.Get(View.KK.GetType("KanKan.ExplorerTheme"), "Mark");
@@ -508,6 +517,7 @@ namespace KanKanView
             base.OnMouseUp(e);
             Cell c = down; down = null; Invalidate();
             if (e.Button != MouseButtons.Left || c == null || c != At(e.Location)) return;
+            if (c.Kind == 1 && Tabs.Small && !Busy && e.X > NumberRect().Right + Px(2)) { Touched = Panel; Tabs.ShowList(this, new Point(c.R.X, c.R.Bottom + 2)); return; }
             Press(c);
         }
         void Press(Cell c)
@@ -526,7 +536,7 @@ namespace KanKanView
             t = "";
             try { t = ((ToolTip)oldTips).GetToolTip(c.Src) ?? ""; } catch { }
             t = Wheel.Say(t);
-            if (c.Kind == 1 && navMax > 1) return "숫자를 눌러 " + (SheetMode ? "시트" : "쪽") + " 번호를 바로 입력" + (t.Length > 0 ? "\n" + t : "");
+            if (c.Kind == 1 && navMax > 1) return "숫자를 눌러 " + (SheetMode ? "시트" : "쪽") + " 번호를 바로 입력" + (Tabs.Small ? " · ▾ 를 눌러 시트 이름으로 고르기" : "") + (t.Length > 0 ? "\n" + t : "");
             return t.Length > 0 ? t : c.Src.AccessibleName ?? c.Src.Text;
         }
 
@@ -548,7 +558,7 @@ namespace KanKanView
             ending = true;
             int v; bool ok = int.TryParse(number.Text, out v);
             number.Visible = false; ending = false; Invalidate();
-            if (go && ok) Jump(Math.Max(1, Math.Min(navMax, v)));
+            if (go && ok) { v = Math.Max(1, Math.Min(navMax, v)); if (SheetMode && Tabs.Known) Tabs.GoPlace(v); else Jump(v); }
         }
         void Step(int by) { int v; if (!int.TryParse(number.Text, out v)) v = navNow; number.Text = Math.Max(1, Math.Min(navMax, v + by)).ToString(); number.SelectAll(); }
         public void Jump(int oneBased)
@@ -615,13 +625,14 @@ namespace KanKanView
         }
 
         // 시험용
-        public string State() { return "nav=" + navNow + "/" + navMax + navTail + " editing=" + Editing + " 알림=" + said + " " + Freeze.State() + " " + Marks.State() + " find=" + Find.State() + " 작은글=" + Note + " " + Tools.State() + (Compact ? " 꼬리=" + Tail : "") + (Caption != null ? " 이름줄=" + Caption : "") + (narrow ? " 좁음" : "") + " 줄=" + string.Join(" | ", groups.Where(g => g.Shown.Count > 0).Select(g => "y" + g.R.Y + ":" + string.Join(",", g.Shown.Select(c => c.Kind == 1 ? "[쪽]" : c.Kind == 2 ? "[찾을 말]" : c.Src.Text + (c.Src.Enabled ? "" : "(끔)")).ToArray())).ToArray()); }
+        public string State() { return Tabs.State() + " nav=" + navNow + "/" + navMax + navTail + " editing=" + Editing + " 알림=" + said + " " + Freeze.State() + " " + Marks.State() + " find=" + Find.State() + " 작은글=" + Note + " " + Tools.State() + (Compact ? " 꼬리=" + Tail : "") + (Caption != null ? " 이름줄=" + Caption : "") + (narrow ? " 좁음" : "") + " 줄=" + string.Join(" | ", groups.Where(g => g.Shown.Count > 0).Select(g => "y" + g.R.Y + ":" + string.Join(",", g.Shown.Select(c => c.Kind == 1 ? "[쪽]" : c.Kind == 2 ? "[찾을 말]" : c.Src.Text + (c.Src.Enabled ? "" : "(끔)")).ToArray())).ToArray()); }
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
         public void TestKey(string box, int vk) { PostMessage((box == "number" ? (Control)number : box == "query" ? Query : (Control)Panel.FindForm()).Handle, 0x100, (IntPtr)vk, (IntPtr)1); }
         public bool TestClick(string text)
         {
+            bool tail = text == "시트 ▾"; if (tail) text = "쪽";
             var c = groups.SelectMany(g => g.Shown).FirstOrDefault(x => text == "쪽" ? x.Kind == 1 : x.Kind == 0 && x.Src.Text == text); if (c == null) return false;
-            IntPtr at = (IntPtr)(((c.R.Y + c.R.Height / 2) << 16) | (c.R.X + c.R.Width / 2));
+            IntPtr at = (IntPtr)(((c.R.Y + c.R.Height / 2) << 16) | (c.R.X + (tail ? c.R.Width - 8 : c.R.Width / 2)));
             PostMessage(Handle, 0x201, (IntPtr)1, at); PostMessage(Handle, 0x202, IntPtr.Zero, at); return true;
         }
         // 스킨마다: 글자/단추, 테두리/바탕, 글 찾기 글자/강조색 대비

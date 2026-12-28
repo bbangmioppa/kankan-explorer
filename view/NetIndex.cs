@@ -27,7 +27,7 @@ namespace KanKanView
             string now = Path.Combine(Path.GetDirectoryName(pc), File_); where = now; string wall = old + ".tmp"; if (!File.Exists(wall)) Directory.CreateDirectory(wall);
             bool had = File.Exists(old); if (!File.Exists(now) && had) File.Copy(old, now);
             if (!(bool)View.Call(net, "Init")) return;
-            if (had) for (int i = 0; i < 40 && (int)Field("netVersion") == 0; i++) Thread.Sleep(500);                          // KanKanEdge 가 옛 색인을 다 올린 다음에 덮음
+            if (had) for (int i = 0; i < 120 && (int)Field("netVersion") == 0; i++) Thread.Sleep(500);                          // KanKanEdge 가 옛 색인을 다 올린 다음에 덮음
             if (File.Exists(now) && !(bool)Field("scanning")) { try { View.Call(net, "Publish", Read(now), true); Put("lastScan", File.GetLastWriteTime(now)); View.Log("공유폴더 색인: 원드라이브 밖에서 읽음"); } catch (Exception e) { View.Log("공유폴더 색인 읽기: " + e.Message); } }
             var seen = (DateTime)Field("lastScan");
             while (true)

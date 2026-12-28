@@ -179,6 +179,7 @@ namespace KanKanPlus
             }
         }
 
+        const string Presets = "rename_presets.tsv";      // 이름 바꾸기에 저장해 둔 규칙
         // 설정 파일만 고른다. 큰 색인(.bin)·기록(.log)·잠금·소스·백업(.bak)은 뺀다.
         public static List<string> SettingFiles(string data)
         {
@@ -187,7 +188,7 @@ namespace KanKanPlus
             foreach (string f in Directory.GetFiles(data))
             {
                 string n = Path.GetFileName(f);
-                if (n.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)) list.Add(n);
+                if (n.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) || n == Presets) list.Add(n);
             }
             foreach (string sub in new[] { "sets", "edge_icons", "plus_pictures" })
             {
@@ -207,7 +208,7 @@ namespace KanKanPlus
         {
             if (string.IsNullOrEmpty(rel) || rel.Contains("..") || rel.Contains(":") || rel.StartsWith("\\") || rel.StartsWith("/")) return false;
             string[] parts = rel.Replace('/', '\\').Split('\\');
-            if (parts.Length == 1) return parts[0].EndsWith(".txt", StringComparison.OrdinalIgnoreCase);
+            if (parts.Length == 1) return parts[0].EndsWith(".txt", StringComparison.OrdinalIgnoreCase) || parts[0] == Presets;
             if (parts.Length == 2 && (parts[0] == "sets" || parts[0] == "edge_icons" || parts[0] == "plus_pictures"))
             {
                 string ext = Path.GetExtension(parts[1]).ToLowerInvariant();
@@ -369,7 +370,7 @@ namespace KanKanPlus
             Plus.Log("처음 켜짐: 이전 설정 " + n + "개 불러옴");
         }
 
-        // 끌 때마다(그리고 켜고 1분 뒤) 자동 저장. 바로 앞 것은 last_prev 로 남김.
+        // 끌 때마다 자동 저장. 바로 앞 것은 last_prev 로 남김. 켜고 1분 뒤에는 아직 하나도 없을 때만(전에는 이때도 밀어내서, 망가진 채 한 번만 켜도 두 자리가 다 바뀌었다).
         public static void AutoSave(string why)
         {
             try
@@ -380,13 +381,24 @@ namespace KanKanPlus
                 string last = Path.Combine(AutoDir, "last");
                 string prev = Path.Combine(AutoDir, "last_prev");
                 string tmp = Path.Combine(AutoDir, "last_tmp");
+                if (why == "1분" && File.Exists(Path.Combine(last, "session.txt"))) return;
                 if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
+                bool same = Directory.Exists(last) && SettingFiles(last).Count == files.Count;
                 foreach (string rel in files)
                 {
-                    string to = Path.Combine(tmp, rel);
+                    string to = Path.Combine(tmp, rel), old = Path.Combine(last, rel);
+                    byte[] now = Bytes(Path.Combine(data, rel)), was = Bytes(old);
+                    if (Damaged(rel, now, was))      // 못 읽었거나 깨진 것은 전에 저장해 둔 온전한 것을 그대로 쓴다
+                    {
+                        Plus.Log("AutoSave(" + why + "): " + rel + " 이 온전하지 않아 " + (Damaged(rel, was, null) ? "뺌" : "전에 저장한 것을 씀"));
+                        if (Damaged(rel, was, null)) { if (rel == "session.txt") { Directory.Delete(tmp, true); return; } same = false; continue; }
+                        now = was;
+                    }
+                    if (same && (was == null || !now.SequenceEqual(was))) same = false;
                     Directory.CreateDirectory(Path.GetDirectoryName(to));
-                    try { File.WriteAllBytes(to, ReadShared(Path.Combine(data, rel))); } catch { }
+                    File.WriteAllBytes(to, now);
                 }
+                if (same) { Directory.Delete(tmp, true); File.WriteAllText(Path.Combine(AutoDir, "last.txt"), InfoText(files.Count), Encoding.UTF8); return; }      // 바뀐 것이 없으면 앞 것을 밀어내지 않음
                 if (Directory.Exists(last))
                 {
                     if (Directory.Exists(prev)) Directory.Delete(prev, true);
@@ -398,6 +410,27 @@ namespace KanKanPlus
                 File.WriteAllText(Path.Combine(AutoDir, "last.txt"), InfoText(files.Count), Encoding.UTF8);
             }
             catch (Exception e) { Plus.Log("AutoSave(" + why + "): " + e.Message); }
+        }
+        static byte[] Bytes(string path) { try { return KanKanView.SafeFile.Read(path, 500); } catch { return null; } }
+        static bool Damaged(string rel, byte[] b, byte[] was)
+        {
+            if (b == null) return true;
+            if (!rel.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) && rel != Presets) return b.Length == 0;
+            if (b.Length == 0) return rel == "session.txt" || was != null && was.Length > 3;
+            return !KanKanView.SafeFile.Healthy(rel, b);
+        }
+
+        // 메뉴에서 고를 수 있는 자동 저장: 마지막 것, 그 앞 것(있는 것만)
+        public static List<KeyValuePair<string, string>> AutoSaved()
+        {
+            var l = new List<KeyValuePair<string, string>>();
+            foreach (string n in new[] { "last", "last_prev" })
+            {
+                string d = Path.Combine(AutoDir, n), info = ""; if (!File.Exists(Path.Combine(d, "session.txt"))) continue;
+                try { info = File.ReadAllText(d + ".txt", Encoding.UTF8).Trim(); } catch { }
+                l.Add(new KeyValuePair<string, string>(d, info));
+            }
+            return l;
         }
     }
 
@@ -503,8 +536,7 @@ namespace KanKanPlus
             loaded = true;
             try
             {
-                if (!File.Exists(FilePath)) return;
-                foreach (string line in File.ReadAllLines(FilePath, Encoding.UTF8))
+                foreach (string line in KanKanView.SafeFile.LinesOrMark(FilePath, 1500))
                 {
                     int i = line.IndexOf('=');
                     if (i <= 0) continue;
@@ -520,7 +552,7 @@ namespace KanKanPlus
         {
             try
             {
-                File.WriteAllLines(FilePath, new[] { "picture=" + Picture }.Concat(Extra.Select(p => p.Key + "=" + p.Value)), new UTF8Encoding(false));
+                KanKanView.SafeFile.Write(FilePath, KanKanView.SafeFile.Bytes(new[] { "picture=" + Picture }.Concat(Extra.Select(p => p.Key + "=" + p.Value)), false));
             }
             catch (Exception e) { Plus.Log("Prefs.Save: " + e.Message); }
         }
@@ -1023,6 +1055,7 @@ namespace KanKanPlus
             string note;
             const int maxRows = 400, maxCols = 40;
             List<Xls.Sheet> sheets = Xls.Read(path, maxRows, out note);
+            if (sheets.Any(s => !s.Hidden)) sheets.RemoveAll(s => s.Hidden);      // 숨긴 시트는 엑셀처럼 안 보여 줌
             StringBuilder sb = new StringBuilder();
             int[] widths = new int[maxCols];
             using (Bitmap bm = new Bitmap(1, 1))
@@ -1044,9 +1077,11 @@ namespace KanKanPlus
             int cells = 0;
             foreach (Xls.Sheet s in sheets)
             {
-                sb.Append("■ ").Append(s.Name).Append("   (").Append(s.Rows.Count).Append("줄").Append(s.Rows.Count >= maxRows ? "까지만" : "").Append(")\n");
+                int m1 = MinCol(s), wide = 0;
+                foreach (KeyValuePair<int, SortedDictionary<int, string>> r in s.Rows) wide = Math.Max(wide, r.Value.Keys.Max() - m1 + 1);
+                bool cutRows = s.LastRow >= maxRows, cutCols = wide > maxCols;
+                sb.Append("■ ").Append(s.Name).Append("   (").Append(s.Rows.Count).Append("줄").Append(cutRows ? "까지만 · 파일은 " + (s.LastRow + 1).ToString("#,0") + "번째 줄까지 있어요" : "").Append(cutCols ? " · 앞 " + maxCols + "칸만, 뒤에 " + (wide - maxCols) + "칸이 더 있어요" : "").Append(")\n");
                 if (s.Rows.Count == 0) sb.Append("  (빈 시트)\n");
-                int m1 = MinCol(s);
                 foreach (KeyValuePair<int, SortedDictionary<int, string>> r in s.Rows)
                 {
                     int last = Math.Min(maxCols - 1, r.Value.Keys.Max() - m1);
@@ -1062,6 +1097,7 @@ namespace KanKanPlus
                 sb.Append('\n');
                 if (sb.Length > 400000) { sb.Append("… (너무 길어서 여기까지만)\n"); break; }
             }
+            sb.Append('\n', 60);      // 마지막 시트도 맨 위로 올 수 있게(시트 고르기)
             List<int> t = new List<int>();
             int acc = 0;
             for (int i = 0; i < maxCols - 1; i++) { acc += Math.Max(24, widths[i]); t.Add(acc); }
@@ -1236,18 +1272,27 @@ namespace KanKanPlus
 
         static void ImportAuto()
         {
-            string last = Path.Combine(Backup.AutoDir, "last");
-            if (!Directory.Exists(last))
+            var saved = Backup.AutoSaved();
+            if (saved.Count == 0)
             {
                 MessageBox.Show(Plus.Main, "아직 자동 저장된 설정이 없어요. 칸칸을 한 번 끄면 저장돼요.", "칸칸 설정 불러오기", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            string info = "";
-            try { info = File.ReadAllText(Path.Combine(Backup.AutoDir, "last.txt"), Encoding.UTF8); } catch { }
-            if (MessageBox.Show(Plus.Main, "자동 저장된 설정을 불러올까요?\n\n" + info.Trim(), "칸칸 설정 불러오기",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            string from = saved[0].Key;
+            if (saved.Count == 1)
+            {
+                if (MessageBox.Show(Plus.Main, "자동 저장된 설정을 불러올까요?\n\n" + saved[0].Value, "칸칸 설정 불러오기",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            }
+            else
+            {
+                DialogResult r = MessageBox.Show(Plus.Main, "어느 설정을 불러올까요?\n\n[예] 마지막으로 끌 때 저장된 것\n" + saved[0].Value + "\n\n[아니요] 그 앞에 저장된 것\n" + saved[1].Value + "\n\n[취소] 불러오지 않기",
+                    "칸칸 설정 불러오기", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                if (r == DialogResult.Cancel) return;
+                if (r == DialogResult.No) from = saved[1].Key;
+            }
             // 지금 켜진 칸칸이 끌 때 자동 저장을 다시 쓰므로, 먼저 data 쪽으로 옮겨 둔다.
-            Backup.StageFolder(last);
+            Backup.StageFolder(from);
             AskRestart(null);
         }
 

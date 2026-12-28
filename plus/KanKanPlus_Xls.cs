@@ -13,9 +13,9 @@ namespace KanKanPlus
     {
         public class Sheet
         {
-            public string Name;
+            public string Name; public bool Hidden;
             public SortedDictionary<int, SortedDictionary<int, string>> Rows = new SortedDictionary<int, SortedDictionary<int, string>>();
-            public int MaxCol = -1;
+            public int MaxCol = -1, LastRow = -1;      // LastRow = 값이 있는 마지막 줄(보여 주는 한도 밖까지)
             public void Set(int r, int c, string v)
             {
                 if (string.IsNullOrEmpty(v)) return;
@@ -169,6 +169,26 @@ namespace KanKanPlus
             return v;
         }
 
+        // 값이 든 칸인가(서식만 있는 빈 칸은 아님)
+        static bool HasValue(Rec r)
+        {
+            switch (r.Id) { case 0x00FD: case 0x0203: case 0x027E: case 0x00BD: case 0x0204: case 0x0205: case 0x0006: return r.Data.Length >= 6; }
+            return false;
+        }
+
+        // 시간 합계 서식([h]:mm 등): 24시간을 넘어도 이어서 센다. 아니면 null
+        static string Total(string fmt, double v)
+        {
+            if (fmt == null) return null;
+            string f = System.Text.RegularExpressions.Regex.Replace(fmt.Split(';')[0], "\"[^\"]*\"|\\\\.", "").ToLowerInvariant();
+            var m = System.Text.RegularExpressions.Regex.Match(f, @"\[(h+|m+|s+)\]"); if (!m.Success) return null;
+            string rest = f.Substring(m.Index + m.Length); char unit = m.Groups[1].Value[0];
+            long sec = (long)Math.Round(v * 86400); bool withSec = rest.IndexOf('s') >= 0, withMin = rest.IndexOf('m') >= 0;
+            if (unit == 's') return sec.ToString(CultureInfo.InvariantCulture);
+            if (unit == 'm') return (sec / 60).ToString(CultureInfo.InvariantCulture) + (withSec ? ":" + (sec % 60).ToString("00") : "");
+            return (sec / 3600).ToString(new string('0', m.Groups[1].Length), CultureInfo.InvariantCulture) + (withMin ? ":" + (sec / 60 % 60).ToString("00") : "") + (withSec ? ":" + (sec % 60).ToString("00") : "");
+        }
+
         public static List<Sheet> Read(string path, int maxRows, out string note)
         {
             note = null;
@@ -186,7 +206,7 @@ namespace KanKanPlus
             Dictionary<int, string> formats = new Dictionary<int, string>();
             List<int> xfFmt = new List<int>();
             List<KeyValuePair<int, string>> sheetPos = new List<KeyValuePair<int, string>>();
-            bool date1904 = false;
+            bool date1904 = false; HashSet<int> hidden = new HashSet<int>();
             int i = 0;
             // 전체 정보 (첫 EOF 까지)
             for (; i < recs.Count; i++)
@@ -205,7 +225,7 @@ namespace KanKanPlus
                                 int type = r.Data[5];
                                 int p = 7;
                                 string nm = Str(r, ref p, r.Data[6], false);
-                                if (type == 0) sheetPos.Add(new KeyValuePair<int, string>(pos, nm));
+                                if (type == 0) { sheetPos.Add(new KeyValuePair<int, string>(pos, nm)); if ((r.Data[4] & 3) != 0) hidden.Add(pos); }
                                 break;
                             }
                         case 0x041E:
@@ -243,6 +263,7 @@ namespace KanKanPlus
                     string plain = System.Text.RegularExpressions.Regex.Replace(fmt, "\"[^\"]*\"|\\[[^\\]]*\\]|\\\\.", "");
                     isDate = plain.IndexOfAny(new[] { 'y', 'Y', 'd', 'D' }) >= 0 || (plain.IndexOfAny(new[] { 'm', 'M' }) >= 0 && plain.IndexOf('#') < 0 && plain.IndexOf('0') < 0);
                 }
+                string total = v >= 0 && v < 2958465 ? Total(fmt ?? (fi == 46 ? "[h]:mm:ss" : null), v) : null; if (total != null) return total;
                 if (isDate && v > 0 && v < 2958465)
                 {
                     DateTime d = (date1904 ? new DateTime(1904, 1, 1) : new DateTime(1899, 12, 30)).AddDays(v);
@@ -282,7 +303,7 @@ namespace KanKanPlus
                     if (r.Id == 0x0809)
                     {
                         string nm;
-                        if (names.TryGetValue(r.Pos, out nm)) { cur = new Sheet { Name = nm }; sheets.Add(cur); }
+                        if (names.TryGetValue(r.Pos, out nm)) { cur = new Sheet { Name = nm, Hidden = hidden.Contains(r.Pos) }; sheets.Add(cur); }
                         else cur = null; // 차트 등
                         continue;
                     }
@@ -290,6 +311,7 @@ namespace KanKanPlus
                     if (r.Id == 0x000A) { cur = null; continue; }
                     int row = r.Data.Length >= 4 ? BitConverter.ToUInt16(r.Data, 0) : 0;
                     int col = r.Data.Length >= 4 ? BitConverter.ToUInt16(r.Data, 2) : 0;
+                    if (row > cur.LastRow && HasValue(r)) cur.LastRow = row;
                     if (row >= maxRows && r.Id != 0x0207) continue;
                     switch (r.Id)
                     {

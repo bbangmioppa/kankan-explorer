@@ -2,7 +2,7 @@
 
 **폴더 여러 개를 한 창에서 나눠 보고, 한글(HWP)·PDF·엑셀 파일 속 글자까지 찾는 Windows 파일 탐색기**예요.
 
-- 현재 버전: **v1.24.0** (2026-12-22)
+- 현재 버전: **v1.35.2** (2026-12-28)
 - 동작 환경: Windows 10 / 11 (.NET Framework 4.8 이상)
 - 설치 프로그램 없음 · 관리자 권한 없음 · 인터넷 연결 없음 · 한국어 전용 · MIT 라이선스
 
@@ -51,7 +51,7 @@ Windows 기본 탐색기는 폴더를 여러 개 띄워 놓고 파일을 옮기�
 따로 설치하지 않고 압축만 풀면 바로 쓸 수 있어요.
 
 1. **파일 내려받기**
-   - [Releases 페이지](https://github.com/bbangmioppa/kankan-explorer/releases/latest)에서 `kankan-explorer-v1.24.0-win-x64.zip`을 내려받아요.
+   - [Releases 페이지](https://github.com/bbangmioppa/kankan-explorer/releases/latest)에서 `kankan-explorer-v1.35.2-win-x64.zip`을 내려받아요.
 2. **압축 풀기**
    - 바탕화면이나 문서 폴더 등 내 PC의 새 폴더에 압축을 모두 풀어요.
    - 압축 파일 안에서 바로 실행하면 설정이 저장되지 않으니 꼭 먼저 풀어 주세요.
@@ -66,7 +66,14 @@ Windows 기본 탐색기는 폴더를 여러 개 띄워 놓고 파일을 옮기�
 
 ---
 
-## 이번 버전에서 바뀐 점 — v1.24.0 (2026-12-22)
+## 이번 버전에서 바뀐 점 — v1.35.2 (2026-12-28)
+
+- 폴더를 처음 열 때 기본 아이콘을 먼저 보여 주고, 개별 아이콘은 뒤에서 읽어 화면 멈춤을 줄였어요.
+- 공유 폴더 검색 목록은 앱이 켜진 뒤 쉬는 시간에 읽어요.
+- 이름을 한꺼번에 바꿀 때 바꿀 수 없는 파일의 이름은 사용 중인 것으로 처리해, 그 이름이 다른 파일에 배정되는 문제를 고쳤어요.
+- 엑셀 미리보기에서 시트를 골라 볼 수 있어요.
+
+## 이전 버전에서 바뀐 점
 
 ### v1.24.0
 - **전체 검색 꺼짐 수정**: 전체 검색에서 Enter를 누르거나 입력 칸을 벗어날 때 가끔 꺼지던 문제를 고치고, 최근 검색어 목록을 직접 그리도록 바꿨어요.
@@ -89,7 +96,7 @@ Windows 기본 탐색기는 폴더를 여러 개 띄워 놓고 파일을 옮기�
 
 - 루트 (`KanKan.cs` 등) · `build.bat`: 칸칸 탐색기 본체 소스
 - `plus/`: 4칸 대시보드·스킨·아이콘·설정 백업 모듈(`KanKanPlus.dll`) 소스
-- `view/`: v1.24.0 미리보기·검색·알림·스킨 확장 모듈(`KanKanView.dll`) 소스
+- `view/`: v1.35.2 미리보기·검색·알림·스킨 확장 모듈(`KanKanView.dll`) 소스
 
 Windows에 기본으로 들어 있는 `.NET Framework 4` C# 컴파일러(`csc.exe`)로 `build.bat`을 실행해 본체와 `KanKanPlus.dll`을 빌드할 수 있어요. 별도 SDK나 NuGet 패키지는 필요 없어요.
 
@@ -98,4 +105,4 @@ Windows에 기본으로 들어 있는 `.NET Framework 4` C# 컴파일러(`csc.ex
 ## 라이선스
 
 - 이 프로그램은 **[MIT License](LICENSE)**로 공개돼 있어요.
-- v1.24.0 배포판의 `KanKanView.dll`에는 한글(`.hwp`, `.hwpx`) 쪽 그림 미리보기를 위해 MIT 라이선스의 [rhwp](https://github.com/edwardkim/rhwp) 0.9.2가 포함돼 있어요(인터넷 연결 차단 상태로 실행). 자세한 고지는 [rhwp_라이선스.txt](rhwp_라이선스.txt)와 [rhwp_THIRD_PARTY_LICENSES.md](rhwp_THIRD_PARTY_LICENSES.md)를 참고하세요.
+- v1.35.2 배포판의 `KanKanView.dll`에는 한글(`.hwp`, `.hwpx`) 쪽 그림 미리보기를 위해 MIT 라이선스의 [rhwp](https://github.com/edwardkim/rhwp) 0.9.2가 포함돼 있어요(인터넷 연결 차단 상태로 실행). 자세한 고지는 [rhwp_라이선스.txt](rhwp_라이선스.txt)와 [rhwp_THIRD_PARTY_LICENSES.md](rhwp_THIRD_PARTY_LICENSES.md)를 참고하세요.

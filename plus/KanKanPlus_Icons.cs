@@ -147,6 +147,11 @@ namespace KanKanPlus
                         g.DrawLine(p, 0.8f, 2.2f, 9.2f, 2.2f); g.DrawLine(p, 3.6f, 0.8f, 6.4f, 0.8f);
                         g.DrawLines(p, P(2, 2.4f, 2.6f, 9.2f, 7.4f, 9.2f, 8, 2.4f));
                         break;
+                    case "paste": g.DrawRectangle(p, 1.2f, 1.8f, 7.6f, 7.4f); g.FillRectangle(b, 3.2f, 0.6f, 3.6f, 2.4f); g.DrawLine(p, 3, 5.2f, 7, 5.2f); g.DrawLine(p, 3, 7.2f, 6, 7.2f); break;
+                    case "print": g.DrawRectangle(p, 0.8f, 3.6f, 8.4f, 3.8f); g.DrawRectangle(p, 2.6f, 0.8f, 4.8f, 2.8f); g.FillRectangle(b, 2.6f, 6.2f, 4.8f, 2.8f); break;
+                    case "tail": Letter(g, "T", b, 11.5f); break;
+                    case "pdfdown": g.DrawRectangle(p, 1.6f, 0.6f, 6.8f, 8.8f); g.DrawLine(p, 5, 2.4f, 5, 6.4f); g.DrawLines(p, P(3.2f, 4.8f, 5, 6.7f, 6.8f, 4.8f)); break;
+                    case "more": g.FillEllipse(b, 0.4f, 4f, 2f, 2f); g.FillEllipse(b, 4f, 4f, 2f, 2f); g.FillEllipse(b, 7.6f, 4f, 2f, 2f); break;
                     case "open": g.DrawLines(p, P(4, 1, 0.8f, 1, 0.8f, 9.2f, 9, 9.2f, 9, 6)); g.DrawLine(p, 4.6f, 5.4f, 9, 1); g.DrawLines(p, P(5.6f, 0.9f, 9.1f, 0.9f, 9.1f, 4.4f)); break;
                 }
             }

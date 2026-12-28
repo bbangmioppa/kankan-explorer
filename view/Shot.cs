@@ -12,6 +12,57 @@ using System.Windows.Forms;
 
 namespace KanKanView
 {
+    static class Storm
+    {
+        static System.Threading.Thread th; static volatile bool on; static int did, bad; static readonly Dictionary<string, int> errs = new Dictionary<string, int>();
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+        static IEnumerable<Control> All(Control c) { foreach (Control k in c.Controls) { yield return k; foreach (var x in All(k)) yield return x; } }
+        public static void Begin(string arg)
+        {
+            var pr = arg.Split('|'); var rnd = new Random(int.Parse(pr[0])); var end = DateTime.Now.AddSeconds(int.Parse(pr[1])); var dirs = pr[2].Split('*'); did = bad = 0; errs.Clear(); on = true;
+            th = new System.Threading.Thread(() =>
+            {
+                while (on && DateTime.Now < end)
+                {
+                    int k = rnd.Next(16), a = rnd.Next(1, 5), b = rnd.Next(0, 6); string d = dirs[rnd.Next(dirs.Length)]; int sz = rnd.Next(4);
+                    try { View.Main.BeginInvoke((Action)(() => { did++; try { One(k, a, b, d, sz); } catch (Exception ex) { bad++; ex = ex.InnerException ?? ex; var t = k + ":" + ex.GetType().Name + " " + ex.Message; lock (errs) { int n; errs.TryGetValue(t, out n); errs[t] = n + 1; } } })); } catch { }
+                    System.Threading.Thread.Sleep(rnd.Next(3) == 0 ? 0 : rnd.Next(150));
+                }
+                on = false;
+            }) { IsBackground = true }; th.Start();
+        }
+        static void One(int k, int a, int b, string d, int sz)
+        {
+            switch (k)
+            {
+                case 0: case 1: case 2: Probe.Go(a, d); break;
+                case 3: case 4: { var tc = (TabControl)View.Get(Probe.PaneAt(a), "Tabs"); if (b >= 1 && b <= tc.TabCount) Probe.Sel(a, b); } break;
+                case 5: View.Call(View.Main, "ApplyLayout", new[] { 1, 2, 4, 4 }[sz]); break;
+                case 6: Probe.Active(a); break;
+                case 7: View.Main.Size = new Size(1100 + sz * 180, 760 + sz * 70); break;
+                case 8: { var st = (Control)View.Get(View.Main, "preview"); PostMessage(View.Main.Handle, 0x100, (IntPtr)0x74, IntPtr.Zero); } break;
+                case 9: Probe.Press(a, sz < 2 ? "뒤로" : "앞으로"); break;
+                default: { var lv = All((Control)View.Get(View.Main, "Active")).OfType<ListView>().FirstOrDefault(x => x.Visible && x.Items.Count > 0); if (lv != null) { lv.Focus(); int key = sz == 0 ? 0x24 : sz == 1 ? 0x22 : 0x28; PostMessage(lv.Handle, 0x100, (IntPtr)key, (IntPtr)1); PostMessage(lv.Handle, 0x101, (IntPtr)key, (IntPtr)1); } } break;
+            }
+        }
+        public static string End() { on = false; lock (errs) return "겹쳐 누르기 " + did + "번, 오류 " + bad + " " + string.Join(" / ", errs.Select(x => x.Value + "x " + x.Key).Take(12).ToArray()); }
+    }
+    static class Jank
+    {
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, int m, IntPtr w, IntPtr l, int f, int ms, out IntPtr r);
+        [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+        [DllImport("kernel32.dll")] static extern bool GetThreadTimes(IntPtr h, out long c, out long e, out long k, out long u);
+        static long Cpu() { long c, e, k, u; GetThreadTimes(GetCurrentThread(), out c, out e, out k, out u); return (k + u) / 10000; }
+        static long cpu0;
+        static volatile bool on; static string name; static double max, sum, first, all; static int over; static System.Threading.Thread th; static readonly List<int> big = new List<int>();
+        public static void Begin(string n)
+        {
+            name = n; cpu0 = Cpu(); max = sum = all = 0; over = 0; big.Clear(); on = true; var h = View.Main.Handle; var sw = System.Diagnostics.Stopwatch.StartNew();
+            th = new System.Threading.Thread(() => { while (on) { double a = sw.Elapsed.TotalMilliseconds; IntPtr r; SendMessageTimeout(h, 0, IntPtr.Zero, IntPtr.Zero, 0, 30000, out r); double d = sw.Elapsed.TotalMilliseconds - a; if (d > max) max = d; if (d > 1) all += d; if (d > 50) { over++; sum += d; lock (big) big.Add((int)d); } System.Threading.Thread.Sleep(5); } }) { IsBackground = true };
+            th.Start();
+        }
+        public static string End() { on = false; lock (big) return "멈춤 [" + name + "] 최대 " + (int)max + "ms, 50ms 넘은 것 " + over + "번 합 " + (int)sum + "ms 일한시간 " + (Cpu() - cpu0) + "ms 바쁨 " + (int)all + "ms (" + string.Join(",", big.OrderByDescending(x => x).Take(6).ToArray()) + ")"; }
+    }
     static class Shot
     {
         [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
@@ -33,6 +84,34 @@ namespace KanKanView
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
 
         static FileStream held;
+        static Live.Rows Rows_(int pane) { var p = Probe.PaneAt(pane); var h = View.Get(p, "Current"); return Live.All.First(r => r.Host == h); }
+        static void Stall(double sec)
+        {
+            new System.Threading.Thread(() =>
+            {
+                var end = DateTime.UtcNow.AddSeconds(sec); double worst = 0, sum = 0; int n = 0;
+                while (DateTime.UtcNow < end) { var w = System.Diagnostics.Stopwatch.StartNew(); var e = new System.Threading.ManualResetEvent(false); View.Main.BeginInvoke((Action)(() => e.Set())); e.WaitOne(60000); double ms = w.Elapsed.TotalMilliseconds; worst = Math.Max(worst, ms); if (ms > 300) { sum += ms; n++; } System.Threading.Thread.Sleep(30); }
+                Note("STALL 가장 길게 " + (int)worst + "ms · 0.3초 넘게 멈춘 것 " + n + "번 합 " + (int)sum + "ms");
+            }) { IsBackground = true }.Start();
+        }
+        static void Prof(double sec)
+        {
+            var ui = System.Threading.Thread.CurrentThread; var hits = new Dictionary<string, int>(); int all = 0;
+            new System.Threading.Thread(() =>
+            {
+                var end = DateTime.UtcNow.AddSeconds(sec);
+                while (DateTime.UtcNow < end)
+                {
+                    System.Threading.Thread.Sleep(25); System.Diagnostics.StackTrace t = null;
+#pragma warning disable 618
+                    ui.Suspend(); try { t = new System.Diagnostics.StackTrace(ui, false); } catch { } finally { ui.Resume(); }
+#pragma warning restore 618
+                    if (t == null) continue; all++; var once = new HashSet<string>(); foreach (var f in t.GetFrames() ?? new System.Diagnostics.StackFrame[0]) { var m = f.GetMethod(); if (m != null) once.Add((m.DeclaringType == null ? "" : m.DeclaringType.FullName) + "." + m.Name); } foreach (var k in once) { int n; hits.TryGetValue(k, out n); hits[k] = n + 1; }
+                }
+                Note("PROF 표본 " + all + "\n   " + string.Join("\n   ", hits.OrderByDescending(h => h.Value).Take(140).Select(h => h.Value + " " + h.Key)));
+            }) { IsBackground = true }.Start();
+        }
+        static ListView Lv(int pane) { return Rows_(pane).List; }
         public static void Run()
         {
             if (Environment.GetEnvironmentVariable("KANKAN_VIEW_TEST") != "1") return;
@@ -56,6 +135,87 @@ namespace KanKanView
                         case "go": { var tab = View.Get(View.Get(View.Main, "Active"), "Current"); Note("go " + arg + " " + View.Call(tab, "Go", arg)); } break;       // GoActive 는 실패하면 알림 창이 떠서 시험을 막음
                         case "shot": Take(arg); break;
                         case "clickrow": ClickRow(arg); break;
+                        // ── v1.26.0 ──
+                        case "myes": foreach (var h in Shot.Boxes()) PostMessage(h, 0x111, (IntPtr)6, IntPtr.Zero); Note(step); break;      // 알림 창의 [예]
+                        case "ukey": { var lv = Lv(int.Parse(arg)); lv.Focus(); Hold(0x11, true); PostMessage(lv.Handle, 0x100, (IntPtr)0x5A, (IntPtr)1); Note(step); } break;       // Ctrl+Z (다음에 release)
+                        case "lsel": { var pr = arg.Split('|'); var lv = Lv(int.Parse(pr[0])); lv.SelectedIndices.Clear(); foreach (ListViewItem i in lv.Items) if (pr[1].Split('*').Contains(i.Text)) { i.Selected = true; i.Focused = true; } lv.Focus(); Note(step + " → " + lv.SelectedIndices.Count + "개"); } break;
+                        case "dkey": { var lv = Lv(int.Parse(arg)); lv.Focus(); PostMessage(lv.Handle, 0x100, (IntPtr)0x2E, (IntPtr)1); Note(step); } break;
+                        case "ltop": { var pr = arg.Split(' '); var lv = Lv(int.Parse(pr[0])); lv.TopItem = lv.Items[int.Parse(pr[1])]; Note(step); } break;
+                        case "lfil": { var pr = arg.Split('|'); ((TextBox)View.Get(Rows_(int.Parse(pr[0])).Box, "filter")).Text = pr[1]; Note(step); } break;
+                        case "hgo": { var pr = arg.Split(' '); View.Call(View.Get(Probe.PaneAt(int.Parse(pr[0])), "Current"), pr[1]); Note(step); } break;      // hgo 1 Back|Forward|Up
+                        case "at": { var h = View.Get(Probe.PaneAt(int.Parse(arg)), "Current"); var lv = Lv(int.Parse(arg)); var box = View.Get(h, "fileRows"); Note("AT" + arg + " " + View.Get(box, "currentFolder") + " 맨 위=" + (lv.Items.Count == 0 || lv.TopItem == null ? "-" : lv.TopItem.Text) + " 고름=" + string.Join(",", lv.SelectedItems.Cast<ListViewItem>().Select(i => i.Text).ToArray()) + " 거르기='" + ((TextBox)View.Get(box, "filter")).Text + "' 줄=" + lv.Items.Count + " 안내=" + ((Control)View.Get(box, "hint")).Text + " 아래=" + ((ToolStripItem)View.Get(View.Main, "status")).Text + " 탭=" + ((TabControl)View.Get(Probe.PaneAt(int.Parse(arg)), "Tabs")).TabCount + " 포커스=" + lv.Focused); } break;
+                        case "addr": { var pr = arg.Split('|'); var pane = Probe.PaneAt(int.Parse(pr[0])); View.Call(pane, "FocusAddress"); var a = (TextBox)View.Get(pane, "addr"); a.Focus(); a.Text = pr[1]; PostMessage(a.Handle, 0x100, (IntPtr)13, (IntPtr)1); Note(step); } break;
+                        case "oldlist": Dress.TestOldList = true; Note(step); break;
+                        case "stall": Stall(double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)); break;      // 앞으로 몇 초 동안 화면이 가장 오래 멈춘 시간
+                        case "prof": Prof(double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)); break;      // 앞으로 몇 초 동안 화면 쪽이 무엇을 하느라 오래 걸리는지 표본을 뜸
+                        case "pv": View.Call(View.Main, "TogglePreview"); Note(step); break;
+                        case "form": Note("FORM " + FormCopy.Test(arg)); break;
+                        case "deep": Note("DEEP " + Deep.Test(arg)); break;
+                        case "table": Note("TABLE " + DocTable.Test(arg)); break;
+                        case "tools": PaneTools.Build(Probe.PaneAt(int.Parse(arg))); { var pn = Probe.PaneAt(int.Parse(arg)); Menus.Last.Show(pn, new Point(20, 40)); } Note("TOOLS " + string.Join(" | ", Menus.Last.Items.Cast<ToolStripItem>().Select(i => (i.Enabled ? "" : "(끔)") + (((ToolStripMenuItem)i).Checked ? "✓" : "") + i.Text).ToArray())); break;
+                    case "hidclick": { var q = arg.Split('|'); TabAlert.NavAt(int.Parse(q[0])).TestClick(q[1], Convert.ToInt32(q[2], 16)); } break;
+                    case "last": Note("LAST " + Menus.Last.Visible + " " + string.Join(" | ", Menus.Last.Items.Cast<ToolStripItem>().Select(i => i.Text).ToArray())); break;
+                    case "opwin":      // 파일 작업 창: 주인·자리·앞뒤 순서를 적고 찍는다
+                    {
+                        int z = 0; EnumAll((h, p) =>
+                        {
+                            int id; PidOf(h, out id); if (id != System.Diagnostics.Process.GetCurrentProcess().Id || !IsWindowVisible(h)) return true; z++; var k = new StringBuilder(80); GetClassName(h, k, 80); RECTX r; OpRect(h, out r);
+                            Note("OPWIN 앞에서 " + z + "번째 " + k + " 주인=" + OpOwner(h, 4) + " 칸칸=" + View.Main.Handle + " 자리=" + r.L + "," + r.T + " " + (r.R - r.L) + "x" + (r.B - r.T) + " 칸칸 누를 수 있음=" + View.Main.Enabled);
+                            if (k.ToString() == "OperationStatusWindow" && r.R > r.L) using (var bmp = new Bitmap(r.R - r.L, r.B - r.T)) { using (var g = Graphics.FromImage(bmp)) { var dc = g.GetHdc(); OpPrint(h, dc, 2); g.ReleaseHdc(dc); } bmp.Save(Path.Combine(Out, arg + ".png"), ImageFormat.Png); }
+                            return true;
+                        }, IntPtr.Zero); break;
+                    }
+                    case "bury": Note("BURY " + OpTop.TestBury()); break;
+                    case "buried": Note("BURIED " + OpTop.TestBehind()); break;
+                    case "took": Note("그림 건넴 " + Pics.Used + " TOOK " + string.Join(" · ", View.Took.ToArray())); break;
+                    case "jit":
+                    {
+                        int me = System.Diagnostics.Process.GetCurrentProcess().Id; var cat = new System.Diagnostics.PerformanceCounterCategory(".NET CLR Jit"); string found = cat.GetInstanceNames().FirstOrDefault(n => { try { return (int)new System.Diagnostics.PerformanceCounter(".NET CLR Memory", "Process ID", n, true).RawValue == me; } catch { return false; } });
+                        Note("JIT " + found + " " + string.Join(" · ", cat.GetCounters(found).Select(c => c.CounterName + "=" + c.RawValue).ToArray())); break;
+                    }
+                    case "coltime": Note("COLTIME " + Names.TestTime(int.Parse(arg))); break;
+                    case "coldrag": { var q = arg.Split(' ').Select(int.Parse).ToArray(); Names.TestDrag(q[0], q[1], q[2]); } break;
+                    case "mean": Note("MEAN " + TabAlert.TestMeaning(int.Parse(arg))); break;
+                    case "tabm": PickClose.TestMouse(arg); Note("TABM " + arg + " → " + PickClose.TestTabs(arg.Split('|')[0])); break;
+                    case "tabsel": { var q = arg.Split('|'); var tt = (TabControl)View.Get(Probe.PaneAt(int.Parse(q[0])), "Tabs"); tt.SelectedTab = tt.TabPages.Cast<TabPage>().First(x => x.Text.Contains(q[1])); } break;
+                    case "rowbtn": Note(step + " " + Deep.TestPress(arg)); break;
+                    case "tabmove": { var q = arg.Split('|'); var from = (TabControl)View.Get(Probe.PaneAt(int.Parse(q[0])), "Tabs"); View.Call(Probe.PaneAt(int.Parse(q[2])), "MoveTabHere", from.TabPages.Cast<TabPage>().First(x => x.Text.Contains(q[1])), 0); Note(step + " → " + PickClose.TestTabs(q[2])); } break;
+                    case "same": Note("same " + SameName.Test(arg)); break;
+                    case "pdfwin": if (arg.StartsWith("until ")) { if (BatchPdf.TestPhase() == arg.Substring(6) || BatchPdf.TestPhase() == "") { Note("pdfwin " + arg); break; } var later = queue.ToArray(); queue.Clear(); queue.Enqueue(step); foreach (var x in later) queue.Enqueue(x); until = DateTime.Now.AddMilliseconds(150); break; } Note("pdfwin " + BatchPdf.Test(arg)); break;
+                    case "twins": Note("twins " + Twins.Test(arg)); break;
+                    case "cover": PickClose.TestCover(int.Parse(arg)); Note(step); break;
+                    case "head": Note("HEAD " + Deep.TestRow(int.Parse(arg))); break;
+                    case "tabpin": PickClose.TestPin(arg); Note("TABPIN " + PickClose.TestTabs(arg.Split('|')[0])); break;
+                    case "reopen": View.Call(Probe.PaneAt(int.Parse(arg)), "ReopenClosed"); Note("REOPEN " + PickClose.TestTabs(arg)); break;
+                    case "tabs": Note("TABS " + PickClose.TestTabs(arg)); break;
+                    case "ctrlw": Note("CTRLW " + PickClose.TestKey(int.Parse(arg)) + " → " + PickClose.TestTabs(arg)); break;
+                    case "rowtip": Note("ROWTIP " + Names.TestTip(int.Parse(arg))); break;
+                    case "bare": Note("BARE\r\n" + PaneTools.Bare()); break;
+                    case "hidtab": Note("HIDTAB " + TabAlert.NavAt(int.Parse(arg.Split('|')[0])).TestMenu(arg.Split('|')[1])); break;
+                    case "cols": Note("COLS\r\n" + Names.TestState()); break;
+                    case "hub": Note("HUB " + Neighbor.Test(arg)); break;
+                        case "undo": Note("UNDO " + UndoMore.TestState()); break;
+                        case "unzip": { var bx = Rows_(int.Parse(arg)).Box; View.Main.BeginInvoke((Action)(() => View.Call(bx, "ExtractSelectedZips"))); Note(step + " 안전=" + SafeUnzip.Ready); } break;      // 고른 zip 을 오른쪽 클릭 '압축 풀기'와 같은 길로
+                        case "unzipway": View.KK.GetType("KanKan.ZipWork").GetField("Remembered", View.All).SetValue(null, int.Parse(arg)); Note(step); break;      // 3 = 항상 덮어쓰기
+                        case "unzipnote": Note("UNZIPNOTE " + View.Get(Rows_(int.Parse(arg)).Box, "notice")); break;
+                        case "peekx": { var pr = arg.Split('|'); var zb = (Form)Activator.CreateInstance(View.KK.GetType("KanKan.ZipBrowser"), View.All, null, new object[] { pr[0], pr[1] }, null); zb.Show(View.Main); View.Main.BeginInvoke((Action)(() => View.Call(zb, "StartExtract", pr[2].Split('*').ToList(), pr[1], true))); Note("peekx"); } break;
+                        case "peeknote": Note("PEEKNOTE " + ((Control)View.Get(Application.OpenForms.Cast<Form>().Last(x => x.GetType().Name == "ZipBrowser"), "hint")).Text); break;
+                        case "undoage": UndoMore.TestAge(int.Parse(arg)); Note(step); break;
+                        case "nobin": UndoMore.TestNoBin = arg == "1"; Note(step); break;
+                        case "partly": UndoMore.TestPartly(arg.Split('*')); Note(step); break;
+                        case "names": Note("NAMES\r\n" + Names.TestState()); break;
+                        case "tip": Note("TIP " + Names.TestTip(int.Parse(arg))); break;
+                        case "dock": Note("DOCK " + DockFit.TestState()); break;
+                        case "dropon": Note("DROPON " + arg + " → " + DropIn.Test(arg)); break;
+                        case "tree": Note("TREE " + DropIn.TestTree(arg)); break;
+                        case "treex": Note("TREEX " + DropIn.TestOpen(arg)); break;
+                        case "keep": Note("KEEP 저장 " + Keep.Saves + "번 " + Keep.Ms.ToString("0.0") + "ms"); break;
+                        case "photo": Note("PHOTO " + Photo.Last); break;
+                        case "help": View.Main.BeginInvoke((Action)(() => View.Call(View.Main, "ShowHelp"))); Note(step + " " + Notes.TestHelp()); break;
+                        case "chgbtn": { var b2 = AllIn(Application.OpenForms.Cast<Form>().First(x => x.GetType().Name == "HelpDialog")).OfType<Button>().First(x => x.Text.StartsWith("바뀐 내용")); Note("단추=" + b2.Text); View.Main.BeginInvoke((Action)b2.PerformClick); } break;
+                        case "chg": Note("CHG " + Notes.TestBody()); break;
+                        case "kill": System.Diagnostics.Process.GetCurrentProcess().Kill(); break;
+                        case "exists": Note("EXISTS " + string.Join(" ", arg.Split('*').Select(x => Path.GetFileName(x) + "=" + (File.Exists(x) || Directory.Exists(x))).ToArray())); break;
                         case "state": Note("NaturalSort=" + View.KK.GetType("KanKan.Merge10").GetField("NaturalSort", View.All).GetValue(null)); break;
                         case "unnatural": View.KK.GetType("KanKan.Merge10").GetField("NaturalSort", View.All).SetValue(null, false); try { View.Call(View.Main, "ResortForNaturalSort"); } catch { } Note("NaturalSort=false 로 바꿈"); break;
                         case "busy": { var pv = (Control)View.Get(View.Main, "preview"); var card = pv.Controls.Find("kkviewHwpLoading", false).FirstOrDefault(); Note("hwpBusyKey=" + (View.Get(pv, "hwpBusyKey") ?? "없음") + " 카드=" + (card != null && card.Visible)); } break;
@@ -66,6 +226,10 @@ namespace KanKanView
                         case "pdfgiveup": PdfAuto.TestGiveUp(); Note("자동 다시 그리기 다 씀(시험)"); break;
                         case "cards": { var pv = (Control)View.Get(View.Main, "preview"); Control ov = null; try { ov = View.Get(pv, "loadingOverlay") as Control; } catch { } var hc = pv.Controls.Find("kkviewHwpLoading", false).FirstOrDefault(); Note("CARDS 칸칸카드=" + (ov != null && ov.Visible) + " 한글카드=" + (hc != null && hc.Visible) + " key=" + Path.GetFileName(View.Get(pv, "key") as string ?? "")); } break;
                         case "clickbig": { var pv = (Control)View.Get(View.Main, "preview"); var b = pv.Controls.Find("kkviewPdfRetry", false).FirstOrDefault(); if (b == null || !b.Visible) { Note("clickbig: 단추 안 보임"); break; } PostMessage(b.Handle, 0x201, (IntPtr)1, (IntPtr)((20 << 16) | 20)); PostMessage(b.Handle, 0x202, IntPtr.Zero, (IntPtr)((20 << 16) | 20)); Note("clickbig: 큰 [다시 시도] 누름"); } break;
+                        case "sheet": case "bsheet": Note(step + " " + Side(cmd == "bsheet").Tabs.TestClick(arg)); break;      // 시트 이름 누르기(목록 = 펼치기)
+                        case "nodoc": ((HashSet<string>)View.Get(View.KK.GetType("KanKan.PreviewPanel"), "WindowsDocumentTypes")).Remove(arg); Note(step); break;      // 엑셀이 없는 PC 흉내
+                        case "spot": View.Call(View.Main, "PlacePreview", arg); Note(step); break;      // left right bottom sidebar
+                        case "sheetwheel": Side(false).Tabs.TestWheel(int.Parse(arg)); Note(step); break;
                         case "strip": Note("STRIP " + Strips.Of((Control)View.Get(View.Main, "preview")).State()); break;
                         case "bstrip": Note("BIG " + (BigWin.Current == null ? "없음" : BigWin.TestList() + "\r\n      " + BigWin.Current.State() + "\r\n      " + BigWin.CurrentStrip.State())); break;
                         case "press": Note("press " + arg + " " + Strips.Of((Control)View.Get(View.Main, "preview")).TestPress(arg)); break;
@@ -80,6 +244,11 @@ namespace KanKanView
                         case "click": case "bclick": Note(step + " " + (cmd == "click" ? Strips.Of((Control)View.Get(View.Main, "preview")) : BigWin.CurrentStrip).TestClick(arg)); break;
                         case "contrast": File.WriteAllText(Path.Combine(Out, "contrast.csv"), Strips.Of((Control)View.Get(View.Main, "preview")).TestContrast(), Encoding.UTF8); Note("contrast"); break;
                         case "filters": { var tc = typeof(Application).GetNestedType("ThreadContext", View.All); object cur = tc.GetMethod("FromCurrent", View.All).Invoke(null, null); foreach (var f in tc.GetFields(View.All)) { if (f.IsStatic) continue; object v = f.GetValue(cur); var list = v as System.Collections.IEnumerable; Note("  " + f.Name + "=" + (v == null ? "null" : list != null && !(v is string) ? string.Join(",", list.Cast<object>().Select(o => o.GetType().Name).ToArray()) : v.ToString())); } Note(new System.Diagnostics.StackTrace().ToString()); } break;
+                        case "order": { var r = Rows_(int.Parse(arg)); Note("ORDER " + arg + " 단추=" + ((Control)View.Get(r.Pane, "SortButton")).Text + " 기준=" + View.Get(r.Box, "sortColumn") + ((bool)View.Get(r.Box, "descending") ? "d" : "a") + " 제목=" + string.Join("", r.List.Columns.Cast<ColumnHeader>().Select(c => c.Text).Where(x => x.IndexOf('▼') >= 0 || x.IndexOf('▲') >= 0).ToArray()) + " " + r.List.View + " | " + string.Join(" ", r.List.Items.Cast<ListViewItem>().Select(i => i.Text).ToArray())); } break;
+                        case "sorthead": { var pr = arg.Split('|'); typeof(ListView).GetMethod("OnColumnClick", View.All).Invoke(Lv(int.Parse(pr[0])), new object[] { new ColumnClickEventArgs(int.Parse(pr[1])) }); Note(step); } break;
+                        case "sortmenu": { var pr = arg.Split('|'); using (var menu = (ContextMenuStrip)View.Call(Rows_(int.Parse(pr[0])).Pane, "BuildSortMenu")) menu.Items.OfType<ToolStripMenuItem>().First(i => i.Text.StartsWith(pr[1])).PerformClick(); Note(step); } break;
+                        case "sortlook": { var pr = arg.Split('|'); View.Call(Rows_(int.Parse(pr[0])).Pane, "ChangeLook", Enum.Parse(View.KK.GetType("KanKan.FolderLook"), pr[1])); Note(step); } break;
+                        case "sortfresh": View.Call(Rows_(int.Parse(arg)).Host, "RefreshView"); Note(step); break;
                         case "sortname": { var lv = AllIn((Control)View.Get(View.Main, "Active")).OfType<ListView>().First(v => v.Visible && v.Items.Count > 0); typeof(ListView).GetMethod("OnColumnClick", View.All).Invoke(lv, new object[] { new ColumnClickEventArgs(0) }); Note("sortname"); } break;
                         case "rows": { var lv = AllIn((Control)View.Get(View.Main, "Active")).OfType<ListView>().First(v => v.Visible && v.Items.Count > 0); Note("ROWS " + string.Join(", ", lv.Items.Cast<ListViewItem>().Select(i => i.Text).ToArray())); } break;
                         case "oldbig": { var b = (Button)View.Get(View.Get(View.Main, "preview"), "large"); View.Main.BeginInvoke((Action)(() => b.PerformClick())); Note("oldbig"); } break;
@@ -112,8 +281,10 @@ namespace KanKanView
                         case "menushot": using (var bmp = new Bitmap(Menus.Last.Width, Menus.Last.Height)) { Menus.Last.DrawToBitmap(bmp, new Rectangle(Point.Empty, bmp.Size)); bmp.Save(Path.Combine(Out, arg + ".png"), ImageFormat.Png); } break;
                         case "menuclick": { var i = Menus.Last.Items.Cast<ToolStripItem>().First(x => x.Text.Contains(arg)); Note("menuclick " + i.Text); Menus.Last.Close(); View.Main.BeginInvoke((Action)i.PerformClick); } break;
                         case "settings": View.Main.BeginInvoke((Action)(() => View.Call(View.Main, "ShowSettings", Enum.Parse(View.KK.GetType("KanKan.SettingsGroup"), "Preview")))); Note(step); break;
+                        case "setgroup": View.Call(Application.OpenForms.Cast<Form>().First(x => x.GetType().Name == "SettingsDialog"), "SelectGroup", Enum.Parse(View.KK.GetType("KanKan.SettingsGroup"), arg)); Note(step); break;
                         case "setshow": Note("설정: " + Settings.TestShow()); break;
                         case "settoggle": Note("설정: " + Settings.TestToggle(arg)); break;
+                        case "setfont": { var f = Application.OpenForms.Cast<Form>().First(x => x.GetType().Name == "SettingsDialog"); var q = new Queue<Control>(new[] { f }); while (q.Count > 0) { var k = q.Dequeue(); foreach (Control x in k.Controls) q.Enqueue(x); var cb = k as ComboBox; if (cb == null || cb.Items.Count < 60) continue; string was = cb.SelectedIndex + ":" + cb.Text; if (arg == "last") cb.SelectedIndex = cb.Items.Count - 1; if (arg == "drop") cb.DroppedDown = true; Note("글꼴 목록 " + cb.Items.Count + "개 · 고른 것 " + was + " → " + cb.SelectedIndex + ":" + cb.Text + " · 창 안 " + Dress.NativeCount(cb) + "개 · 끝 글자 같음=" + Dress.NativeSame(cb)); } break; }
                         case "setend": Settings.TestEnd(arg == "save"); Note(step); break;
                         case "setshot": TakeForm(Application.OpenForms.Cast<Form>().First(x => x.GetType().Name == "SettingsDialog"), arg); break;
                         case "skin": View.Call(View.Main, "DashUseSkin", int.Parse(arg)); Note(step); break;
@@ -145,6 +316,7 @@ namespace KanKanView
                         case "ta": Note("TA " + arg + " " + TabAlert.TestState() + "\r\n   " + RowMarks.TestState()); break;
                         case "nb": Note("NB\r\n" + NavBtns.TestState()); break;
                         case "tn": Note("TN " + arg + " → " + TabAlert.NavAt(int.Parse(arg.Split((char)32)[0])).TestPress(int.Parse(arg.Split((char)32)[1]))); break;
+                        case "scr": { var q = arg.Split((char)32); string c = q[0]; if (c == "open") ScreenMenu.TestOpen(); else if (c == "close") ScreenMenu.TestClose(); else if (c == "settree") Note("SCR 설정 아래\r\n" + ScreenMenu.TestSettings()); else if (c == "bar") Note("SCR bar " + ScreenMenu.TestBar()); else if (c == "esc") Note("SCR esc → 닫힘=" + ScreenMenu.TestEsc()); else if (c == "pick") Note("SCR pick " + q[1] + " " + string.Join(" ", q.Skip(2).ToArray()) + " → " + ScreenMenu.TestPick(q[1], string.Join(" ", q.Skip(2).ToArray()))); else if (c == "shot") ScreenMenu.TestShot(Path.Combine(Out, q[1] + ".png")); else if (c == "moretree") { var mb2 = (ToolStripDropDownItem)View.Get(View.Main, "moreButton"); mb2.ShowDropDown(); Note("SCR 더보기\r\n" + ScreenMenu.TestTree(mb2.DropDownItems, "  ")); } Note("SCR " + c + " 열림=" + ScreenMenu.TestOpened + " 자동닫힘=" + ScreenMenu.TestAutoClose + " " + ScreenMenu.TestState()); } break;
                         case "more": { var mb = (ToolStripDropDownItem)View.Get(View.Main, "moreButton"); if (arg == "open") mb.ShowDropDown(); else if (arg == "close") mb.DropDown.Close(); else if (arg.StartsWith("bar ")) { var it = (ToolStripDropDownItem)mb.Owner.Items.Cast<ToolStripItem>().First(x => x.Text == arg.Substring(4)); it.ShowDropDown(); foreach (var y in it.DropDownItems.OfType<ToolStripDropDownItem>().ToList()) y.ShowDropDown(); Note("MORE " + arg + "\r\n" + MoreTree(it, "  ")); it.DropDown.Close(); } else Note("MORE\r\n" + MoreTree(mb, "  ")); } break;
                     case "mshot": { var dd = ((ToolStripDropDownItem)View.Get(View.Main, "moreButton")).DropDown; using (var bmp = new Bitmap(dd.Width, dd.Height)) { dd.DrawToBitmap(bmp, new Rectangle(Point.Empty, bmp.Size)); bmp.Save(Path.Combine(Out, arg + ".png")); } } break;
                     case "bar": { var ts = ((ToolStripItem)View.Get(View.Main, "moreButton")).Owner; Note("BAR " + arg + " 폭" + ts.Width + " " + string.Join(" | ", ts.Items.Cast<ToolStripItem>().Where(x => x.Available).Select(x => x.Text + "@" + x.Bounds.X + "/" + x.Placement + "/" + x.Overflow + (x.Alignment == ToolStripItemAlignment.Right ? "/R" : "")).ToArray())); } break;
@@ -170,6 +342,18 @@ namespace KanKanView
                     case "trace": AppDomain.CurrentDomain.FirstChanceException += (x, y) => { if (y.Exception is NullReferenceException) try { File.AppendAllText(Path.Combine(Out, "trace.txt"), y.Exception.Message + "\r\n" + Environment.StackTrace + "\r\n----\r\n"); } catch { } }; break;
                     case "here": { var f = Application.OpenForms.Cast<Form>().First(x => x.GetType().Name == "SearchWindow"); ((Button)View.Get(f, "hereButton")).PerformClick(); Note(step); } break;
                     case "gscroll": { var f = Application.OpenForms.Cast<Form>().First(x => x.GetType().Name == "SearchWindow"); var gd = (DataGridView)View.Get(f, "grid"); gd.FirstDisplayedScrollingRowIndex = Math.Min(gd.RowCount - 1, int.Parse(arg)); Note(step + " / " + gd.RowCount); } break;
+                    case "fop":      // fop 종류(1이동 4이름)|원래|새자리 : 시험 폴더에서만
+                    { var pr = arg.Split('|'); if (pr[1].IndexOf("KanKanTest", StringComparison.OrdinalIgnoreCase) < 0) throw new Exception("시험 폴더가 아님"); var fo = View.KK.GetType("KanKan.FileOps"); View.Main.BeginInvoke((Action)(() => { try { Note(step + " → " + View.Call(fo, "Run", View.Main, uint.Parse(pr[0]), new[] { pr[1] }, pr[2], false, false)); } catch (Exception ex) { Note(step + " 실패 " + (ex.InnerException ?? ex).Message); } })); } break;
+                    case "fundo": View.Main.BeginInvoke((Action)(() => { try { Note("되돌리기 → " + View.KK.GetType("KanKan.FileOps").GetMethod("UndoLast", View.All).Invoke(null, new object[] { View.Main, null })); } catch (Exception ex) { Note("되돌리기 실패 " + (ex.InnerException ?? ex).Message); } })); break;
+                    case "mcall": { var pr = arg.Split('|'); var m = View.Main.GetType().GetMethods(View.All).First(x => x.Name == pr[0] && x.GetParameters().Length == pr.Length - 1); var ar = m.GetParameters().Select((p, i) => p.ParameterType == typeof(int) ? int.Parse(pr[i + 1]) : p.ParameterType == typeof(bool) ? pr[i + 1] == "1" : (object)pr[i + 1]).ToArray(); Note(step + " → " + m.Invoke(View.Main, ar)); } break;
+                    case "storm": Storm.Begin(arg); break;      // storm 씨앗|몇초|폴더;폴더;… : 무작위로 겹쳐 누르기
+                    case "stormend": Note(Storm.End()); break;
+                    case "fxt": Note("움직임 " + arg + " " + Live.Kind("Fx").GetField("Ticks", View.All).GetValue(null) + " 바꿈 " + Smooth.Changed); break;      // 움직임 시계가 지금까지 돈 횟수
+                    case "jank": Jank.Begin(arg); break;      // jank 이름 … jend : 그 사이 화면 쓰레드가 대답 못 한 시간(밖의 쓰레드에서 잼)
+                    case "jend": Note(Jank.End()); break;
+                    case "lwheel": { var lv = AllIn((Control)View.Get(View.Main, "Active")).OfType<ListView>().First(x => x.Visible && x.Items.Count > 0 || x.Visible && x.VirtualMode); var p0 = lv.PointToScreen(new Point(40, 60)); int nn = int.Parse(arg); for (int i = 0; i < Math.Abs(nn); i++) PostMessage(lv.Handle, 0x20A, (IntPtr)(long)(Math.Sign(nn) * 120 << 16), (IntPtr)(((p0.Y & 0xFFFF) << 16) | (p0.X & 0xFFFF))); } break;
+                    case "lkey": { var lv = AllIn((Control)View.Get(View.Main, "Active")).OfType<ListView>().First(x => x.Visible && x.Items.Count > 0); lv.Focus(); PostMessage(lv.Handle, 0x100, (IntPtr)int.Parse(arg), (IntPtr)1); PostMessage(lv.Handle, 0x101, (IntPtr)int.Parse(arg), (IntPtr)1); } break;
+                    case "count": { var lv = AllIn((Control)View.Get(View.Main, "Active")).OfType<ListView>().FirstOrDefault(x => x.Visible && x.Items.Count > 0); Note("줄 수 " + (lv == null ? 0 : lv.Items.Count)); } break;
                     case "setsee": { var f = Application.OpenForms.Cast<Form>().First(x => x.GetType().Name == "SettingsDialog"); foreach (var pg in ((Control[])View.Get(f, "pages")).OfType<Panel>()) { var k = pg.Controls.Cast<Control>().FirstOrDefault(x => x.Text.Contains(arg)); if (k != null) { pg.ScrollControlIntoView(k); Note(step + " " + k.GetType().Name + " " + k.Bounds + " 차례=" + pg.Controls.GetChildIndex(k) + "/" + pg.Controls.Count); } } } break;
                     case "still": TabAlert.TestStill = arg == "" ? (bool?)null : arg == "1"; Note(step); break;
                         case "rowclick": RowMarks.TestClick(int.Parse(arg.Substring(0, 1)), arg.Substring(2)); Note(step); break;
@@ -190,6 +374,13 @@ namespace KanKanView
                         case "say": Note("알림글=" + NavSkip.LastNotice); NavSkip.LastNotice = ""; break;
                         case "op": { var q = arg.Split((char)124); Note(step + " → " + View.Call(View.KK.GetType("KanKan.FileOps"), "Run", View.Main, View.Get(View.KK.GetType("KanKan.FileOps"), q[0]), new[] { q[1] }, q[2], q[0] == "Copy" && Path.GetDirectoryName(q[1]) == q[2], false)); } break;
                         case "batch": { var q = arg.Split((char)124); var d = Application.OpenForms.Cast<Form>().First(f => f.GetType().Name == "RenameDialog"); View.Call(d, "SetForTest", q[0], q[1]); View.Call(d, "PreviewForTest"); Note(step + " → " + View.Get(d, "StatusForTest")); } break;
+                        case "batchsay": { var d = Application.OpenForms.Cast<Form>().First(f => f.GetType().Name == "RenameDialog"); View.Main.BeginInvoke((Action)(() => View.Call(d, "RunForTest"))); Note(step); } break;      // 끝난 뒤 안내 창까지(batchok 로 닫음)
+                        case "batchok": foreach (var h in Shot.Boxes()) PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); Note(step + " 창 " + Shot.Boxes().Count() + "개"); break;
+                        case "tidymenu": { var r = Rows_(int.Parse(arg)); var menu = r.List.ContextMenuStrip; menu.Show(r.List, new Point(30, 30)); var tidy = menu.Items.OfType<ToolStripMenuItem>().First(i => i.Text == "정리 도구"); tidy.ShowDropDown(); Note("TIDYMENU " + string.Join(" | ", tidy.DropDownItems.Cast<ToolStripItem>().Select(i => i.Text + (i.Enabled ? "" : "(흐림)")).ToArray()) + "\r\n   전체: " + string.Join(" | ", menu.Items.Cast<ToolStripItem>().Select(i => i.Text + (i.Available ? "" : "(숨김)")).ToArray())); menu.Close(); } break;
+                        case "renmenu": { var r = Rows_(int.Parse(arg)); var menu = r.List.ContextMenuStrip; menu.Show(r.List, new Point(30, 30)); Note("RENMENU " + string.Join(" | ", menu.Items.Cast<ToolStripItem>().Where(i => i.Available).Select(i => i.Text).ToArray())); using (var b = new Bitmap(menu.Width, menu.Height)) { menu.DrawToBitmap(b, new Rectangle(0, 0, b.Width, b.Height)); b.Save(Path.Combine(Environment.GetEnvironmentVariable("KANKAN_VIEW_OUT"), "renmenu.png")); } var it = menu.Items.Cast<ToolStripItem>().FirstOrDefault(i => i.Available && i.Text.StartsWith("이름 뒤에 사업명")); menu.Close(); if (it != null) View.Main.BeginInvoke((Action)(() => it.PerformClick())); } break;
+                        case "rentail": { var d = Application.OpenForms.Cast<Form>().First(f => f.GetType().Name == "RenameDialog"); var q = arg.Split('|'); var box = ((Panel)View.Get(d, "findPanel")).Controls.OfType<TextBox>().Single(x => x != View.Get(d, "tbFind") && x != View.Get(d, "tbRepl")); Note("RENTAIL 초점=" + (d.ActiveControl == box)); box.Text = q[0]; if (q.Length > 2) { ((TextBox)View.Get(d, "tbFind")).Text = q[1]; ((TextBox)View.Get(d, "tbRepl")).Text = q[2]; } } break;
+                        case "renlist": { var d = Application.OpenForms.Cast<Form>().First(f => f.GetType().Name == "RenameDialog"); Note("RENLIST " + ((Label)View.Get(d, "status")).Text.Replace("\n", " / ") + " :: " + string.Join(" ; ", ((ListView)View.Get(d, "list")).Items.Cast<ListViewItem>().Select(i => i.Text + " → " + i.SubItems[1].Text + " [" + i.SubItems[2].Text + "]").ToArray())); } break;
+                        case "rengo": { var d = Application.OpenForms.Cast<Form>().First(f => f.GetType().Name == "RenameDialog"); View.Main.BeginInvoke((Action)(() => ((Button)View.Get(d, "run")).PerformClick())); Note(step); } break;
                         case "batchrun": { var d = Application.OpenForms.Cast<Form>().First(f => f.GetType().Name == "RenameDialog"); View.Set(d, "Quiet", true); View.Call(d, "RunForTest"); Note(step + " 켜짐=" + View.Get(d, "RunEnabledForTest") + " " + View.Get(d, "StatusForTest")); } break;
                         case "hold": { var h = new FileStream(arg, FileMode.CreateNew, FileAccess.Write, FileShare.None); h.Write(new byte[100], 0, 100); h.Flush(true); held = h; Note(step); } break;
                         case "unhold": held.Dispose(); Note(step); break;
@@ -207,6 +398,7 @@ namespace KanKanView
                         case "listen": listening = true; break;
                         case "ask": { string got; try { got = Answer(arg); } catch (Exception ex) { got = "오류 " + ex.Message; } File.WriteAllText(Path.Combine(Out, "ans.new"), got, Encoding.UTF8); File.Move(Path.Combine(Out, "ans.new"), Path.Combine(Out, "ans.txt")); } break;
                         case "front": { var f = Application.OpenForms.Cast<Form>().Last(v => v.Visible && !(v is NoteBar)); f.TopMost = true; f.Activate(); if (f != BigWin.Current) f.TopMost = false; } break;
+                        case "bt": BarTest.Run(arg); break;
                         case "quit": timer.Stop(); View.Main.Close(); break;
                     }
                 }
@@ -265,6 +457,8 @@ namespace KanKanView
         static string Words(IntPtr h) { var all = new List<string>(); KidsOf(h, (k, p) => { var s = new StringBuilder(1000); GetWindowText(k, s, 1000); all.Add(s.ToString().Replace("\r", "").Replace("\n", " / ")); return true; }, IntPtr.Zero); return string.Join(" | ", all.ToArray()); }
         [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "EnumWindows")] static extern bool EnumAll(Each p, IntPtr l); [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")] static extern int PidOf(IntPtr h, out int id);
         [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "PostMessageW")] static extern bool PostW(IntPtr h, int m, IntPtr w, IntPtr l);
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct RECTX { public int L, T, R, B; }
+        [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowRect")] static extern bool OpRect(IntPtr h, out RECTX r); [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindow")] static extern IntPtr OpOwner(IntPtr h, int k); [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "PrintWindow")] static extern bool OpPrint(IntPtr h, IntPtr dc, int f);
         static string MoreTree(ToolStripDropDownItem p, string pad) { return string.Join("\r\n", p.DropDownItems.Cast<ToolStripItem>().Select(i => pad + (i is ToolStripSeparator ? "----" : i.Text) + " [" + i.GetType().Name + (i.Available ? "" : " 숨김") + (i.Enabled ? "" : " 끔") + (i.Tag == null ? "" : " tag=" + i.Tag) + "]" + (i is ToolStripDropDownItem && ((ToolStripDropDownItem)i).HasDropDownItems ? "\r\n" + MoreTree((ToolStripDropDownItem)i, pad + "    ") : "")).ToArray()); }
         static void ClickRow(string prefix)
         {

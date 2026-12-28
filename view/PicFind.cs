@@ -337,7 +337,15 @@ namespace KanKanView
             Redraw(); strip.Sync();
             if (OnText) text.Focus(); else panel.Focus();
         }
-        public void QueryChanged() { if (!Open) return; wait.Stop(); wait.Start(); }
+        // 엑셀에서 다른 60줄로 넘어갔을 때: 그 시트만 다시 찾는다
+        bool stay;      // 줄 묶음만 넘긴 뒤에는 다른 시트의 찾은 자리로 끌고 가지 않음
+        public void Renew()
+        {
+            if (job != null) { job.Cancel(); job = null; }
+            pages.Remove(Page); failed.Remove(Page); hits.Clear(); current = null; stay = true;
+            if (Open) { searched = ""; wait.Stop(); wait.Start(); } else Redraw();
+        }
+        public void QueryChanged() { stay = false; if (!Open) return; wait.Stop(); wait.Start(); }
 
         void Start()
         {
@@ -355,7 +363,7 @@ namespace KanKanView
         {
             hits = pages.OrderBy(p => p.Key).SelectMany(p => Ocr.Search(p.Key, p.Value, searched)).ToList();
             if (current != null) current = hits.FirstOrDefault(h => h.Page == current.Page && h.Boxes[0] == current.Boxes[0]);
-            if (current == null && hits.Count > 0 && Lead == null && (Buddy == null || Buddy.current == null)) Go(hits.FirstOrDefault(h => h.Page >= startPage) ?? hits[0]);
+            if (current == null && hits.Count > 0 && Lead == null && (Buddy == null || Buddy.current == null)) { var to = stay ? hits.FirstOrDefault(h => h.Page == Page) : hits.FirstOrDefault(h => h.Page >= startPage) ?? hits[0]; if (to != null) Go(to); }
         }
 
         public void Next(int by)
@@ -404,12 +412,12 @@ namespace KanKanView
             string bad = failed.Count > 0 ? " · " + failed.Count + Unit + "는 글자를 못 읽었어요" : "";
             if (noOcr) strip.Message = "글자를 읽지 못했어요. Windows 글자 인식 언어를 확인해 주세요.";
             else if (hits.Count == 0) strip.Message = (rest.Length > 0 ? "찾는 중 " + done + "/" + total + Unit : "찾은 글이 없어요" + (IsSheet ? " · 그림에 보이는 칸에서만 찾아요" : "")) + bad;
-            else strip.Message = (current == null ? "" : current.Page + 1 + (IsSheet ? "번째 시트에 있음 · " : "쪽에 있음 · ")) + hits.Count + "개 중 " + (current == null ? 0 : hits.IndexOf(current) + 1) + "번째" + rest + bad;
+            else strip.Message = (current == null ? "" : (IsSheet ? strip.Tabs.NumberOf(current.Page) : current.Page + 1) + (IsSheet ? "번째 시트에 있음 · " : "쪽에 있음 · ")) + hits.Count + "개 중 " + (current == null ? 0 : hits.IndexOf(current) + 1) + "번째" + rest + bad;
             if (Buddy == null) return;
             PicFind b = Buddy;
             if (!b.Open) { strip.Message += " · 오른쪽 문서에서는 찾을 수 없어요"; return; }
             PicFind on = current != null ? this : b.current != null ? b : null;
-            strip.Message = "왼쪽 " + hits.Count + "개 · 오른쪽 " + (b.OnText ? b.textCount : b.hits.Count) + "개" + (on == null ? "" : " · 지금 " + (on == b ? "오른쪽 " : "왼쪽 ") + (on.hits.IndexOf(on.current) + 1) + "번째(" + (on.current.Page + 1) + on.Unit + ")") + rest + (b.job != null ? " · 오른쪽 찾는 중" : "") + bad;
+            strip.Message = "왼쪽 " + hits.Count + "개 · 오른쪽 " + (b.OnText ? b.textCount : b.hits.Count) + "개" + (on == null ? "" : " · 지금 " + (on == b ? "오른쪽 " : "왼쪽 ") + (on.hits.IndexOf(on.current) + 1) + "번째(" + (on.IsSheet ? on.strip.Tabs.NumberOf(on.current.Page) : on.current.Page + 1) + on.Unit + ")") + rest + (b.job != null ? " · 오른쪽 찾는 중" : "") + bad;
             if (b.pages.Values.Any(l => l.Any(x => !x.Real && !x.Cell))) strip.Note = "그림에서 읽어 찾음(빠질 수 있음)";
         }
 
@@ -431,7 +439,7 @@ namespace KanKanView
                     List<OcrLine> lines = null; bool none = false;
                     try
                     {
-                        if (sheets) lines = XlsxStyle.Cells(file, p);
+                        if (sheets) lines = strip.Tabs.Hides(p) ? new List<OcrLine>() : XlsxStyle.Cells(file, p);      // 숨긴 시트에서는 안 찾음
                         else if ((lines = PdfText.Page(data, p)) != null) { }
                         else using (Image im = Render(data, p, mine.Token, ref stuck)) if (im != null) { lines = Ocr.ReadTwice(im, mine.Token); none = lines == null; }
                     }

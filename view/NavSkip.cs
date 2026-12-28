@@ -27,15 +27,20 @@ namespace KanKanView
         public static void Install()
         {
             if (!Prefs.On("navskip")) return;
-            var me = new NavSkip(); Application.AddMessageFilter(me);
-            // 본체 필터보다 먼저 봐야 한다(나머지 차례는 그대로)
+            Front(new NavSkip());
+            timer = new System.Windows.Forms.Timer { Interval = 500 };
+            timer.Tick += (s, e) => { try { Hook(); } catch (Exception ex) { timer.Stop(); View.Log("뒤로·앞으로: " + ex); } };
+            timer.Start(); Hook();
+        }
+
+        // 본체 필터보다 먼저 봐야 한다(나머지 차례는 그대로)
+        internal static void Front(IMessageFilter me)
+        {
+            Application.AddMessageFilter(me);
             object ctx = typeof(Application).GetNestedType("ThreadContext", View.All).GetMethod("FromCurrent", View.All).Invoke(null, null);
             var others = ((IEnumerable)View.Get(ctx, "messageFilters")).Cast<IMessageFilter>().Where(f => f != me).ToList();
             foreach (var f in others) Application.RemoveMessageFilter(f);
             foreach (var f in others) Application.AddMessageFilter(f);
-            timer = new System.Windows.Forms.Timer { Interval = 500 };
-            timer.Tick += (s, e) => { try { Hook(); } catch (Exception ex) { timer.Stop(); View.Log("뒤로·앞으로: " + ex); } };
-            timer.Start(); Hook();
         }
 
         static void Hook()

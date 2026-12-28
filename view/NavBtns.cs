@@ -10,7 +10,7 @@ namespace KanKanView
     // v1.23.0 뒤로·앞으로·위로를 한 묶음 단추로. 단추 크기가 곧 눌리는 자리라 그려진 경계와 눌리는 곳이 같다. 켜고 끄기: navbtns
     static class NavBtns
     {
-        sealed class Set { public object Pane; public Control[] B; public string[] Say = new string[3]; public string Sign = ""; public bool[] Can = new bool[3]; }
+        sealed class Set { public object Pane; public Control[] B; public Neighbor.Side Side; public string[] Say = new string[3]; public string Sign = ""; public bool[] Can = new bool[3]; }
         static readonly List<Set> sets = new List<Set>(); static Timer timer; static int bad; static readonly string[] icons = { "back", "forward", "up" };
         public static void Install()
         {
@@ -33,7 +33,7 @@ namespace KanKanView
                 set.Can[0] = back != null; set.Can[1] = next != null; set.Can[2] = up != null; var tip = (ToolTip)View.Get(View.Main, "Tip");
                 for (int k = 0; k < 3; k++) if (set.Say[k] != say[k]) { set.Say[k] = say[k]; tip.SetToolTip(set.B[k], say[k]); }
                 string sign = string.Join(",", set.Can.Select(x => x ? "1" : "0").ToArray()) + View.Get(pane, "active") + Theme.Accent.ToArgb() + Theme.Text.ToArgb() + set.B[0].Parent.BackColor.ToArgb();
-                if (sign != set.Sign) { set.Sign = sign; foreach (var b in set.B) b.Invalidate(); }
+                if (sign != set.Sign) { set.Sign = sign; foreach (var b in set.B) b.Invalidate(); } if (set.Side != null) set.Side.Look();
             }
         }
         static string Name(string p) { if (p.StartsWith("::")) return "내 PC"; string n = System.IO.Path.GetFileName(p.TrimEnd('\\')); return n.Length > 0 ? n : p; }
@@ -42,10 +42,13 @@ namespace KanKanView
             var set = new Set { Pane = pane }; sets.Add(set); var bar = (Control)View.Get(pane, "paneBar"); var up = bar.Controls.Cast<Control>().FirstOrDefault(c => c.GetType().Name == "RoundedButton" && (string)View.Get(c, "Icon") == "up");
             var b = new[] { (Control)View.Get(pane, "backButton"), (Control)View.Get(pane, "forwardButton"), up }; if (b.Any(x => x == null)) return set; set.B = b; float k = b[0].Height / 28f;
             for (int i = 0; i < 3; i++) { int n = i; new Over(b[i], g => Draw(g, set, n), 0x200, 0x201, 0x202, 0x2A3); }
-            bar.SuspendLayout(); var gaps = new List<Control>(); foreach (var near in new[] { b[0], null }) { var gap = new Panel { Width = (int)(5 * k), Dock = DockStyle.Left, TabStop = false }; gaps.Add(gap); bar.Controls.Add(gap); bar.Controls.SetChildIndex(gap, near == null ? bar.Controls.GetChildIndex(b[2]) : bar.Controls.GetChildIndex(near) + 1); } bar.ResumeLayout(true);      // 번호표·주소 줄과 살짝 띄움
-            Action fit = () => { bool slim = bar.Width < 420 * k; int one = (int)Math.Round((slim ? 28 : 34) * k), gap = (int)Math.Round((slim ? 3 : 5) * k); if (b[0].Width == one && gaps[0].Width == gap) return; bar.SuspendLayout(); foreach (var x in b) x.Width = one; foreach (var x in gaps) x.Width = gap; bar.ResumeLayout(true); foreach (var x in b) x.Invalidate(); };
+            bar.SuspendLayout(); var gaps = new List<Control>(); foreach (var near in new[] { b[0], null }) { var gap = new Panel { Width = (int)(5 * k), Dock = DockStyle.Left, TabStop = false }; gaps.Add(gap); bar.Controls.Add(gap); bar.Controls.SetChildIndex(gap, near == null ? bar.Controls.GetChildIndex(b[2]) : bar.Controls.GetChildIndex(near) + 1); }
+            var side = set.Side = Neighbor.Make((Control)pane); Control last = null;      // 옆 폴더 단추: 위로 단추 다음에 한 칸 띄우고
+            if (side != null) { side.Dock = DockStyle.Left; side.Height = b[0].Height; bar.Controls.Add(side); bar.Controls.SetChildIndex(side, bar.Controls.GetChildIndex(gaps[1])); last = new Panel { Width = gaps[1].Width, Dock = DockStyle.Left, TabStop = false }; bar.Controls.Add(last); bar.Controls.SetChildIndex(last, bar.Controls.GetChildIndex(side)); gaps.Add(last); side.VisibleChanged += (s, e) => { if (last.Visible != side.Shown) last.Visible = side.Shown; }; }
+            bar.ResumeLayout(true);      // 번호표·주소 줄과 살짝 띄움
+            Action fit = () => { bool slim = bar.Width < 420 * k; if (side != null) Neighbor.Fold(side, (Control)pane, slim); int one = (int)Math.Round((slim ? 28 : 34) * k), gap = (int)Math.Round((slim ? 3 : 5) * k); int two = one * 2; if (b[0].Width == one && gaps[0].Width == gap && (side == null || side.Width == two)) return; bar.SuspendLayout(); foreach (var x in b) x.Width = one; if (side != null) side.Width = two; foreach (var x in gaps) x.Width = gap; bar.ResumeLayout(true); foreach (var x in b) x.Invalidate(); };
             fit(); bar.SizeChanged += (s, e) => fit();                                                       // 좁은 칸에서는 단추를 줄여 폴더 이름 자리를 남김
-            HookCrumbs(View.Get(pane, "crumbs") as Control); return set;
+            HookCrumbs(View.Get(pane, "crumbs") as Control); if (side != null) Neighbor.Refresh(); return set;
         }
         static void Draw(Graphics g, Set set, int n)
         {
@@ -75,7 +78,7 @@ namespace KanKanView
         {
             var parts = ((System.Collections.IEnumerable)View.Get(c, "parts")).Cast<ToolStripItem>().Take((int)View.Get(c, "partCount")).Where(p => p.Available).ToList(); var more = View.Get(c, "more") as ToolStripItem; if (more != null && more.Available) parts.Insert(0, more);
             Color back = Theme.Field, ink = Strip.Contrast(Theme.Muted, back) >= 4.5 ? Theme.Muted : Strip.Ink(Theme.Text, back); int gap = TextRenderer.MeasureText("→", c.Font).Width;
-            for (int i = 0; i + 1 < parts.Count; i++) { var r = parts[i].Bounds; Dress.Chevron(g, r.Right - gap / 2f - 1, r.Y + r.Height / 2f, 0.85f * Dress.K(c), ink, 3); }
+            for (int i = 0; i + 1 < parts.Count; i++) { var r = parts[i].Bounds; Dress.Chevron(g, Neighbor.Mark(c, parts[i], r.Right - gap / 2f - 1), r.Y + r.Height / 2f, 0.85f * Dress.K(c), ink, 3); }
         }
         public static string TestState() { return string.Join("\r\n", sets.Where(s => s.B != null && s.B[0].Visible).Select((s, i) => "   " + string.Join(" | ", s.B.Select((b, n) => b.Bounds + (s.Can[n] ? " " : " (흐림) ") + s.Say[n]).ToArray())).ToArray()); }
     }

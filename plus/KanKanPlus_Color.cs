@@ -154,6 +154,10 @@ namespace KanKanPlus
         public string Key = "";
         public bool Tinted;       // 다른 칸으로 가는 단추: 바탕도 그 칸 색으로 옅게
         public bool Compact;      // 좁은 자리(미리보기 한 줄): 색 타일과 글자를 바짝
+        public bool Dim;          // 지금은 못 쓰는 단추: 글·그림을 흐리게 그리되 눌림은 받아서 이유를 알려 줌
+        public bool IconOnly;     // 아주 좁을 때: 그림만 (말풍선과 읽기용 이름은 그대로)
+        public bool Pressed;      // 켜져 있는 단추(두 칸 비교)
+        public MouseButtons LastDown = MouseButtons.None;
         bool hot;
 
         public ColorButton(string text, string glyph, Color tile, Action click)
@@ -167,14 +171,16 @@ namespace KanKanPlus
         float K { get { return DeviceDpi / 96f; } }
         public int WantedWidth()
         {
+            if (IconOnly) return (int)(34 * K);
             int w = (int)(30 * K) + TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPrefix).Width + (int)(6 * K);
             if (Key.Length > 0) w += TextRenderer.MeasureText(Key, Font).Width;
             return w;
         }
         public void Fit() { Size = new Size(WantedWidth(), (int)(28 * K)); Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { LastDown = e.Button; base.OnMouseDown(e); }
         protected override void OnMouseEnter(EventArgs e) { hot = true; Invalidate(); base.OnMouseEnter(e); }
         protected override void OnMouseLeave(EventArgs e) { hot = false; Invalidate(); base.OnMouseLeave(e); }
-        public void PerformClick() { OnClick(EventArgs.Empty); }
+        public void PerformClick() { LastDown = MouseButtons.Left; OnClick(EventArgs.Empty); }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -183,7 +189,9 @@ namespace KanKanPlus
             g.Clear(bar);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Color back = Tinted ? Pal.Mix(Pal.C("Field"), Tile, .18) : Pal.C("Field");
-            if (hot) back = Pal.Mix(back, Tile, .16);
+            if (Pressed) back = Pal.Mix(back, Tile, .30);
+            if (hot && !Dim) back = Pal.Mix(back, Tile, .16);
+            Color tile = Dim ? Pal.Mix(Tile, Pal.C("Field"), .62) : Tile;
             Color edge = Tinted ? Pal.Mix(Pal.C("Divider"), Tile, .55) : Pal.C("Divider");
             using (GraphicsPath p = Pal.Round(new RectangleF(.5f, .5f, Width - 1.5f, Height - 1.5f), 6 * K))
             {
@@ -191,11 +199,12 @@ namespace KanKanPlus
                 using (Pen pen = new Pen(edge)) g.DrawPath(pen, p);
             }
             float side = (Compact ? 13 : 17) * K;
-            Icons.Tile(g, new RectangleF((Compact ? 4 : 6) * K, (Height - side) / 2f, side, side), 1, Glyph, Tile);
+            if (IconOnly) { Icons.Tile(g, new RectangleF((Width - side) / 2f, (Height - side) / 2f, side, side), 1, Glyph, tile); return; }
+            Icons.Tile(g, new RectangleF((Compact ? 4 : 6) * K, (Height - side) / 2f, side, side), 1, Glyph, tile);
             int left = (int)((Compact ? 19 : 27) * K);
             Rectangle text = new Rectangle(left, 0, Width - left, Height);
-            TextRenderer.DrawText(g, Text, Font, text, Pal.C("Text"), TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | (Compact ? TextFormatFlags.NoPadding : TextFormatFlags.EndEllipsis));
-            if (Key.Length > 0)
+            TextRenderer.DrawText(g, Text, Font, text, Dim ? Pal.C("Muted") : Pal.C("Text"), TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | (Compact ? TextFormatFlags.NoPadding : TextFormatFlags.EndEllipsis));
+            if (Key.Length > 0 && !Dim)
                 TextRenderer.DrawText(g, Key, Font, new Rectangle(0, 0, Width - (int)(7 * K), Height), Pal.C("Muted"),
                     TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPrefix);
         }
@@ -205,8 +214,8 @@ namespace KanKanPlus
     static class Act
     {
         public static object ActivePane { get { return Plus.Get(Plus.Main, "Active"); } }
-        static object Host { get { object p = ActivePane; return p == null ? null : Plus.Get(p, "Current"); } }
-        static Control Rows { get { object h = Host; return h == null ? null : Plus.Get(h, "fileRows") as Control; } }
+        public static object Host { get { object p = ActivePane; return p == null ? null : Plus.Get(p, "Current"); } }
+        public static Control Rows { get { object h = Host; return h == null ? null : Plus.Get(h, "fileRows") as Control; } }
         public static string[] Selected()
         {
             object h = Host;
@@ -216,13 +225,24 @@ namespace KanKanPlus
         {
             ToolStripItem status = Plus.Get(Plus.Main, "status") as ToolStripItem;
             if (status != null) status.Text = "  " + text;
+            SmartBar.Note(text);
+        }
+        // 1-4 위험을 막음: 칸칸 목록이 보일 때만, 응답 없는 드라이브 안내가 안 떠 있을 때만 칸칸 목록(FileRows)에 일을 시킨다.
+        // 보이는 것과 숨은 칸칸 목록의 선택이 다를 수 있는 Windows 기본 보기에서는 아무 일도 하지 않고 이유만 알린다. (list.Focus 도 하지 않음)
+        public static string RowsWhy(object host)
+        {
+            if (host == null) return "칸을 찾지 못했어요";
+            if (Plus.Get(host, "StuckShown") is bool && (bool)Plus.Get(host, "StuckShown")) return "드라이브가 응답하지 않아요";
+            if (!(Plus.Get(host, "RowsVisible") is bool) || !(bool)Plus.Get(host, "RowsVisible")) return "Windows 기본 보기에서는 못 써요. 보기 방식을 바꾸면 쓸 수 있어요";
+            return null;
         }
         static void OnRows(string method, params object[] args)
         {
+            object h = Host;
+            string why = RowsWhy(h);
+            if (why != null) { Say(why); return; }
             Control rows = Rows;
             if (rows == null || Selected().Length == 0) { Say("먼저 목록에서 파일이나 폴더를 고르세요."); return; }
-            ListView list = Plus.Get(rows, "list") as ListView;
-            if (list != null) list.Focus();
             Plus.Call(rows, method, args);
         }
         public static void Open() { OnRows("OpenSelected", false); }
@@ -254,8 +274,7 @@ namespace KanKanPlus
     // ───────────────────────────── 아래 기능 줄 ─────────────────────────────
     static class FuncBar
     {
-        public static FlowLayoutPanel Bar;
-        static ColorButton newFolder, rename, zip, compare, path, trash;
+        public static Panel Bar;
         static ToolTip tip;
         static string state = "";
 
@@ -265,22 +284,13 @@ namespace KanKanPlus
             if (Bar.Visible != Look.FuncBar) Bar.Visible = Look.FuncBar;
             if (!Look.FuncBar) return;
 
-            string now = Pal.Preset + "|" + Pal.C("Surface").ToArgb() + "|" + Pal.C("Mark").ToArgb();
+            string now = Pal.Preset + "|" + Pal.C("Surface").ToArgb() + "|" + Pal.C("Mark").ToArgb() + "|" + SmartBar.On;
             if (now == state) return;
             state = now;
 
             Bar.BackColor = Pal.C("Toolbar");
-            foreach (ColorButton b in Bar.Controls.OfType<ColorButton>()) { b.Font = Plus.Main.Font; b.Fit(); }
+            SmartBar.Dirty(); SmartBar.Refresh();
             Bar.Invalidate(true);
-        }
-
-        static ColorButton Add(string text, string glyph, int rgb, Action click, string help)
-        {
-            ColorButton b = new ColorButton(text, glyph, Color.FromArgb(255, Color.FromArgb(rgb)), click);
-            b.Margin = new Padding(0, 0, 6, 0);
-            tip.SetToolTip(b, help);
-            Bar.Controls.Add(b);
-            return b;
         }
 
         static void Build()
@@ -288,16 +298,9 @@ namespace KanKanPlus
             Form main = Plus.Main;
             tip = new ToolTip { AutoPopDelay = 15000 };
             SkinEverywhere.PaintTip(tip);
-            Bar = new FlowLayoutPanel { Name = "kkplusFuncBar", Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(8, 5, 8, 4) };
-            Bar.Paint += delegate(object s, PaintEventArgs e) { using (Pen p = new Pen(Pal.C("Divider"))) e.Graphics.DrawLine(p, 0, 0, Bar.Width, 0); };
-            newFolder = Add("새 폴더", "newfolder", 0xC18A00, Act.NewFolder, "지금 칸의 폴더 안에 새 폴더를 만들 때 눌러요.");
-            rename = Add("이름 바꾸기", "pen", 0x8A5BD6, Act.Rename, "고른 파일의 이름을 바로 고칠 때 눌러요.");
-            zip = Add("압축", "zip", 0x8B6F47, Act.Zip, "고른 파일들을 zip 하나로 묶을 때 눌러요.");
-            compare = Add("두 칸 비교", "compare", 0x4A7BE0, Act.Compare, "지금 칸과 다음 칸의 폴더에서 다른 파일을 색으로 볼 때 눌러요. 한 번 더 누르면 꺼져요.");
-            path = Add("경로 복사", "copy", 0x1FA37F, Act.CopyPath, "고른 파일(없으면 지금 폴더)의 주소를 복사해 메일·메신저에 붙일 때 눌러요.");
-            trash = Add("휴지통", "trash", 0xD9443B, Act.Trash, "고른 파일을 휴지통으로 보낼 때 눌러요. 누르면 한 번 더 물어봐요.");
-            rename.Key = "F2";
-            trash.Key = "Del";
+            // 자리(상태줄 바로 위)·이름·켜고 끄는 설정은 그대로. 한 줄로만 놓고 높이는 어떤 상태에서도 같다.
+            Bar = new BarPanel { Name = "kkplusFuncBar", Dock = DockStyle.Bottom, Height = (int)(37 * main.DeviceDpi / 96f) };
+            SmartBar.Install((BarPanel)Bar, tip);
             main.Controls.Add(Bar);
             // 상태줄 바로 위에 놓기
             StatusStrip status = main.Controls.OfType<StatusStrip>().FirstOrDefault();

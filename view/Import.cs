@@ -127,7 +127,7 @@ namespace KanKanView
 
         static IEnumerable<string> Files(string data)
         {
-            foreach (string f in Directory.GetFiles(data)) { string n = Path.GetFileName(f), x = Path.GetExtension(f).ToLowerInvariant(); if ((x == ".txt" || x == ".layout") && !n.StartsWith("kankanview_import") && !n.StartsWith("kankanview_profile")) yield return n; }
+            foreach (string f in Directory.GetFiles(data)) { string n = Path.GetFileName(f), x = Path.GetExtension(f).ToLowerInvariant(); if ((x == ".txt" || x == ".layout" || n == "rename_presets.tsv") && !n.StartsWith("kankanview_import") && !n.StartsWith("kankanview_profile")) yield return n; }
             foreach (string sub in Folders) if (Directory.Exists(Path.Combine(data, sub))) foreach (string f in Directory.GetFiles(Path.Combine(data, sub))) { string x = Path.GetExtension(f).ToLowerInvariant(); if (x == ".txt" || x == ".ico" || x == ".png") yield return sub + "\\" + Path.GetFileName(f); }
         }
 

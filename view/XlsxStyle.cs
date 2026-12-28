@@ -1,4 +1,4 @@
-﻿// v1.18.6: 엑셀(xlsx·xlsm) 표 그림에 셀 서식을 반영한다(정현님: "셀 색깔이랑 글꼴도 반영되서 보이게").
+﻿// v1.18.6: 엑셀(xlsx·xlsm) 표 그림에 셀 서식을 반영한다("셀 색깔이랑 글꼴도 반영되서 보이게").
 // 칸칸 본체(TrySheetPicture)는 값만 9pt 검은 글씨로 그린다. 칸칸이 표 그림을 띄우면 같은 시트를 같은 크기로 다시 그려 바꿔 끼운다.
 // 반영: 셀 채우기 색, 글꼴(이름·크기·굵게·기울임·밑줄·취소선·색), 테두리(선 종류·색), 가로·세로 맞춤, 줄 바꿈, 천 단위 쉼표(#,##0)·백분율.
 // 색: rgb / theme(+tint) / indexed. 스타일(styles.xml·theme1.xml)은 파일마다 한 번만 읽어 둔다(경로+크기+수정 시각).
@@ -21,7 +21,7 @@ namespace KanKanView
     static class XlsxStyle
     {
         // 미리보기 칸·창으로 보기마다 하나씩
-        sealed class Side { public Control Preview, Details; public object DoneThumb; public int Work; }   // DoneThumb = 이미 바꿔 끼웠거나 처리 중인 표 그림, Work = 처리 번호(늦게 온 결과 버림)
+        sealed class Side { public Control Preview, Details; public object DoneThumb; public int Work; public string Key; public int From, High; }   // DoneThumb = 이미 바꿔 끼웠거나 처리 중인 표 그림, Work = 처리 번호(늦게 온 결과 버림)
         static readonly Dictionary<Control, Side> sides = new Dictionary<Control, Side>();
         static Control preview;
         static System.Windows.Forms.Timer timer;
@@ -41,16 +41,21 @@ namespace KanKanView
             foreach (var p in Strips.Panels.Concat(new[] { preview }).Distinct().Where(p => !p.IsDisposed).ToList())
             {
                 Side s;
-                if (!sides.TryGetValue(p, out s)) { sides[p] = s = new Side { Preview = p, Details = View.Get(p, "details") as Control }; var gone = p; p.Disposed += (o, e) => sides.Remove(gone); }
+                if (!sides.TryGetValue(p, out s)) { sides[p] = s = new Side { Preview = p, Details = View.Get(p, "details") as Control }; var gone = p; p.Disposed += (o, e) => { Side old; if (sides.TryGetValue(gone, out old)) { sides.Remove(gone); Leave(old); } }; }
                 Tick(s);
             }
         }
 
+        static void Leave(Side me) { string was = me.Key; me.Key = null; me.From = me.High = 0; if (was != null && !sides.Values.Any(x => x.Key == was)) lock (starts) starts.Remove(was); }
         static void Tick(Side me)
         {
             Control preview = me.Preview, details = me.Details;
             object direct = View.Get(preview, "direct");
-            if (direct == null || !(bool)View.Get(direct, "Sheet")) return;
+            if (direct == null || !(bool)View.Get(direct, "Sheet"))
+            {   // 다른 파일(사진·PDF 등)로 갔으면 다음에 다시 볼 때 첫 줄부터
+                string other = View.Get(preview, "key") as string; if (me.Key != null && other != null && !me.Key.StartsWith(other + "|", StringComparison.OrdinalIgnoreCase)) Leave(me);
+                return;
+            }
             var thumb = View.Get(direct, "Thumb") as Image;
             if (thumb == null || ReferenceEquals(thumb, me.DoneThumb)) return;
             string path = (View.Get(direct, "SheetPath") as string) ?? (View.Get(preview, "key") as string);
@@ -59,6 +64,7 @@ namespace KanKanView
             if (ext != ".xlsx" && ext != ".xlsm") { me.DoneThumb = thumb; return; }
             me.DoneThumb = thumb;
             int sheet = (int)View.Get(direct, "SheetIndex");
+            string now = path + "|" + sheet; if (me.Key != now) { Leave(me); me.Key = now; }      // 다른 시트·파일로 가면 처음 줄부터
             int my = ++me.Work;
             Size want = thumb.Size;
             var limits = Limits();
@@ -75,7 +81,7 @@ namespace KanKanView
                     {
                         if (preview.IsDisposed || my != me.Work || View.Get(preview, "direct") != direct || View.Get(direct, "Thumb") != thumb)
                         { if (made != null) made.Dispose(); return; }
-                        if (made == null) { LastNote = "서식 그림 실패 " + (err ?? "표 없음"); if (err != null) View.Log("xlsx style " + Path.GetFileName(path) + ": " + err); return; }
+                        if (made == null) { var had = LayoutOf(path, sheet); int start = StartOf(path, sheet); if (start > 1) { bool moved = had != null && had.From != start; lock (starts) starts[path + "|" + sheet] = moved ? had.From : 1; if (moved) { var s1 = Strips.Of(preview); if (s1 != null) s1.Blocks.Came(true); } else Again(path, sheet); } LastNote = "서식 그림 실패 " + (err ?? "표 없음"); if (err != null) View.Log("xlsx style " + Path.GetFileName(path) + ": " + err); return; }
                         var picture = View.Get(preview, "picture") as PictureBox;
                         View.Set(direct, "Thumb", made);
                         me.DoneThumb = made;
@@ -88,11 +94,33 @@ namespace KanKanView
                             View.Set(direct, "Summary", sum);
                             if (details != null && details.Text.Contains("값만(수식·서식 생략)")) details.Text = details.Text.Replace("값만(수식·서식 생략)", "값·서식(색·글꼴·테두리) · 수식 생략");
                         }
+                        var drawn = LayoutOf(path, sheet); var strip = Strips.Of(preview);
+                        if (drawn != null && sum != null)
+                        {
+                            string say = Told(sum, drawn); if (say != sum) { if (details != null && details.Text.Contains(sum)) details.Text = details.Text.Replace(sum, say); View.Set(direct, "Summary", say); }
+                        }
+                        if (strip != null && me.From != 0 && drawn != null) { if (me.From != drawn.From) strip.Blocks.Came(false); else if (me.High != drawn.H) strip.Find.Renew(); }      // 줄 자리가 달라졌으면 찾은 자리도 다시
+                        me.From = drawn == null ? 0 : drawn.From; me.High = drawn == null ? 0 : drawn.H;
                         LastNote = "서식 그림 " + made.Width + "x" + made.Height + " (칸칸 " + want.Width + "x" + want.Height + ") " + ms + "ms";
                     }));
                 }
                 catch { if (made != null) made.Dispose(); }
             });
+        }
+
+        // v1.26.0 60줄씩 넘겨 보기: 그 시트를 몇째 줄부터 그릴지(없으면 1). 앞 줄은 '숨긴 줄'처럼 높이 0 으로 두어 제목 줄 고정·글 찾기 자리가 그대로 맞는다.
+        public const int Block = 60; const int BigPart = 64 * 1024 * 1024;
+        static readonly Dictionary<string, int> starts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        public static int StartOf(string path, int sheet) { int n; lock (starts) return starts.TryGetValue(path + "|" + sheet, out n) ? n : 1; }
+        public static void GoTo(string path, int sheet, int from) { lock (starts) { if (from <= 1) starts.Remove(path + "|" + sheet); else starts[path + "|" + sheet] = from; } Again(path, sheet); }
+        public static void Again(string path, int sheet) { foreach (var x in sides.Values) if (string.Equals(x.Key, path + "|" + sheet, StringComparison.OrdinalIgnoreCase)) x.DoneThumb = null; }
+
+        // "A1부터 P60까지 · 나머지는 엑셀에서" → 지금 보이는 줄과 전체 줄 수
+        static string Told(string text, Layout l)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(text, @"A\d+부터 ([A-Z]+)\d+까지( · 나머지는 엑셀에서| · 전체 \d+줄(?: · 오른쪽 열은 엑셀에서)?)?"); if (!m.Success) return text;
+            bool long_ = Prefs.On("xlsxmore") && (l.From > 1 || l.Last > l.Rows); if (!long_) return text;
+            return text.Substring(0, m.Index) + "A" + l.From + "부터 " + m.Groups[1].Value + l.Rows + "까지" + (l.More ? " · 나머지는 엑셀에서" : " · 전체 " + l.Last + "줄" + (l.Wide ? " · 오른쪽 열은 엑셀에서" : "")) + text.Substring(m.Index + m.Length);
         }
 
         static int[] Limits()
@@ -423,21 +451,8 @@ namespace KanKanView
                 try { shown = DateText(value, st.NumFmts.TryGetValue(xf.NumFmt, out custom) ? custom : BuiltInDate(xf.NumFmt), from1904); } catch (ArgumentException) { }
                 if (shown != null) return shown;
             }
-            if (xf != null) { if (!st.NumFmts.TryGetValue(xf.NumFmt, out code)) code = xf.NumFmt == 3 ? "#,##0" : xf.NumFmt == 4 ? "#,##0.00" : xf.NumFmt == 9 ? "0%" : xf.NumFmt == 10 ? "0.00%" : xf.NumFmt == 2 ? "0.00" : xf.NumFmt == 1 ? "0" : null; }
-            if (code != null)
-            {
-                string first = code.Split(';')[0];
-                string clean = new string(first.Where(ch => "#0,.%".IndexOf(ch) >= 0).ToArray());
-                if (clean.Length > 0 && first.IndexOfAny(new[] { 'y', 'm', 'd', 'h', 's', 'Y', 'M', 'D' }) < 0)
-                {
-                    int dot = clean.IndexOf('.');
-                    int places = dot < 0 ? 0 : clean.Substring(dot + 1).Count(ch => ch == '0' || ch == '#');
-                    bool pct = clean.Contains('%');
-                    double v = pct ? value * 100 : value;
-                    string fmt = (clean.Contains(',') ? "#,##0" : "0") + (places > 0 ? "." + new string('0', places) : "");
-                    return v.ToString(fmt, CultureInfo.InvariantCulture) + (pct ? "%" : "");
-                }
-            }
+            if (xf != null && !st.NumFmts.TryGetValue(xf.NumFmt, out code)) code = NumFmt.BuiltIn(xf.NumFmt);
+            string formatted = NumFmt.Show(value, code); if (formatted != null) return formatted;
             value = Math.Round(value, 6);
             return Math.Abs(value) >= 10000 ? value.ToString("#,##0.######", CultureInfo.InvariantCulture) : value.ToString("0.######", CultureInfo.InvariantCulture);
         }
@@ -445,7 +460,7 @@ namespace KanKanView
         sealed class Cell { public string Text; public bool Num; public int S = -1; }
 
         // 제목 줄 고정용: 그린 표의 줄·칸 자리(그림을 W x H 로 볼 때)와 파일에 저장된 틀 고정
-        public sealed class Layout { public int[] RowY, ColX; public int Rows, Cols, W, H, TopRow = 1, LeftCol = 1, FrozenRows, FrozenCols; }
+        public sealed class Layout { public int[] RowY, ColX; public int Rows, Cols, W, H, From = 1, Last; public bool More, Wide; public int TopRow = 1, LeftCol = 1, FrozenRows, FrozenCols; }
         static readonly Dictionary<string, Layout> layouts = new Dictionary<string, Layout>(StringComparer.OrdinalIgnoreCase);
         public static Layout LayoutOf(string path, int sheet) { Layout l; lock (layouts) return layouts.TryGetValue(path + "|" + sheet, out l) ? l : null; }
 
@@ -483,6 +498,7 @@ namespace KanKanView
                 int pick = sheets.FindIndex(s => s[2] != "hidden" && s[2] != "veryHidden");
                 if (pick < 0) pick = 0;
                 if (want >= 0 && want < sheets.Count) pick = want;
+                int from = StartOf(path, pick), held = Freeze.RowsOf(path, pick); SheetRows += from - 1; if (from > 1) PartLimit = Math.Max(PartLimit, BigPart);
                 string target;
                 if (!targets.TryGetValue(sheets[pick][1], out target)) target = "worksheets/sheet" + (pick + 1) + ".xml";
                 target = target.StartsWith("/", StringComparison.Ordinal) ? target.Substring(1) : "xl/" + target;
@@ -520,7 +536,7 @@ namespace KanKanView
                 var colStyle = new Dictionary<int, int>(); var rowStyle = new Dictionary<int, int>();
                 var hiddenCols = new HashSet<int>(); var hiddenRows = new HashSet<int>();
                 var merges = new List<Rectangle>();
-                var layout = new Layout(); bool viewed = false;
+                var layout = new Layout { From = from }; bool viewed = false; Func<int, bool> ahead = x => x < from && x > held && !(x >= layout.TopRow && x < layout.TopRow + layout.FrozenRows);      // 건너뛴 앞 줄
                 double defaultWidth = 8.43, defaultHeight = 15;
                 int maxRow = 0, maxCol = 0;
                 try
@@ -567,7 +583,7 @@ namespace KanKanView
                                     case "row":
                                         if (!int.TryParse(xml.GetAttribute("r"), out row)) row++;
                                         nextCol = 1;
-                                        if (row > SheetRows) break;
+                                        if (row > SheetRows || row < from - 200 && ahead(row)) break;
                                         double height; int rs;
                                         if (xml.GetAttribute("hidden") == "1" || xml.GetAttribute("hidden") == "true") hiddenRows.Add(row);
                                         else if (double.TryParse(xml.GetAttribute("ht"), NumberStyles.Float, CultureInfo.InvariantCulture, out height)) heights[row] = height;
@@ -593,7 +609,7 @@ namespace KanKanView
                                         break;
                                     case "/c":
                                         // 빈 셀(<c r=".." s=".."/>)도 채우기·테두리가 있을 수 있어 스타일만 기억
-                                        if (row >= 1 && col >= 1 && row <= SheetRows && col <= SheetCols && style >= 0)
+                                        if (row >= 1 && col >= 1 && row <= SheetRows && col <= SheetCols && style >= 0 && !(row < from - 200 && ahead(row)))
                                             cells[(long)row << 16 | (uint)col] = new Cell { S = style };
                                         break;
                                 }
@@ -605,7 +621,8 @@ namespace KanKanView
                                 else if (xml.LocalName == "is") inInline = false;
                                 else if (xml.LocalName == "c")
                                 {
-                                    if (row >= 1 && col >= 1 && row <= SheetRows && col <= SheetCols)
+                                    if (row > layout.Last && value != null && value.Length > 0) layout.Last = row; if (col > SheetCols && value != null && value.Length > 0) layout.Wide = true;
+                                    if (row >= 1 && col >= 1 && row <= SheetRows && col <= SheetCols && !(row < from - 200 && ahead(row)))
                                     {
                                         var cell = new Cell { S = style };
                                         if (value != null && value.Length > 0)
@@ -629,7 +646,8 @@ namespace KanKanView
                         }
                     }
                 }
-                catch (XmlException) { }
+                catch (XmlException) { layout.More = true; }      // 너무 커서 앞부분만 읽음
+                if (from > 1 && layout.Last >= from) { maxRow = Math.Max(maxRow, Math.Min(SheetRows, layout.Last)); maxCol = Math.Max(1, maxCol); } else if (from > 1) return null;      // 그 구간이 비어 있어도 줄 번호는 보여 줌
                 if (maxRow == 0) return null;   // 값이 없는 시트: 칸칸 글 안내 그대로
                 foreach (Rectangle m in merges)
                 {
@@ -648,12 +666,13 @@ namespace KanKanView
                     if (colX[c] + px > SheetMaxWidth) { lastCol = c - 1; break; }
                     colX[c + 1] = colX[c] + px;
                 }
+                if (lastCol < maxCol) layout.Wide = true;
                 if (lastCol < 1) return null;
                 var rowY = new int[maxRow + 2]; rowY[1] = headerHeight;
                 for (int r = 1; r <= maxRow; r++)
                 {
                     double h;
-                    int px = hiddenRows.Contains(r) ? 0 : (int)Math.Round((heights.TryGetValue(r, out h) ? h : defaultHeight) * 96 / 72);
+                    int px = hiddenRows.Contains(r) || ahead(r) ? 0 : (int)Math.Round((heights.TryGetValue(r, out h) ? h : defaultHeight) * 96 / 72);
                     rowY[r + 1] = rowY[r] + Math.Min(px, 200);
                 }
                 int imageWidth = colX[lastCol + 1] + 1, imageHeight = rowY[maxRow + 1] + 1;
@@ -694,7 +713,7 @@ namespace KanKanView
                         g.TextRenderingHint = sharp > 1 ? System.Drawing.Text.TextRenderingHint.AntiAlias : System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
                         // 1) 칸 줄
                         for (int c = 1; c <= lastCol + 1; c++) g.DrawLine(grid, colX[c] - (c > lastCol ? 1 : 0), 0, colX[c] - (c > lastCol ? 1 : 0), imageHeight);
-                        for (int r = 1; r <= maxRow + 1; r++) g.DrawLine(grid, 0, rowY[r] - (r > maxRow ? 1 : 0), imageWidth, rowY[r] - (r > maxRow ? 1 : 0));
+                        for (int r = 1; r <= maxRow + 1; r++) if (r > maxRow || r == 1 || rowY[r + 1] > rowY[r]) g.DrawLine(grid, 0, rowY[r] - (r > maxRow ? 1 : 0), imageWidth, rowY[r] - (r > maxRow ? 1 : 0));
                         // 2) 채우기(병합은 첫 칸 색으로 전체) · 병합 안쪽 줄 덮기
                         Func<int, int, Rectangle> area = (r, c) =>
                         {
@@ -711,6 +730,7 @@ namespace KanKanView
                         for (int r = 1; r <= maxRow; r++)
                             for (int c = 1; c <= lastCol; c++)
                             {
+                                if (r < from - 200 && ahead(r)) break;
                                 if (covered.Contains((long)r << 16 | (uint)c)) continue;
                                 var xf = xfOf(styleAt(r, c));
                                 if (xf == null || xf.Fill < 0 || xf.Fill >= st.Fills.Count || st.Fills[xf.Fill] == null) continue;
@@ -721,6 +741,7 @@ namespace KanKanView
                         for (int r = 1; r <= maxRow; r++)
                             for (int c = 1; c <= lastCol; c++)
                             {
+                                if (r < from - 200 && ahead(r)) break;
                                 if (covered.Contains((long)r << 16 | (uint)c)) continue;
                                 var xf = xfOf(styleAt(r, c));
                                 if (xf == null || xf.Border <= 0 || xf.Border >= st.Borders.Count) continue;

@@ -124,7 +124,8 @@ namespace KanKanPlus
                 {
                     bool inBody = false;
                     int skip = 0;          // 주석·숨은 글 건너뛰기 깊이
-                    int cellRepeat = 1;
+                    int cellRepeat = 1, cellAt = 0, blanks = 0;      // blanks = 아직 안 적은 칸 띄우기(줄 끝 빈칸은 안 적음)
+                    int rowRepeat = 1, rowAt = 0;
 
                     int pageNo = 0;
                     while (x.Read() && sb.Length < maxChars)
@@ -155,14 +156,17 @@ namespace KanKanPlus
                                     pageNo++;
                                     sb.Append("\n── ").Append(pageNo).Append("쪽 ──\n");
                                     break;
-                                case "table:table-row": EnsureBreak(sb); break;
+                                case "table:table-row":
+                                    EnsureBreak(sb); blanks = 0; rowAt = sb.Length;
+                                    if (!int.TryParse(x.GetAttribute("table:number-rows-repeated"), out rowRepeat)) rowRepeat = 1;
+                                    break;
                                 case "table:table-cell":
                                 case "table:covered-table-cell":
                                     {
                                         int r; if (!int.TryParse(x.GetAttribute("table:number-columns-repeated"), out r)) r = 1;
-                                        cellRepeat = Math.Min(r, 30);
+                                        cellRepeat = Math.Max(1, Math.Min(r, 16384)); cellAt = sb.Length;
 
-                                        if (x.IsEmptyElement) { if (kind == ".ods") AppendCells(sb, "", Math.Min(cellRepeat, 3)); else sb.Append(" │ "); }
+                                        if (x.IsEmptyElement) { if (kind == ".ods") blanks += cellRepeat; else sb.Append(" │ "); }
                                         break;
                                     }
                             }
@@ -178,11 +182,23 @@ namespace KanKanPlus
                                 case "table:table-cell":
                                 case "table:covered-table-cell":
                                     TrimEndNewlines(sb);
-                                    sb.Append(kind == ".ods" ? "\t" : " │ ");
+                                    if (kind != ".ods") { sb.Append(" │ "); break; }
+                                    // 같은 값이 이어진 칸은 파일에 한 번만 적혀 있으므로 그 수만큼 펼친다
+                                    string cell = sb.Length > cellAt ? sb.ToString(cellAt, sb.Length - cellAt) : "";
+                                    if (sb.Length > cellAt) sb.Length = cellAt;
+                                    if (cell.Trim().Length == 0) { blanks += cellRepeat; break; }
+                                    sb.Append('\t', Math.Min(blanks, 16384)).Append(cell); blanks = 1;
+                                    for (int k = 1; k < cellRepeat && sb.Length < maxChars; k++) sb.Append('\t').Append(cell);
                                     break;
                                 case "table:table-row":
                                     TrimCellEnd(sb);
-                                    sb.Append('\n'); break;
+                                    sb.Append('\n');
+                                    if (kind == ".ods" && rowRepeat > 1 && sb.Length - rowAt > 1)      // 똑같은 줄이 이어진 것도 한 번만 적혀 있다
+                                    {
+                                        string line = sb.ToString(rowAt, sb.Length - rowAt);
+                                        for (int k = 1; k < rowRepeat && sb.Length < maxChars; k++) sb.Append(line);
+                                    }
+                                    break;
                                 case "table:table": sb.Append('\n'); break;
                                 case "office:body": inBody = false; break;
                             }
@@ -214,6 +230,5 @@ namespace KanKanPlus
                 else break;
             }
         }
-        static void AppendCells(StringBuilder sb, string v, int n) { for (int i = 0; i < n; i++) sb.Append(v).Append('\t'); }
     }
 }

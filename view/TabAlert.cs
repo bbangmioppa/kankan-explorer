@@ -19,7 +19,9 @@ namespace KanKanView
             public Bar B;
             protected override void WndProc(ref Message m)
             {
-                int k = m.Msg; base.WndProc(ref m);
+                int k = m.Msg; if (k == 0x205) { IntPtr at = m.LParam; bool done = false; View.Try("고른 탭 메뉴", () => done = PickClose.Menu((Control)B.Pane, B.Tabs, at)); if (done) return; }
+                if (k == 0x208) { IntPtr at = m.LParam; View.Try("고정 탭 지키기", () => PickClose.Middle(B.Tabs, at)); }
+                base.WndProc(ref m);
                 if (k == 0xF) { try { using (var g = Graphics.FromHwnd(Handle)) Marks(B, g); } catch (Exception e) { View.Log("탭 표시: " + e.Message); } B.Nav.Later(); }
                 else if (k == 0x114 || k == 5) B.Nav.Later();
                 if (k == 0x82) Dress.Drop(this);
@@ -44,9 +46,26 @@ namespace KanKanView
             foreach (object pane in (Array)View.Get(View.Main, "panes"))
             {
                 if (pane == null || bars.Any(b => b.Pane == pane)) continue; var t = (TabControl)View.Get(pane, "Tabs"); if (!t.IsHandleCreated) continue;
-                var bar = new Bar { Pane = pane, Tabs = t }; bar.Nav = new TabNav(t, CountOf); bars.Add(bar); var ear = new Ear { B = bar }; ear.AssignHandle(t.Handle); t.HandleCreated += (s, e) => ear.AssignHandle(t.Handle); Dress.Keep(ear); t.Invalidate();
+                var bar = new Bar { Pane = pane, Tabs = t }; bar.Nav = new TabNav(t, CountOf); bars.Add(bar); var ear = new Ear { B = bar }; ear.AssignHandle(t.Handle); t.HandleCreated += (s, e) => ear.AssignHandle(t.Handle); Dress.Keep(ear); t.Invalidate(); View.Try("탭 설명", () => Explain(pane, t));
             }
         }
+        // 탭에 붙은 표시(↔ · 새 파일 수 · 고정)가 무슨 뜻인지 탭 설명 끝에 덧붙인다. 본체와 탭 고르기가 설명을 넣은 뒤에 불림
+        static void Explain(object pane, TabControl t)
+        {
+            var tip = (ToolTip)View.Get(View.Main, "Tip"); TabPage last = null; t.MouseLeave += (s, e) => last = null;
+            t.MouseMove += (s, e) =>
+            {
+                TabPage p = null; if (e.Button == MouseButtons.None) for (int i = 0; i < t.TabCount; i++) if (t.GetTabRect(i).Contains(e.Location)) { p = t.TabPages[i]; break; } if (p == last) return; last = p; if (p == null) return;
+                string now = tip.GetToolTip(t), more = Meaning(t, p); if (now.Length > 0 && more.Length > 0 && !now.EndsWith(more)) tip.SetToolTip(t, now + more);
+            };
+            foreach (ToolStripItem i in ((ToolStrip)View.Get(pane, "crumbs")).Items) if (i.Text == "…") i.ToolTipText = "자리가 좁아 숨긴 앞쪽 폴더들이에요. 누르면 골라서 갈 수 있어요.";
+        }
+        static string Meaning(TabControl t, TabPage p)
+        {
+            string s = ""; int n = CountOf(p); if (((HashSet<TabPage>)View.Get(t, "duplicateTabs")).Contains(p)) s += "\n↔: 같은 폴더가 다른 칸이나 탭에도 열려 있어요"; if (n > 0) s += "\n● " + n + ": 새로 오거나 고친 파일 수예요. 탭을 열면 그 줄이 밝아져요";
+            if (p.Text.StartsWith("[고정]")) s += "\n[고정]: 닫히지 않게 잠근 탭이에요. 오른쪽 클릭으로 풀어요"; n = PickClose.Count(t, p); if (n > 0) s += "\n고른 탭 " + n + "개: 오른쪽 클릭이나 Ctrl+W로 함께 닫아요"; return s;
+        }
+        public static string TestMeaning(int pane) { var t = (TabControl)View.Get(Probe.PaneAt(pane), "Tabs"); return string.Join(" || ", t.TabPages.Cast<TabPage>().Select(p => p.Text + ":" + Meaning(t, p).Replace("\n", "⏎")).ToArray()); }
         static string PathOf(TabPage p) { return p.Controls.Count > 0 && p.Controls[0].GetType().Name == "BrowserHost" ? View.Get(p.Controls[0], "ParsingName") as string : null; }
         static int CountOf(TabPage p) { if (!NewFiles.On) return 0; int a, m; NewFiles.Count(PathOf(p), out a, out m); return a + m; }
 
@@ -143,11 +162,11 @@ namespace KanKanView
     sealed class TabNav : Control
     {
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
-        readonly TabControl t; readonly Func<TabPage, int> count; readonly ToolTip tip = new ToolTip(); bool queued, left, right; int hot = -1, down = -1, hidden, news, lastSel = -1; IntPtr spin; string sign = "", said = "";
+        readonly TabControl t; readonly Func<TabPage, int> count; readonly ToolTip tip = new ToolTip(); bool queued, left, right; int hot = -1, down = -1, hidden, news, lastLim; TabPage lastSel; Timer again; IntPtr spin; string sign = "", said = "";
         public TabNav(TabControl t, Func<TabPage, int> count)
         {
             this.t = t; this.count = count; Visible = false; SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true); SetStyle(ControlStyles.Selectable, false);
-            t.Parent.Controls.Add(this); BringToFront(); t.SizeChanged += (s, e) => Later(); t.SelectedIndexChanged += (s, e) => Later(); t.ControlAdded += (s, e) => Later(); t.ControlRemoved += (s, e) => Later(); t.Disposed += (s, e) => tip.Dispose();
+            t.Parent.Controls.Add(this); BringToFront(); t.SizeChanged += (s, e) => Later(); t.SelectedIndexChanged += (s, e) => Later(); t.ControlAdded += (s, e) => Later(); t.ControlRemoved += (s, e) => Later(); t.Disposed += (s, e) => { tip.Dispose(); if (again != null) again.Dispose(); };
         }
         public void Later() { Later(false); }
         public void Later(bool force)
@@ -161,17 +180,21 @@ namespace KanKanView
         void Sync()
         {
             if (t.IsDisposed || IsDisposed) return; spin = FindWindowEx(t.Handle, IntPtr.Zero, "msctls_updown32", null); bool on = spin != IntPtr.Zero && IsWindowVisible(spin) && t.Visible && !SystemInformation.HighContrast; int top = t.DisplayRectangle.Top;
-            if (!on) { if (Visible) Visible = false; lastSel = t.SelectedIndex; return; }
+            if (!on) { if (Visible) Visible = false; lastSel = t.SelectedTab; return; }
             int w = (int)(26 * K) * 2 + (int)(50 * K); var r = new Rectangle(t.Right - w, t.Top + 1, w, Math.Max(20, top - 4)); if (Bounds != r) Bounds = r; if (!Visible) { Visible = true; BringToFront(); }
-            int lim = Left - t.Left;
-            if (t.SelectedIndex != lastSel)                                                                   // 고른 탭이 단추 밑에 깔리지 않게
+            int lim = Left - t.Left, was0 = Pos;
+            // 탭을 닫거나 칸이 넓어져 오른쪽이 비었는데도 앞쪽 탭이 숨어 있던 것: 마지막 탭까지 다 보이는 가장 앞자리로 되돌린다
+            if (was0 > 0 && was0 < t.TabCount) { int end = t.GetTabRect(t.TabCount - 1).Right, to = was0; while (to > 0 && end - t.GetTabRect(to - 1).X + 2 <= lim) to--; if (to < was0) { if ((bool)View.Get(t, "TestClosing")) Soon(); else To(to); } }      // 닫는 효과(0.15초)가 도는 동안 옮기면 탭이 튄다
+            if (t.SelectedTab != lastSel || lim < lastLim)                                                    // 고른 탭이 단추 밑에 깔리지 않게. 번호로 견주면 탭을 닫은 뒤 우연히 같은 번호일 때 놓친다
             {
-                lastSel = t.SelectedIndex; for (int n = 0; n < t.TabCount && lastSel >= 0 && t.GetTabRect(lastSel).Right > lim && t.GetTabRect(lastSel).X > 4; n++) { int was = t.GetTabRect(lastSel).X; To(Pos + 1); if (t.GetTabRect(lastSel).X == was) break; }
+                lastSel = t.SelectedTab; int at = t.SelectedIndex; for (int n = 0; n < t.TabCount && at >= 0 && t.GetTabRect(at).Right > lim && t.GetTabRect(at).X > 4; n++) { int was = t.GetTabRect(at).X; To(Pos + 1); if (t.GetTabRect(at).X == was) break; }
             }
+            lastLim = lim;
             hidden = news = 0; foreach (TabPage p in t.TabPages) if (Hidden(p)) { hidden++; news += count(p); }
             left = Pos > 0; right = t.TabCount > 0 && t.GetTabRect(t.TabCount - 1).Right > lim + 1 && Pos < t.TabCount - 1;
             string now = hidden + "," + news + left + right + Theme.Text.ToArgb() + Theme.Toolbar.ToArgb() + Theme.Accent.ToArgb(); if (now != sign) { sign = now; Invalidate(); }
         }
+        void Soon() { if (again == null) { again = new Timer { Interval = 200 }; again.Tick += (s, e) => { again.Stop(); Later(); }; } again.Stop(); again.Start(); }
         bool Hidden(TabPage p) { var r = t.GetTabRect(t.TabPages.IndexOf(p)); return r.X < -2 || r.Right > Left - t.Left + 1; }
         void To(int pos) { pos = Math.Max(0, Math.Min(t.TabCount - 1, pos)); SendMessage(spin, 0x46F, IntPtr.Zero, (IntPtr)(t.TabCount - 1)); SendMessage(spin, 0x467, IntPtr.Zero, (IntPtr)pos); SendMessage(t.Handle, 0x114, (IntPtr)(pos << 16 | 4), spin); t.Invalidate(); }
         int At(int x) { var c = Cells; return x < c[0] ? 0 : x < c[0] + c[1] ? 1 : 2; }
@@ -179,7 +202,7 @@ namespace KanKanView
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e); int n = At(e.X); if (n != hot) { hot = n; Invalidate(); }
-            string s = n == 0 ? (left ? "앞쪽 탭 보기" : "맨 앞이에요") : n == 1 ? (right ? "뒤쪽 탭 보기" : "맨 끝이에요") : "숨은 탭 " + hidden + "개" + (news > 0 ? " · 새 파일·수정 " + news + "개" : ""); if (s != said) { said = s; tip.SetToolTip(this, s); }
+            string s = n == 0 ? (left ? "앞쪽 탭 보기" : "맨 앞이에요") : n == 1 ? (right ? "뒤쪽 탭 보기" : "맨 끝이에요") : "자리가 좁아 숨은 탭 " + hidden + "개" + (news > 0 ? " · 새 파일·수정 " + news + "개" : "") + "\n누르면 목록이 나와요. 목록에서 오른쪽 클릭하면 탭 메뉴가 나와요"; if (s != said) { said = s; tip.SetToolTip(this, s); }
         }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hot = down = -1; Invalidate(); }
         protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); if (e.Button == MouseButtons.Left) { down = At(e.X); Invalidate(); } }
@@ -188,9 +211,31 @@ namespace KanKanView
         void Press(int n)
         {
             if (!Can(n)) return; if (n < 2) { To(Pos + (n == 0 ? -1 : 1)); Sync(); Invalidate(); return; }
-            var m = Menus.New(); foreach (TabPage p in t.TabPages.Cast<TabPage>().Where(Hidden).ToList()) { var q = p; int c = count(p); var i = Menus.Add(m, p.Text, () => { t.SelectedTab = q; Later(); }); if (c > 0) i.ShortcutKeyDisplayString = "● " + (c > 99 ? "99+" : c.ToString()); i.ToolTipText = q.ToolTipText; }
+            var m = Menus.New(); foreach (TabPage p in t.TabPages.Cast<TabPage>().Where(Hidden).ToList()) { var q = p; int c = count(p); bool other = false; var i = Menus.Add(m, p.Text, () => { if (other) return; t.SelectedTab = q; Later(); });
+                i.MouseDown += (s, e) => other = e.Button != MouseButtons.Left; i.MouseUp += (s, e) => { if (e.Button == MouseButtons.Left) return; var at = Cursor.Position; m.Close(); bool right = e.Button == MouseButtons.Right, wheel = e.Button == MouseButtons.Middle; t.BeginInvoke((Action)(() => View.Try("숨은 탭 메뉴", () => { if (right) TabMenu(q, at); else if (wheel) { View.Call(t.Parent, "CloseTab", t.TabPages.IndexOf(q)); Later(); } }))); };
+                if (c > 0) i.ShortcutKeyDisplayString = "● " + (c > 99 ? "99+" : c.ToString()); i.ToolTipText = (string.IsNullOrEmpty(q.ToolTipText) ? "" : q.ToolTipText + "\n") + (q.Text.StartsWith("[고정]") ? "오른쪽 클릭: 탭 메뉴" : "오른쪽 클릭: 탭 메뉴 · 휠 단추 클릭: 닫기"); }
             m.Show(this, new Point(Width - m.PreferredSize.Width, Height + 2));
         }
+        // 숨은 탭도 보이는 탭과 같은 메뉴. 본체는 고른 탭에 하는 두 가지(즐겨찾기·경로 복사)만 그 탭으로 옮긴 뒤 한다
+        void TabMenu(TabPage p, Point at)
+        {
+            int n = t.TabPages.IndexOf(p); if (n < 0) return; var pane = t.Parent; var m = (ContextMenuStrip)View.Call(pane, "BuildTabMenu", n); m.ShowItemToolTips = true;
+            PickClose.Guard(m); PickClose.Fix(m, pane, t, p);
+            Func<string, string> say = s => (string)View.Call(Live.Kind("L"), "T", s);
+            Action<string, string> swap = (text, what) =>
+            {
+                var old = m.Items.OfType<ToolStripMenuItem>().FirstOrDefault(i => i.Text == say(text)); if (old == null) return; int k = m.Items.IndexOf(old);
+                var mine = new ToolStripMenuItem(old.Text, old.Image, (s, e) => View.Try(text, () => { View.Call(View.Main, "SetActive", pane, true); t.SelectedTab = p; Later(); View.Call(View.Main, what); })) { ToolTipText = old.ToolTipText, ShortcutKeyDisplayString = old.ShortcutKeyDisplayString }; m.Items.RemoveAt(k); m.Items.Insert(k, mine);
+            };
+            swap("즐겨찾기에 추가", "AddFavorite"); swap("폴더 경로 복사", "CopyPath"); m.Items.Insert(0, new ToolStripMenuItem("이 탭 보기", null, (s, e) => View.Try("탭 보기", () => { t.SelectedTab = p; Later(); })) { ToolTipText = "숨어 있는 이 탭을 앞으로 가져와요." }); m.Closed += (s, e) => Later(true); Menus.Last = m; m.Show(at);
+        }
+        // 시험: 목록을 펴고 그 줄에 진짜 마우스 신호를 보낸다(k: 0x201 왼쪽 · 0x204 오른쪽 · 0x207 휠 단추)
+        public void TestClick(string name, int k)
+        {
+            Press(2); var m = Menus.Last; var i = m.Items.Cast<ToolStripItem>().First(x => x.Text.Contains(name)); IntPtr at = (IntPtr)((i.Bounds.Y + i.Height / 2) << 16 | (i.Bounds.X + 40));
+            SendMessage(m.Handle, 0x200, IntPtr.Zero, at); SendMessage(m.Handle, k, (IntPtr)(k == 0x201 ? 1 : k == 0x204 ? 2 : 16), at); SendMessage(m.Handle, k + 1, IntPtr.Zero, at);
+        }
+        public string TestMenu(string name) { TabMenu(t.TabPages.Cast<TabPage>().First(x => x.Text.Contains(name)), t.PointToScreen(new Point(40, 40))); return string.Join(" | ", Menus.Last.Items.Cast<ToolStripItem>().Select(i => i.Text).ToArray()); }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics; Color bar = Theme.Toolbar, edge = Strip.EdgeOn(bar); g.Clear(bar); g.SmoothingMode = SmoothingMode.AntiAlias; var c = Cells; int x = 0;
